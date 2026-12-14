@@ -2,13 +2,22 @@
 const {download}=require('./output');
 const stamp=ms=>new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g,'');
 const fmt=ms=>new Date(ms).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'});
-function calendar(r){
+function calendar(items){
   // Generic by design: no map text, file paths or guest names in the calendar.
-  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Konzeptlabor//Reminder//DE','BEGIN:VEVENT',
-    'UID:'+r.id.replace(/[^a-zA-Z0-9-]/g,'').slice(0,40)+'@konzeptlabor.local','DTSTAMP:'+stamp(Date.now()),
-    'DTSTART:'+stamp(r.due),'DTEND:'+stamp(r.due+900000),'SUMMARY:Konzeptkarten prüfen',
-    'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Konzeptkarten prüfen','TRIGGER:PT0S',
-    'END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n')
+  const list=Array.isArray(items)?items:[items],now=stamp(Date.now());
+  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Konzeptlabor//Reminder//DE'];
+  for(const r of list){
+    if(Array.isArray(items)&&r.done)continue;
+    lines.push('BEGIN:VEVENT','UID:'+r.id.replace(/[^a-zA-Z0-9-]/g,'').slice(0,40)+'@konzeptlabor.local',
+      'SEQUENCE:'+(Number.isSafeInteger(r.sequence)?r.sequence:0),'DTSTAMP:'+now,
+      'DTSTART:'+stamp(r.due),'DTEND:'+stamp(r.due+900000),'SUMMARY:Konzeptkarten prüfen',
+      'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Konzeptkarten prüfen','TRIGGER:PT0S',
+      'END:VALARM','END:VEVENT')
+  }
+  return [...lines,'END:VCALENDAR',''].join('\r\n')
+}
+function postpone(v,r,minutes){
+  v.remember();r.due=Date.now()+minutes*60000;r.sequence=(r.sequence||0)+1;v.save()
 }
 function due(plugin,notify){
   if(plugin.stopped||!plugin.data)return;
@@ -47,16 +56,23 @@ function remind(v,anchor,api,existing){
     v.remember();
     const r=existing||{id:id(),anchor};
     if(!existing)(m.reminders??=[]).push(r);
+    if(existing)r.sequence=(r.sequence||0)+1;
     r.due=time;r.done=false;
-    if(ics)send(root.ownerDocument,r);
+    if(ics)send(v,r,api);
     modal.close();v.openLab('discussion');v.p.save()
   };
   btn(root,'Speichern',()=>save(false)).classList.add('mod-cta');
   btn(root,'Speichern und .ics laden',()=>save(true));
   modal.open()
 }
-function send(doc,r){
-  download(doc,new Blob([calendar(r)],{type:'text/calendar;charset=utf-8'}),'Erinnerung-'+r.id+'.ics')
+async function send(v,r,api){
+  const text=calendar(r),name=Array.isArray(r)?'Konzeptkarten-Termine.ics':'Erinnerung-'+r.id+'.ics';
+  try{
+    if(api.mobile){
+      const saved=await v.app.vault.create(api.id()+'-'+name,text);
+      new api.Notice('Kalenderdatei im Vault · '+saved.path)
+    }else download(v.area.ownerDocument,new Blob([text],{type:'text/calendar;charset=utf-8'}),name)
+  }catch(e){new api.Notice('Kalenderexport fehlgeschlagen. '+e.message)}
 }
 function render(v,body,api){
   const {el,btn,id,iconButton,title,noteTitle}=api,m=v.m;
@@ -68,7 +84,7 @@ function render(v,body,api){
   const show=n=>{
     const target=targets.get(n.anchor);
     if(m.notes?.includes(n)){
-      if(target)v.showMapNotes(target);
+      if(target)v.showMapNotes(target,false,true,n.id);
       else{v.freeNoteKey=n.id;v.noteOverview=false;v.panel='notes';v.draw();v.focusNoteEditor()}
     }else if(target?.path||target?.a||m.pins.includes(target)){
       v.ensureVisible(m,target);v.select(target);
@@ -93,6 +109,11 @@ function render(v,body,api){
   const now=Date.now();
   const dueList=v.p.data.maps.flatMap(map=>(map.reminders||[]).filter(r=>!r.done).map(r=>({map,r}))).sort((a,b)=>a.r.due-b.r.due);
   el(body,'strong','labsub','Termine · alle Karten ('+dueList.length+')');
+  const future=dueList.filter(({r})=>r.due>now);
+  if(future.length){
+    btn(body,'Alle künftigen Termine als .ics',()=>send(v,future.map(({r})=>r),api));
+    el(body,'p','labhelp','Einmaliger Kalenderexport. Geänderte oder erledigte Termine im Kalender separat aktualisieren.')
+  }
   const N=body.ownerDocument.defaultView.Notification;
   if(N){
     const key='konzeptkarten:alerts',on=v.app.loadLocalStorage(key)===true;
@@ -110,7 +131,8 @@ function render(v,body,api){
     const actions=el(card,'div','labribbon');
     if(t)icon(actions,'locate','Anzeigen',()=>show(t));
     if(t)icon(actions,'calendar-clock','Termin ändern',()=>remind(v,r.anchor,api,r));
-    icon(actions,'calendar-plus','Kalenderdatei laden',()=>send(body.ownerDocument,r));
+    icon(actions,'calendar-plus','Kalenderdatei laden',()=>send(v,r,api));
+    if(r.due<=now)for(const mins of [10,60])btn(actions,'+'+mins+' min',()=>postpone(v,r,mins));
     icon(actions,'check','Erledigen',()=>{v.remember();r.done=true;v.save()})
   }
   const all=m.comments||[];
@@ -134,4 +156,4 @@ function render(v,body,api){
     })
   }
 }
-module.exports={calendar,due,init,render,remind};
+module.exports={calendar,postpone,due,init,render,remind};

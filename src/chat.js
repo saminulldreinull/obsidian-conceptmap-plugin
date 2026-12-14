@@ -140,6 +140,21 @@ function renderChat(v,body,api){
     const proposal=el(thread,'div','proposal');
     el(proposal,'strong',null,s.pending.files?'Vorschlag · '+s.pending.files+(s.pending.files===1?' neue Seite':' neue Seiten'):'Vorschlag');
     for(const line of s.pending.summary)el(proposal,'p',null,line);
+    const job=s.pending;
+    if(api.showComparison)btn(proposal,'Auf der Karte vergleichen',()=>{
+      if(s.pending!==job||job.before!==JSON.stringify(v.m)||job.scope!==contextOf.scope(v,s)){
+        s.info='Karte oder Auswahl geändert. Bitte neu anfragen.';s.pending=null;refresh(v,s);return
+      }
+      const preview=structuredClone(job.preview);
+      if(preview.autoLayout&&job.files)api.layout(preview);
+      api.showComparison(v.app,v.m,preview,['Deine Karte','KI-Vorschlag'],{
+        label:'Vorschlag übernehmen',detail:job.summary.join(' · '),
+        run:async()=>{
+          if(s.pending!==job)throw Error('Dieser Vorschlag ist abgelaufen.');
+          await apply(v,s)
+        }
+      })
+    });
     btn(proposal,'Übernehmen',()=>apply(v,s)).classList.add('mod-cta');
     btn(proposal,'Verwerfen',()=>{s.pending=null;refresh(v,s)})
   }

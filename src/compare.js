@@ -144,7 +144,7 @@ function show(app,left,right,labels,api,action){
   if(action){
     el(root,'p',null,action.detail);
     const status=el(root,'div','storageproblem');status.setAttribute('role','status');
-    const keep=btn(root,'Beide behalten',async()=>{
+    const keep=btn(root,action.label||'Beide behalten',async()=>{
       keep.disabled=true;
       try{await action.run();modal.close()}
       catch(e){status.textContent=e.message;keep.disabled=false}

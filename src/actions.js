@@ -90,6 +90,6 @@ function plan(session,changes,compile,vault){
   if(result.removed.length)fail('Entfernen durch KI gesperrt.');
   if(result.map.nodes.length-session.base.nodes.length!==result.create.length)
     fail('Eine Seite mit diesem Namen existiert. Bitte füge sie selbst über die Seitenauswahl ein.');
-  return {source,summary,files:result.create.length}
+  return {source,summary,files:result.create.length,preview:result.map}
 }
 module.exports={context,prompt,parse,plan};

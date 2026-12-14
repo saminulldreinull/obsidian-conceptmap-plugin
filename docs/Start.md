@@ -1,6 +1,16 @@
-# Konzeptlabor 0.20.1
+# Konzeptlabor 0.21.0
 
 Öffne über **⌘ P → Konzeptkarten: Karte öffnen** die interaktive Map. Du kannst auch links auf das Netzwerksymbol klicken. Die Datei *Beispiel.canvas* ist eine separate Momentaufnahme für den Standardeditor.
+
+## Schnellstart für 0.21
+
+- **Werkzeuge → Kartenanalyse** zeigt isolierte Knoten, gleiche Titel und gleichartige Pfeile. Wähle zwei Knoten aus und öffne die Analyse, um die Zielseite zu bestimmen. Der Vergleich zeigt die Auswirkungen vor der Bestätigung. Beide Markdown-Dateien bleiben unverändert. Bei direkt verbundenen Knoten, widersprüchlichen Bildern oder Gruppen zuerst den Konflikt klären.
+- **Werkzeuge → Formatvorlagen** speichert bei ausgewähltem Pfeil einen Beziehungstyp. Beim Anwenden erhalten alle ausgewählten Pfeile dessen Beschriftung und Stil.
+- **Werkzeuge → Referenzen → Detailkarte hier ansehen** bietet eine kleine interaktive Karte und eine Suche. Ein Klick auf einen Knoten springt dorthin. Der Zurück-Pfeil führt wieder zum Ausgangspunkt.
+- **Werkzeuge → Bilder im Vault** listet Bilder, Karten und erkannte Dateiverweise. Der Vergleich gleicher Bilder läuft lokal und überspringt Dateien über 32 MB. Auch Bilder ohne erkannten Verweis können noch in anderen Programmen verwendet werden.
+- **Kartenchat → Vorschlagen → Auf der Karte vergleichen** zeigt zwei schematische Ansichten. Erst die Bestätigung übernimmt den Vorschlag. Bei einer zwischenzeitlichen Änderung erneut anfragen.
+- **Präsentation** bietet am Desktop oben rechts die private Regie. Teile nur das Präsentationsfenster. Lege die Regie mit Timer, aktuellem Thema, Sprechernotizen und nächstem Schritt auf einen separaten Bildschirm. Bei geöffnetem Regiefenster sind eingeblendete Notes in der Hauptansicht deaktiviert. Sichtbare Haftnotizen sind weiterhin Teil der Karte.
+- **Touch** funktioniert mit einem Finger für die gewählte Aktion und mit zwei Fingern für Zoom und Verschieben. Auf kleinen Bildschirmen liegt das Werkzeugfenster unter der Karte. Die Desktop-App bietet zusätzlich den Kartenchat, Browserfreigaben und die Regie. Teste die mobile Variante zunächst in einer Kopie des Vaults.
 
 ## Tasten und Pfeile
 
@@ -26,11 +36,11 @@ Mit **⌘ Enter** sendest du eine Nachricht. **Enter** erzeugt eine neue Zeile. 
 
 ## Import und Export
 
-Unter **Import & Export → MindMup importieren** kannst du mehrere .mup-Dateien im Format 3 auswählen. Vor der Übernahme siehst du die Anzahl der Elemente. Jede Datei bekommt einen eigenen Ordner für neue Markdown-Seiten. Bei einem zweiten Import entsteht eine weitere Kopie. Bestehende Seiten werden nicht ersetzt. Mit **Graph-Links** kannst du die Verbindungen danach in die erzeugten Seiten eintragen.
+Unter **Import & Export → MindMup importieren** kannst du mehrere .mup-Dateien im Format 3 auswählen. Vor der Übernahme siehst du die Anzahl der Elemente. Jede Datei bekommt einen eigenen Ordner für neue Markdown-Seiten. Identische Dateien werden übersprungen, sofern die Karte bereits mit Version 0.21 oder neuer importiert wurde. Veränderte Dateien erzeugen eine neue Karte. Bestehende Seiten bleiben erhalten. Die Option **Graph-Links** schreibt interne Links direkt in die neuen Markdown-Seiten.
 
-Die Übernahme liest den Klartext von Notes, unterstützt Baumbeziehungen, Querverbindungen, Zettel und einen Teil der Stile. Bei mehr als einem Anker folgt der Zettel dem ersten Knoten. Die Geometrie kann abweichen. Bewahre die Originale für Formatierungen, Anhänge, Sonderformen und frühere Zustände auf.
+Die Übernahme unterstützt Baumbeziehungen, Querverbindungen, Zettel, grundlegende Formatierung von Notes sowie eingebettete Rasterbilder in unterstützten Bildfeldern. Bei unklarer Formatierung wird der vorhandene Klartext übernommen. Externe Anhänge werden nicht heruntergeladen. Bei mehr als einem Anker folgt der Zettel dem ersten Knoten. Die Geometrie kann abweichen. Bewahre die Originale für Formatierungen, Anhänge, Sonderformen und frühere Zustände auf.
 
-**SVG** erhält Texte und Vektoren. **PNG** und **PDF** verwenden bis zu doppelte Auflösung bei maximal 12.000 Pixeln Kantenlänge und 32 Megapixeln. Das PDF enthält eine einzelne Bildseite. Exportiert werden die sichtbaren Objekte über die Fenstergrenzen hinaus. Die Dateien können sensible Titel, Bilder und Haftnotizen enthalten. Prüfe sie vor einer Weitergabe.
+**SVG** erhält Texte und Vektoren. **PNG** und **PDF** verwenden bis zu doppelte Auflösung bei maximal 12.000 Pixeln Kantenlänge und 32 Megapixeln. Wähle die sichtbare Karte, eine Auswahl, einen aktiven Frame oder einen Zweig. Ein ausdrücklich ausgewählter Pfeil schließt seine beiden Endpunkte ein. Bei freien Frames zählen vollständig enthaltene Objekte. Für ein mehrseitiges Bild-PDF wähle **Frames als PDF**. Die Reihenfolge folgt der Frame-Liste. Auf Mobilgeräten speichert der Export die Dateien im Vault. Die Dateien können sensible Titel, Bilder und Haftnotizen enthalten. Prüfe sie vor einer Weitergabe.
 
 ## Kommentare und Erinnerungen
 
@@ -40,7 +50,11 @@ Wähle die Glocke unter einem Kommentar oder in den drei Punkten einer gespeiche
 
 Für Handy und Mac wähle **Speichern und .ics laden** und importiere die Datei einmal in einen Kalender, der auf beiden Geräten aktiv ist. Prüfe die Mitteilung am Termin und teste beide Geräte. Der Kalendereintrag enthält einen neutralen Titel. Ändern oder Erledigen in Obsidian passt einen schon importierten Termin nicht automatisch an. Die App selbst bietet keinen Push-Dienst.
 
+**Alle künftigen Termine als .ics** erzeugt eine gemeinsame Kalenderdatei über alle Karten. Überfällige Einträge kannst du um zehn Minuten oder eine Stunde verschieben. Auch hier bleiben bereits importierte Kalendertermine unverändert.
+
 ## Feedback von Gästen
+
+Für neue Einladungen gilt eine Annahmefrist von 7, 30 oder 90 Tagen. Importiere die Antwort auf dem Gerät, das die Einladung erzeugt hat. Der Editor merkt sich dort den Fingerabdruck des Schlüssels und die freigegebenen Objekte. **Antworten sperren** beendet die Annahme sofort. Bereits verteilte Kopien bleiben mit dem Schlüssel lesbar. Für ältere Dateien ohne Einladungseintrag musst du eine neue Einladung erzeugen.
 
 1. Wähle die gewünschten Knoten und dann **Import & Export → Feedback im Browser**. Die Option für die ganze Karte umfasst auch eingeklappte Knoten. Die Prüfdatei enthält Titel, Positionen, interne Beziehungen und technische IDs. Notes, Zettel, Markdown-Inhalte, Bilder, Kommentare und Versionsstände bleiben im Vault.
 2. Erzeuge eine HTML-Datei. Bewahre den angezeigten zufälligen Schlüssel sicher auf. Übermittle ihn getrennt von der Datei. Er wird beim Import der Antwort wieder benötigt. Der Dialog speichert ihn nicht dauerhaft.
@@ -274,4 +288,4 @@ Wähle einen Knoten aus und klicke in seiner Leiste auf den schrägen Pfeil oder
 
 Der Beispiel-Vault enthält die Erweiterung bereits. Falls erforderlich, aktiviere sie unter Einstellungen → Community-Plugins. Für ein Update von 0.1 bis 0.10.0 sichere den bisherigen Vault inklusive des versteckten Ordners .obsidian. Beende Obsidian und ersetze im vorhandenen Plugin-Ordner ausschließlich main.js, styles.css und manifest.json. Behalte deine eigene data.json. Der Editor sichert die alte Sammeldatei im Unterordner recovery und prüft die neuen Kartendateien vor der Umstellung. Die data.json enthält danach globale Einstellungen. Diese Version benötigt Obsidian 1.8.7 oder neuer. Der Finder zeigt versteckte Ordner mit ⌘ ⇧ . an.
 
-Desktop-Testversion für Einzelpersonen. Keine externen Dienste, kein MindMup-Import und keine gemeinsame Echtzeitbearbeitung.
+Das Plugin enthält keinen eigenen Live-Sync und keine gemeinsame Online-Bearbeitung. Kartenchat und Gastfeedback sind optional.

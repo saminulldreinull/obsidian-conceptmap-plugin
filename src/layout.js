@@ -9,7 +9,7 @@ function arrange(m,styleFor,title,rect,part=false){
     const s=styleFor(m,n),w=Math.max(s.span,rect?.get(n.id)?.w||0);
     const cols=Math.max(1,Math.floor((w-2*s.pad)/(.63*s.size)));
     const lines=title(n).split('\n').reduce((k,t)=>k+Math.max(1,Math.ceil(t.length/cols)),0);
-    height.set(n.id,Math.max(rect?.get(n.id)?.h||0,76,Math.ceil(lines*s.size*1.52)+s.pad*2+(n.image?Math.max(w,260):0)));
+    height.set(n.id,Math.max(rect?.get(n.id)?.h||0,s.minHeight||0,76,Math.ceil(lines*s.size*1.52)+s.pad*2+(n.image?Math.max(w,260):0)));
     step=Math.max(step,w+155)
   }
   for(const e of m.edges)if(nodes.has(e.a)&&nodes.has(e.b)){
@@ -83,9 +83,34 @@ function arrange(m,styleFor,title,rect,part=false){
     }
     layers.get(k).sort((a,b)=>score.get(a.id)-score.get(b.id));stack(k)
   }
+  // Only accept adjacent swaps that strictly reduce crossings on the two
+  // neighbouring layers. Keep the work bounded for dense, highly linked hubs.
+  const rank=new Map();
+  for(const list of layers.values())list.forEach((n,i)=>rank.set(n.id,i));
+  for(let pass=0;pass<4;pass++){
+    let changed=false;
+    for(const k of order){
+      const list=layers.get(k);
+      for(let i=1;i<list.length;i++){
+        const a=list[i-1],b=list[i],left=near.get(a.id),right=near.get(b.id);
+        if(left.length*right.length>1024)continue;
+        let gain=0;
+        for(const x of left){
+          const layer=base.get(x);
+          if(Math.abs(layer-k)!==1)continue;
+          for(const y of right)if(base.get(y)===layer)gain+=Math.sign(rank.get(x)-rank.get(y))
+        }
+        if(gain>0){
+          list[i-1]=b;list[i]=a;rank.set(b.id,i-1);rank.set(a.id,i);changed=true
+        }
+      }
+    }
+    if(!changed)break
+  }
+  for(const k of order)stack(k);
   for(const n of m.nodes){n.x=base.get(n.id)*step;n.y=Math.round(pos.get(n.id)-height.get(n.id)/2)}
 }
-function check(v,title){
+function check(v,title,styleFor,luminance){
   const m=v.m,issues=[],has=p=>v.app.vault.getAbstractFileByPath(p);
   const keys=new Set([...m.nodes,...m.edges,...m.pins,...m.frames||[]].map(n=>n.id));
   const add=(name,detail,node)=>issues.push({name,detail,node});
@@ -95,6 +120,28 @@ function check(v,title){
     if(n.linkedMap&&!v.p.data.maps.some(a=>a.id===n.linkedMap))add(title(n),'Verknüpfte Karte fehlt',n)
   }
   for(const e of m.edges)if(!keys.has(e.a)||!keys.has(e.b))add(e.label||'Verbindung','Ein Endpunkt fehlt');
+  if(styleFor&&luminance){
+    const labels=[];
+    for(const t of [...m.nodes,...m.pins,...m.edges.filter(e=>e.label)]){
+      const s=styleFor(m,t),name=t.path?title(t):t.label||t.text||'Zettel';
+      if(!(t.image&&t.hideCaption)&&[s.fg,s.bg].every(c=>/^#[0-9a-f]{6}$/i.test(c))){
+        const a=luminance(s.fg)+.05,b=luminance(s.bg)+.05;
+        if(Math.max(a,b)/Math.min(a,b)<(s.size>=24||s.bold&&s.size>=19?3:4.5))add(name,'Schwacher Textkontrast',t)
+      }
+      const p=v.curves.get(t.id)?.label,box=v.edgeBoxes.get(t.id);
+      if(!p||!box)continue;
+      const r={x:p.x-box.w/2,y:p.y-box.h/2,w:box.w,h:box.h};
+      const overlap=b=>b.x<r.x+r.w&&r.x<b.x+b.w&&b.y<r.y+r.h&&r.y<b.y+b.h;
+      if(labels.some(overlap)||[...v.rect.values(),...v.pinRects.values()].some(overlap))add(name,'Beschriftung überschneidet ein Objekt',t);
+      labels.push(r)
+    }
+    for(const el of v.world?.querySelectorAll('[data-key] > .kk-text')||[]){
+      if(el.clientWidth&&el.scrollWidth>el.clientWidth+2){
+        const id=el.parentElement.dataset.key,n=m.nodes.find(n=>n.id===id);
+        add(n?title(n):'Text','Text breiter als das Objekt',n)
+      }
+    }
+  }
   for(const shot of m.shots||[]){
     if(shot.keys.some(k=>!keys.has(k)))add(shot.name,'Ziel der Ansicht fehlt');
     const r=shot.keys.length?v.shotBox(shot.keys):shot.bounds;

@@ -1,6 +1,18 @@
-# Konzeptkarten 0.20.1
+# Konzeptkarten 0.21.0
 
 Obsidian-Plugin für Concept Maps mit Markdown-Knoten, frei formbaren Pfeilen, Notes, Haftnotizen und Präsentationen. Das Repository enthält den Plugin-Code, die Dokumentation und synthetische Testdaten. Die interaktiven Karten bleiben im jeweiligen Vault.
+
+## Neu in 0.21.0
+
+- **MindMup** übernimmt zusätzliche Formatierungen, angenäherte Kurven, unterstützte eingebettete Rasterbilder und auf Wunsch direkt die Graph-Links. Identische Importe werden erkannt.
+- **Kartenanalyse** zeigt isolierte Knoten und mögliche Dubletten. Zwei Knoten können nach einem Vergleich zusammengeführt werden. Beide Markdown-Dateien bleiben erhalten.
+- **Pfeile und Layout** berücksichtigen Hindernisse und benachbarte Verbindungen. Eigene Kurven bleiben bearbeitbar. Beziehungstypen speichern Text und Stil gemeinsam.
+- **Kartenchat** bietet einen visuellen Vergleich vor dem Übernehmen. Detailkarten haben eine interaktive Vorschau unter Referenzen.
+- **Präsentation** bietet am Desktop ein separates Regiefenster mit Zeit, Notes und nächstem Schritt. Die Prüfung erkennt auch Kontrastprobleme und überdeckte Beschriftungen.
+- **Export** unterstützt Auswahl, Zweig, Frame und ein mehrseitiges PDF mit einer Seite je sichtbarem Frame.
+- **Bilder im Vault** prüft Verweise und findet identische Dateien. Das optionale lokale Archiv sichert Karten samt direkt zugeordneten Seiten und Knotenbildern.
+- **Termine und Gastfeedback** bieten einen gemeinsamen Kalenderexport, späteres Erinnern und zeitlich begrenzte Annahme von Antworten auf freigegebene Objekte.
+- **Touch** unterstützt Verschieben und Zoomen mit zwei Fingern. Die mobile Unterstützung ist experimentell. Kartenchat, Gastfreigaben und Regiefenster erfordern weiterhin die Desktop-App.
 
 ## Korrektur in 0.20.1
 
@@ -82,4 +94,4 @@ Für ein direkt installierbares Plugin-Archiv aus einem sauberen Git-Stand eigne
 - Knoten verweisen auf eine Markdown-Datei. Ein optionaler Bildpfad bindet eine lokale Bilddatei ein. Neue Bildimporte erzeugen pro Knoten eine neue Markdown-Seite.
 - Pfeile, Notes und Haftnotizen besitzen eigene IDs. Der Canvas-Export referenziert die Markdown-Dateien. Die interaktive Karte liegt als eigene Datei im Ordner Konzeptkarten.
 - Die Einstellung `theme.surface` kennt `obsidian`, `system` und `custom`. Ältere Karten behalten abweichende Hintergrundfarben. Die automatische Kontrastberechnung überschreibt keine explizite Schriftfarbe.
-- Die Versionshistorie sichert den Kartenstand. Dateien und Anhänge müssen separat gesichert werden.
+- Die Versionshistorie sichert den Kartenstand. Das optionale Archiv ergänzt zugeordnete Dateien. Eine unabhängige Sicherung des Vaults bleibt sinnvoll.

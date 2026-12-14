@@ -1,4 +1,6 @@
 'use strict';
+const {bend}=require('./tethers');
+const {select}=require('./scope');
 const esc=value=>String(value).replace(/[&<>"'\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'})[c]||'');
 const ink=(c,fallback='#333333')=>/^#[0-9a-f]{6}$/i.test(c)?c:fallback;
 function base64(bytes){
@@ -42,8 +44,8 @@ function wrap(text,max,measure){
 }
 async function art(v,{title,styleFor,surfaceFor,tipAngles,mediaPath},publicView=false){
   const m=v.m,doc=v.area.ownerDocument,ctx=doc.createElement('canvas').getContext('2d');
-  const paper=ink(surfaceFor.get(m)?.paper,'#ffffff');
-  const fg=surfaceFor.get(m)?.dark?'#dce1ea':'#393c44';
+  const paper=ink(surfaceFor.get(v.surfaceKey||m)?.paper,'#ffffff');
+  const fg=surfaceFor.get(v.surfaceKey||m)?.dark?'#dce1ea':'#393c44';
   const lines=[],nodes=[],labels=[],frames=[],images=[];
   let x=Infinity,y=Infinity,x2=-Infinity,y2=-Infinity;
   function extend(a,b,w=0,h=0){
@@ -91,7 +93,11 @@ async function art(v,{title,styleFor,surfaceFor,tipAngles,mediaPath},publicView=
     const r=v.pinRects.get(p.id);if(!r||!p.text)continue;
     for(const id of [p.anchor,...p.extraAnchors||[]]){
       const a=v.rect.get(id),point=a?{x:a.x+a.w/2,y:a.y+a.h/2}:v.curves.get(id)?.label;
-      if(point)lines.push('<path d="M '+point.x+' '+point.y+' L '+(r.x+r.w/2)+' '+(r.y+r.h/2)+'" stroke="'+fg+'" stroke-dasharray="6 4" fill="none"/>')
+      if(point){
+        const q={x:r.x+r.w/2,y:r.y+r.h/2};
+        const d=bend(p,id,point,q)||'M '+point.x+' '+point.y+' L '+q.x+' '+q.y;
+        lines.push('<path d="'+esc(d)+'" stroke="'+fg+'" stroke-dasharray="6 4" fill="none"/>')
+      }
     }
     card(p,r,p.text,labels)
   }
@@ -108,25 +114,30 @@ async function art(v,{title,styleFor,surfaceFor,tipAngles,mediaPath},publicView=
   validateSVG(source,doc.defaultView);
   return {width,height,source}
 }
-// Single-page PDF, one opaque JPEG image. Track byte offsets, including binary data.
-function pdf(jpeg,w,h){
+// Each page has an independent image stream. Number objects in write order
+// so cross-reference offsets remain correct with arbitrary binary JPEGs.
+function pagesPDF(pages){
+  if(!pages.length)throw Error('Keine Seiten für PDF.');
   const parts=[],offsets=[],enc=new TextEncoder();let size=0;
   const put=t=>{const b=typeof t==='string'?enc.encode(t):t;parts.push(b);size+=b.length};
   const obj=(n,t)=>{offsets.push(size);put(n+' 0 obj\n'+t)};
-  const scale=Math.min(1,1440/Math.max(w,h)),a=+(w*scale).toFixed(3),b=+(h*scale).toFixed(3);
   put('%PDF-1.4\n%âãÏÓ\n');
   obj(1,'<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
-  obj(2,'<< /Type /Pages /Count 1 /Kids [3 0 R] >>\nendobj\n');
-  obj(3,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+a+' '+b+'] /Resources << /XObject << /Im 4 0 R >> >> /Contents 5 0 R >>\nendobj\n');
-  obj(4,'<< /Type /XObject /Subtype /Image /Width '+w+' /Height '+h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpeg.length+' >>\nstream\n');
-  put(jpeg);put('\nendstream\nendobj\n');
-  const draw='q '+a+' 0 0 '+b+' 0 0 cm /Im Do Q\n';
-  obj(5,'<< /Length '+draw.length+' >>\nstream\n'+draw+'endstream\nendobj\n');
-  const start=size;put('xref\n0 6\n0000000000 65535 f \n');
+  obj(2,'<< /Type /Pages /Count '+pages.length+' /Kids ['+pages.map((_,i)=>(3+i*3)+' 0 R').join(' ')+'] >>\nendobj\n');
+  for(const [i,{jpeg,w,h}] of pages.entries()){
+    const n=3+i*3,scale=Math.min(1,1440/Math.max(w,h)),a=+(w*scale).toFixed(3),b=+(h*scale).toFixed(3);
+    obj(n,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+a+' '+b+'] /Resources << /XObject << /Im '+(n+1)+' 0 R >> >> /Contents '+(n+2)+' 0 R >>\nendobj\n');
+    obj(n+1,'<< /Type /XObject /Subtype /Image /Width '+w+' /Height '+h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpeg.length+' >>\nstream\n');
+    put(jpeg);put('\nendstream\nendobj\n');
+    const draw='q '+a+' 0 0 '+b+' 0 0 cm /Im Do Q\n';
+    obj(n+2,'<< /Length '+draw.length+' >>\nstream\n'+draw+'endstream\nendobj\n')
+  }
+  const start=size,count=offsets.length+1;put('xref\n0 '+count+'\n0000000000 65535 f \n');
   for(const offset of offsets)put(String(offset).padStart(10,'0')+' 00000 n \n');
-  put('trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+start+'\n%%EOF\n');
+  put('trailer\n<< /Size '+count+' /Root 1 0 R >>\nstartxref\n'+start+'\n%%EOF\n');
   return new Blob(parts,{type:'application/pdf'})
 }
+function pdf(jpeg,w,h){return pagesPDF([{jpeg,w,h}])}
 async function encode(doc,{width,height,source},format){
   const blob=new Blob([source],{type:'image/svg+xml;charset=utf-8'});
   if(format==='svg')return blob;
@@ -138,11 +149,35 @@ async function encode(doc,{width,height,source},format){
   finally{win.URL.revokeObjectURL(url)}
   const data=await new Promise(resolve=>canvas.toBlob(resolve,format==='png'?'image/png':'image/jpeg',.97));
   if(!data)throw Error('Rasterbild zu groß. Bitte SVG wählen.');
-  return format==='png'?data:pdf(new Uint8Array(await data.arrayBuffer()),canvas.width,canvas.height)
+  const w=canvas.width,h=canvas.height;canvas.width=canvas.height=1;
+  if(format==='png')return data;
+  const jpeg=new Uint8Array(await data.arrayBuffer());
+  return format==='page'?{jpeg,w,h}:pdf(jpeg,w,h)
 }
-async function exportFile(v,format,api){
+async function frameBook(v,api){
+  const doc=v.area.ownerDocument,map=v.m,frames=(map.frames||[]).filter(f=>v.frameBoxes.has(f.id));
+  if(!frames.length)throw Error('Kein sichtbarer Frame.');
+  const pages=[],stamp=JSON.stringify(map);
+  let size=0;
+  for(const f of frames){
+    const view=select({m:map,activeFrame:f.id,pickedKeys:()=>[],area:v.area,app:v.app,rect:v.rect,curves:v.curves,pinRects:v.pinRects,frameBoxes:v.frameBoxes,edgeBoxes:v.edgeBoxes},'selection');
+    const page=await encode(doc,await art(view,api),'page');
+    if(v.m!==map||stamp!==JSON.stringify(map))throw Error('Karte geändert. Export erneut starten.');
+    if((size+=page.jpeg.length)>120000000)throw Error('Mehr als 120 MB. Bitte Frames einzeln ausgeben.');
+    pages.push(page)
+  }
+  return pagesPDF(pages)
+}
+async function exportFile(v,format,api,scope='all'){
   const doc=v.area.ownerDocument,name=v.m.name.replace(/[\\/:*?"<>|]/g,'-').slice(0,80)||'Karte';
-  try{download(doc,await encode(doc,await art(v,api),format),name+'.'+format)}
-  catch(e){new api.Notice('Export fehlgeschlagen. '+e.message)}
+  try{
+    const book=format==='frames';
+    const blob=book?await frameBook(v,api):await encode(doc,await art(select(v,scope),api),format);
+    const filename=name+(book?' - Frames.pdf':(scope==='all'?'':scope==='branch'?' - Zweig':' - Auswahl')+'.'+format);
+    if(api.mobile){
+      const saved=await v.app.vault.createBinary('Export-'+api.id()+'-'+filename,await blob.arrayBuffer());
+      new api.Notice('Gespeichert unter '+saved.path)
+    }else download(doc,blob,filename)
+  }catch(e){new api.Notice('Export fehlgeschlagen. '+e.message)}
 }
-module.exports={download,wrap,art,pdf,encode,exportFile};
+module.exports={download,wrap,art,pdf,pagesPDF,encode,exportFile,frameBook};

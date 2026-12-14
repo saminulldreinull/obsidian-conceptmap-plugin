@@ -266,7 +266,7 @@ function show(app,left,right,labels,api,action){
   if(action){
     el(root,'p',null,action.detail);
     const status=el(root,'div','storageproblem');status.setAttribute('role','status');
-    const keep=btn(root,'Beide behalten',async()=>{
+    const keep=btn(root,action.label||'Beide behalten',async()=>{
       keep.disabled=true;
       try{await action.run();modal.close()}
       catch(e){status.textContent=e.message;keep.disabled=false}
@@ -328,8 +328,9 @@ function merge(base,left,right){
   let auto=0;
   return {map:m,versions:versions.filter(v=>!v.auto||++auto<=12)}
 }
-async function hash(raw){
-  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw));
+function hash(raw){return hashBytes(new TextEncoder().encode(raw))}
+async function hashBytes(data){
+  const bytes=await crypto.subtle.digest('SHA-256',data);
   return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('')
 }
 async function ancestry(old){
@@ -347,7 +348,7 @@ async function common(old,entry,local){
   }
   if(old.parent&&remote.ancestors.includes(await hash(old.parent.raw)))return old.parent.payload
 }
-module.exports={merge,ancestry,common,hash};
+module.exports={merge,ancestry,common,hash,hashBytes};
 
 return module.exports;})();
 __modules["actions"]=(()=>{const module={exports:{}};
@@ -443,7 +444,7 @@ function plan(session,changes,compile,vault){
   if(result.removed.length)fail('Entfernen durch KI gesperrt.');
   if(result.map.nodes.length-session.base.nodes.length!==result.create.length)
     fail('Eine Seite mit diesem Namen existiert. Bitte füge sie selbst über die Seitenauswahl ein.');
-  return {source,summary,files:result.create.length}
+  return {source,summary,files:result.create.length,preview:result.map}
 }
 module.exports={context,prompt,parse,plan};
 
@@ -762,6 +763,21 @@ function renderChat(v,body,api){
     const proposal=el(thread,'div','proposal');
     el(proposal,'strong',null,s.pending.files?'Vorschlag · '+s.pending.files+(s.pending.files===1?' neue Seite':' neue Seiten'):'Vorschlag');
     for(const line of s.pending.summary)el(proposal,'p',null,line);
+    const job=s.pending;
+    if(api.showComparison)btn(proposal,'Auf der Karte vergleichen',()=>{
+      if(s.pending!==job||job.before!==JSON.stringify(v.m)||job.scope!==contextOf.scope(v,s)){
+        s.info='Karte oder Auswahl geändert. Bitte neu anfragen.';s.pending=null;refresh(v,s);return
+      }
+      const preview=structuredClone(job.preview);
+      if(preview.autoLayout&&job.files)api.layout(preview);
+      api.showComparison(v.app,v.m,preview,['Deine Karte','KI-Vorschlag'],{
+        label:'Vorschlag übernehmen',detail:job.summary.join(' · '),
+        run:async()=>{
+          if(s.pending!==job)throw Error('Dieser Vorschlag ist abgelaufen.');
+          await apply(v,s)
+        }
+      })
+    });
     btn(proposal,'Übernehmen',()=>apply(v,s)).classList.add('mod-cta');
     btn(proposal,'Verwerfen',()=>{s.pending=null;refresh(v,s)})
   }
@@ -800,6 +816,471 @@ function renderChat(v,body,api){
 module.exports={renderChat,ask,apply,chatState};
 
 return module.exports;})();
+__modules["analysis"]=(()=>{const module={exports:{}};
+'use strict';
+function analyze(m,title,styleFor){
+  const connected=new Set(),pairs=new Map(),titles=new Map(),duplicates=[],parallel=[];
+  const normalized=s=>s.normalize('NFC').trim().toLowerCase().replace(/\s+/g,' ');
+  for(const n of m.nodes){
+    const key=normalized(title(n));
+    if(key&&titles.has(key))duplicates.push([titles.get(key),n]);
+    else titles.set(key,n)
+  }
+  for(const e of m.edges){
+    connected.add(e.a);connected.add(e.b);
+    const ends=styleFor(m,e).ends;
+    const keys=ends==='start'?[e.b,e.a]:[e.a,e.b];
+    if(['both','none'].includes(ends))keys.sort();
+    const key=JSON.stringify([keys,ends==='start'?'end':ends,normalized(e.label||''),!!e.tree]);
+    if(pairs.has(key))parallel.push(e);else pairs.set(key,e)
+  }
+  return {duplicates,parallel,isolated:m.nodes.filter(n=>!connected.has(n.id))}
+}
+// Work on a copy. Reject ambiguous combinations before touching the editor.
+function combine(original,keep,drop,validate){
+  const m=structuredClone(original);
+  const a=m.nodes.find(n=>n.id===keep),b=m.nodes.find(n=>n.id===drop);
+  if(!a||!b||a===b)throw Error('Zwei unterschiedliche Knoten wählen.');
+  if(m.edges.some(e=>e.a===keep&&e.b===drop||e.a===drop&&e.b===keep))throw Error('Die beiden Knoten sind direkt verbunden. Zuerst diese Verbindung prüfen.');
+  for(const k of ['image','linkedMap']){
+    if(a[k]&&b[k]&&a[k]!==b[k])throw Error('Unterschiedliche Bilder oder Detailkarten. Bitte zuerst abgleichen.');
+    if(!a[k]&&b[k]){a[k]=b[k];if(k==='image'&&b.hideCaption)a.hideCaption=true}
+  }
+  if(!a.parent&&b.parent){a.parent=b.parent;a.side=b.side}
+  const replace=id=>id===drop?keep:id;
+  m.nodes=m.nodes.filter(n=>n!==b);
+  for(const n of m.nodes)if(n.parent===drop)n.parent=keep;
+  let parentEdge=false;
+  for(const e of m.edges){
+    e.a=replace(e.a);e.b=replace(e.b);
+    if(e.b===keep&&e.tree){
+      if(parentEdge||e.a!==a.parent)e.tree=false;
+      else parentEdge=true
+    }
+  }
+  for(const item of [...m.notes||[],...m.comments||[],...m.pins||[]]){
+    if(item.anchor===drop)item.anchor=keep;
+    if(item.tethers)for(const t of item.tethers)t.id=replace(t.id);
+    if(item.extraAnchors)item.extraAnchors=[...new Set(item.extraAnchors.map(replace))].filter(k=>k!==item.anchor)
+  }
+  for(const g of [...m.frames||[],...m.shots||[]])g.keys=[...new Set(g.keys.map(replace))];
+  const groups=(m.frames||[]).filter(g=>g.keys.includes(keep));
+  if(groups.length>1)throw Error('Die Knoten gehören zu verschiedenen Gruppen.');
+  validate(m);return m
+}
+function show(v,ui){
+  const {title,styleFor,heading,row,help,compare,validateMap,Notice}=ui,m=v.m;
+  const {duplicates,parallel,isolated}=analyze(m,title,styleFor);
+  const focus=t=>{v.ensureVisible(m,t);v.select(t);const c=v.curves.get(t.id);if(c)v.reveal({...c.label,w:80,h:40})};
+  function preview(a,b){
+    try{
+      const before=JSON.stringify(m),merged=combine(m,a.id,b.id,validateMap);
+      compare(v.app,m,merged,['Aktuell','Nach Zusammenführen'],{
+        label:'Zusammenführen',detail:'Behalten wird '+a.path+'. Auch die Datei '+b.path+' bleibt im Vault. Verbindungen, Notes und Kommentare wechseln zum ersten Knoten. Ein zweiter Elternpfeil wird zum Querverweis.',
+        run:()=>{
+          if(v.m!==m||JSON.stringify(m)!==before||v.busy||v.editing||v.tracking||v.live||!v.p.data.maps.includes(m))throw Error('Ansicht geändert. Bitte erneut prüfen.');
+          v.checkpoint('Vor Zusammenführen',m,true,true);v.remember();
+          v.p.data.maps[v.p.data.maps.indexOf(m)]=merged;v.sel=a.id;v.spotlight=null;v.save()
+        }
+      })
+    }catch(error){new Notice(error.message)}
+  }
+  const picked=v.pickedKeys(),pair=m.nodes.filter(n=>picked.has(n.id));
+  if(pair.length===2){
+    heading('Auswahl zusammenführen');
+    for(const a of pair)row('merge',title(a)+' behalten',()=>preview(a,pair.find(n=>n!==a)),a.path)
+  }
+  heading('Gleiche Titel · '+duplicates.length);
+  help('Öffne den Vergleich oder wähle zwei Knoten aus, um die Zielseite selbst festzulegen.');
+  for(const [a,b] of duplicates)row('columns-2',title(a),()=>preview(a,b),a.path===b.path?'Gleiche Seite':'Verschiedene Markdown-Seiten');
+  heading('Gleichartige Pfeile · '+parallel.length);
+  for(const e of parallel)row('move-up-right',e.label||'Ohne Titel',()=>focus(e),'Auf Karte zeigen');
+  heading('Ohne Verbindung · '+isolated.length);
+  for(const n of isolated)row('locate',title(n),()=>focus(n),n.path)
+}
+module.exports={analyze,combine,show};
+
+return module.exports;})();
+__modules["media"]=(()=>{const module={exports:{}};
+'use strict';
+const {hashBytes}=__modules["merge"];
+function usage(v,mediaPath){
+  const files=v.app.vault.getFiles().filter(f=>mediaPath(f.path));
+  const index=new Map(files.map(f=>[f.path,{file:f,nodes:[],refs:0,history:false}]));
+  for(const map of v.p.data.maps)for(const n of map.nodes)if(n.image)index.get(n.image)?.nodes.push({map,n});
+  for(const {state} of v.p.data.versions||[])for(const n of state.nodes){
+    if(index.has(n.image))index.get(n.image).history=true
+  }
+  for(const refs of Object.values(v.app.metadataCache?.resolvedLinks||{}))for(const path of Object.keys(refs)){
+    const row=index.get(path);if(row)row.refs++
+  }
+  return [...index.values()].sort((a,b)=>b.file.stat.size-a.file.stat.size)
+}
+async function identical(rows,vault,active){
+  const sizes=new Map(),groups=new Map();let skipped=0;
+  for(const {file:f} of rows)sizes.set(f.stat.size,(sizes.get(f.stat.size)||0)+1);
+  for(const row of rows){
+    if(!active())return;
+    const f=row.file;
+    if(sizes.get(f.stat.size)<2)continue;
+    if(f.stat.size>32000000){skipped++;continue}
+    try{
+      const digest=await hashBytes(await vault.readBinary(f));
+      if(!groups.has(digest))groups.set(digest,[]);
+      groups.get(digest).push(row)
+    }catch{skipped++}
+  }
+  return {groups:[...groups.values()].filter(g=>g.length>1),skipped}
+}
+function show(v,{mediaPath,title,el,body,row,help,btn}){
+  const rows=usage(v,mediaPath),bar=el(body,'div','labribbon'),list=el(body,'div');
+  help('Grundlage sind Karten, Versionsstände und von Obsidian erkannte Links. Weitere Verweise können bestehen. Diese Übersicht löscht keine Dateien.');
+  let run=0;
+  function draw(rows,info){
+    list.replaceChildren();el(list,'p','labhelp',info);
+    let offset=0;
+    function page(){
+      for(const {file,nodes,refs,history} of rows.slice(offset,offset+40)){
+        const line=row('image',file.name,()=>v.app.workspace.getLeaf('tab').openFile(file),file.path+' · '+Math.ceil(file.stat.size/1024)+' KB · '+refs+' verlinkende Dateien'+(history?' · Version':''),list);
+        const pic=el(line,'img','mediathumb');pic.loading='lazy';pic.alt='';pic.src=v.app.vault.getResourcePath(file);
+        for(const {map,n} of nodes)row('locate',title(n),()=>v.goToMap(map,n.id),map.name,list)
+      }
+      offset+=40;
+      if(rows.length>offset){const more=btn(list,'Weitere Bilder',()=>{more.remove();page()})}
+    }
+    page()
+  }
+  const all=()=>{run++;draw(rows,rows.length+' Bilder im Vault')};
+  btn(bar,'Alle',all);
+  btn(bar,'Ohne Verweis',()=>{run++;draw(rows.filter(r=>!r.nodes.length&&!r.refs&&!r.history),'Kein bekannter Verweis')});
+  btn(bar,'Identische Bilder',async()=>{
+    const token=++run;list.textContent='Vergleiche Bilddateien lokal …';
+    const result=await identical(rows,v.app.vault,()=>token===run&&list.isConnected);
+    if(result&&token===run)draw(result.groups.flat(),result.groups.length+' Gruppen gleicher Dateien · '+result.skipped+' übersprungen (über 32 MB oder nicht lesbar)')
+  });
+  all()
+}
+module.exports={usage,identical,show};
+
+return module.exports;})();
+__modules["tethers"]=(()=>{const module={exports:{}};
+'use strict';
+// Store a signed, relative bend per sticky connection, independent of screen zoom.
+function bend(pin,id,p,q){
+  const k=pin.tethers?.find(t=>t.id===id)?.bend;
+  if(!Number.isFinite(k))return;
+  const x=(p.x+q.x)/2-(q.y-p.y)*k,y=(p.y+q.y)/2+(q.x-p.x)*k;
+  return 'M '+p.x+' '+p.y+' Q '+x+' '+y+' '+q.x+' '+q.y
+}
+function repair(m,rect,curves,pinPos){
+  const live=new Set([...m.nodes,...m.edges].map(t=>t.id));
+  for(const p of m.pins){
+    if(p.extraAnchors)p.extraAnchors=p.extraAnchors.filter(k=>live.has(k));
+    if(p.tethers)p.tethers=p.tethers.filter(t=>live.has(t.id));
+    if(!p.anchor||live.has(p.anchor))continue;
+    const pos=pinPos(p,rect,curves);
+    delete p.anchor;
+    const next=p.extraAnchors?.shift();
+    if(next)p.anchor=next;
+    const origin=pinPos({...p,x:0,y:0},rect,curves);
+    p.x=pos.x-origin.x;p.y=pos.y-origin.y
+  }
+}
+module.exports={bend,repair};
+
+return module.exports;})();
+__modules["archive"]=(()=>{const module={exports:{}};
+'use strict';
+// Local opt-in. Write immutable content first, then publish the verified
+// manifest. Never overwrite an existing page, image or map during recovery.
+const {hashBytes}=__modules["merge"];
+const key='konzeptkarten:archive';
+const dir=p=>p.storage.base+'/archiv';
+const allowed=path=>typeof path==='string'&&!/[\\:\x00-\x1f]/.test(path)&&path.split('/').every(k=>k&&!k.startsWith('.')&&k.trim()===k);
+async function capture(p,map,api){
+  const vault=p.app.vault,io=p.storage.io,folder=dir(p);
+  const copy=structuredClone(map),files=[],seen=new Set();
+  api.validateMap(copy);
+  await p.storage.ensure(folder);
+  for(const n of copy.nodes)for(const path of [n.path,n.image]){
+    if(!path||seen.has(path))continue;
+    if(!allowed(path)||!(path===n.path?/\.md$/i.test(path):api.mediaPath(path)))throw Error('Ungültiger Dateiverweis.');
+    const file=vault.getAbstractFileByPath(path);
+    if(!file)throw Error('Fehlende Datei. Letzte vollständige Sicherung bleibt erhalten.');
+    if(file.stat.size>40000000)throw Error('Einzeldatei über 40 MB.');
+    const bytes=await vault.readBinary(file),digest=await hashBytes(bytes),target=folder+'/'+digest+'.bin';
+    if(!await io.exists(target))await io.writeBinary(target,bytes);
+    if(await hashBytes(await io.readBinary(target))!==digest)throw Error('Prüfung der Dateikopie fehlgeschlagen.');
+    files.push({path,digest});seen.add(path)
+  }
+  const text=JSON.stringify({format:1,map:copy,files});
+  const file=folder+'/'+copy.id+'.json';
+  if(await io.exists(file))await io.process(file,()=>text);
+  else await io.write(file,text);
+  if(await io.read(file)!==text)throw Error('Prüfung der Kartensicherung fehlgeschlagen.');
+  return files.length
+}
+async function recover(p,name,api){
+  const io=p.storage.io,vault=p.app.vault,folder=dir(p);
+  if(!/^[\w-]{1,128}\.json$/.test(name))throw Error('Unbekannte Sicherung.');
+  const {format,map,files}=JSON.parse(await io.read(folder+'/'+name));
+  api.validateMap(map);
+  if(format!==1||map.id+'.json'!==name||!Array.isArray(files))throw Error('Ungültige Sicherung.');
+  const targets=new Set(map.nodes.flatMap(n=>[n.path,n.image].filter(Boolean)));
+  const missing=[];
+  async function read({digest}){
+    const data=await io.readBinary(folder+'/'+digest+'.bin');
+    if(await hashBytes(data)!==digest)throw Error('Beschädigte Datei im Archiv.');
+    return data
+  }
+  for(const f of files){
+    if(!targets.delete(f.path)||!allowed(f.path)||!(/\.md$/i.test(f.path)||api.mediaPath(f.path))||!/^[a-f0-9]{64}$/.test(f.digest))throw Error('Fehlerhafter Dateiverweis.');
+    if(await io.exists(f.path))continue;
+    const data=await read(f);
+    if(api.mediaPath(f.path))api.rasterType(data);
+    missing.push(f)
+  }
+  if(targets.size)throw Error('Unvollständige Sicherung.');
+  for(const f of missing){
+    const parts=f.path.split('/');parts.pop();
+    let at='';
+    for(const k of parts){
+      at=at?at+'/'+k:k;
+      if(!await io.exists(at))await vault.createFolder(at)
+    }
+    await vault.createBinary(f.path,await read(f))
+  }
+  map.id=api.id();map.name+=' · Wiederhergestellt';
+  p.data.maps.push(map);await p.save();
+  if(p.storageError)throw Error(p.storageError);
+  return map
+}
+function queue(p,api,Notice){
+  if(!p.app.loadLocalStorage?.(key)||p.stopped)return;
+  clearTimeout(p.archiveTimer);
+  p.archiveTimer=setTimeout(async()=>{
+    if(p.stopped||!p.app.loadLocalStorage(key))return;
+    if(p.archiving){queue(p,api,Notice);return}
+    p.archiving=true;
+    const failures=[];
+    try{
+      for(const m of p.data.maps){
+        if(p.stopped||!p.app.loadLocalStorage(key))break;
+        const fingerprint=JSON.stringify([m,m.nodes.flatMap(n=>[n.path,n.image].filter(Boolean).map(path=>p.app.vault.getAbstractFileByPath(path)?.stat?.mtime))]);
+        const done=p.archived??=new Map();
+        if(done.get(m.id)===fingerprint)continue;
+        try{await capture(p,m,api);done.set(m.id,fingerprint)}
+        catch(e){failures.push(e.message)}
+      }
+    }finally{p.archiving=false}
+    if(failures.length)new Notice(failures.length+' Karten nicht archiviert. '+failures[0],10000)
+  },3500)
+}
+function show(v,api){
+  const {Modal,el,btn,Notice}=api,p=v.p,d=new Modal(v.app),root=d.contentEl;
+  d.setTitle('Lokales Kartenarchiv');
+  el(root,'p',null,'Bei Aktivierung wird nach Änderungen pro Karte die letzte vollständige Fassung mit Markdown-Seiten und Knotenbildern im Plugin-Ordner gespeichert. Diese zusätzlichen Kopien sind unverschlüsselt und bleiben nach dem Ausschalten erhalten.');
+  const toggle=btn(root,'',()=>{
+    const enabled=!p.app.loadLocalStorage(key);
+    p.app.saveLocalStorage(key,enabled);update();
+    if(enabled)queue(p,api,Notice)
+  });
+  function update(){toggle.textContent=p.app.loadLocalStorage(key)?'Automatik ausschalten':'Auf diesem Gerät aktivieren'}
+  update();
+  el(root,'p',null,'Wiederherstellung erstellt eine Kartenkopie und ergänzt fehlende Dateien an ihren ursprünglichen Orten. Vorhandene Seiten und Bilder bleiben unverändert.');
+  const status=el(root,'p');status.setAttribute('role','status');
+  const list=el(root,'div');
+  async function render(){
+    list.replaceChildren();
+    const folder=dir(p),io=p.storage.io;
+    if(!await io.exists(folder))return;
+    for(const path of (await io.list(folder)).files){
+      const name=path.slice(folder.length+1);
+      if(!/^[\w-]{1,128}\.json$/.test(name))continue;
+      try{
+        const {map}=JSON.parse(await io.read(path)),stat=await io.stat(path);
+        const b=btn(list,map.name+' · '+new Date(stat.mtime).toLocaleString('de-DE'),async()=>{
+          if(b.dataset.confirm!=='true'){b.dataset.confirm='true';b.textContent='Als Kopie wiederherstellen und fehlende Dateien ergänzen';return}
+          b.disabled=true;
+          try{const copy=await recover(p,name,api);d.close();v.goToMap(copy)}
+          catch(e){status.textContent=e.message;b.disabled=false}
+        });
+        b.classList.add('kk-archiveitem')
+      }catch{el(list,'p',null,'Sicherung nicht lesbar.')}
+    }
+  }
+  const save=btn(root,'Aktuelle Karte jetzt sichern',async()=>{
+    if(p.archiving)return;
+    save.disabled=p.archiving=true;
+    try{const count=await capture(p,v.m,api);status.textContent=count+' Dateien geprüft.';await render()}
+    catch(e){status.textContent=e.message}
+    finally{save.disabled=p.archiving=false}
+  });
+  d.open();render().catch(e=>{status.textContent=e.message})
+}
+module.exports={show,capture,recover,queue};
+
+return module.exports;})();
+__modules["presenter"]=(()=>{const module={exports:{}};
+'use strict';
+const type='konzeptkarten-presenter';
+function register(plugin,ItemView,ui){
+  class Speaker extends ItemView{
+    getViewType(){return type}
+    getDisplayText(){return 'Regie · privat'}
+    getIcon(){return 'monitor-play'}
+    async onOpen(){
+      this.contentEl.textContent='Öffne die Regie über die laufende Präsentation.'
+    }
+    attach(v,show){
+      this.show=show;show.speaker=this;
+      const {el,btn,noteText}=ui,root=this.contentEl;
+      root.replaceChildren();root.classList.add('kk-speaker');
+      const bar=el(root,'div','speakerbar'),clock=el(bar,'time');
+      const tick=()=>{
+        const t=Math.floor((Date.now()-show.started)/1000);
+        clock.textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0')
+      };
+      tick();this.registerInterval(root.ownerDocument.defaultView.setInterval(tick,1000));
+      btn(bar,'Zeit zurücksetzen',()=>{show.started=Date.now();tick()});
+      const step=el(root,'small'),title=el(root,'h2'),notes=el(root,'div','speakertext');
+      el(root,'small',null,'Als Nächstes');
+      const next=el(root,'h3'),nav=el(root,'div','speakerbar');
+      const go=d=>{if(v.playback===show)v.playShot(show.index+d)};
+      const back=btn(nav,'← Zurück',()=>go(-1)),forward=btn(nav,'Weiter →',()=>go(1));
+      btn(nav,'Beenden',()=>{if(v.playback===show)v.stopTour()});
+      root.tabIndex=0;
+      root.onkeydown=e=>{
+        if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();e.stopPropagation();go(e.key==='ArrowRight'?1:-1)}
+      };
+      this.update=()=>{
+        const {slides,index}=show,shot=slides[index],keys=new Set([...shot.keys,shot.topic?.edge,shot.edge].filter(Boolean));
+        step.textContent='Schritt '+(index+1)+' von '+slides.length;
+        title.textContent=shot.name;next.textContent=slides[index+1]?.name||'Ende';
+        notes.textContent=(v.m.notes||[]).filter(n=>keys.has(n.anchor)).map(n=>noteText(n.body)).join('\n\n')||'Keine Sprechernotizen für diesen Schritt.';
+        notes.scrollTop=0;back.disabled=!index;forward.disabled=index===slides.length-1
+      };
+      this.update();root.focus()
+    }
+    async onClose(){
+      if(this.show?.speaker===this)this.show.speaker=null;
+      this.contentEl.replaceChildren();this.contentEl.onkeydown=null;this.update=null;this.show=null
+    }
+  }
+  plugin.registerView(type,leaf=>new Speaker(leaf))
+}
+async function open(v,show,Notice){
+  if(show.speaker){show.speaker.contentEl.ownerDocument.defaultView.focus();return}
+  if(show.opening)return;
+  show.opening=true;
+  let leaf;
+  try{
+    leaf=v.app.workspace.getLeaf('window');
+    if(!leaf||leaf===v.leaf)throw Error();
+    await leaf.setViewState({type,active:true});
+    if(v.playback!==show||leaf.view.contentEl.ownerDocument===v.area.ownerDocument)throw Error();
+    show.opts.notes=false;v.playShot(show.index);leaf.view.attach(v,show)
+  }catch{
+    if(leaf&&leaf!==v.leaf&&leaf.view?.getViewType?.()===type)leaf.detach();
+    new Notice('Für die Regie wird ein separates Obsidian-Fenster benötigt.')
+  }finally{show.opening=false}
+}
+module.exports={open,register};
+
+return module.exports;})();
+__modules["portal"]=(()=>{const module={exports:{}};
+'use strict';
+function preview(v,map,root,{el,svg,title,styleFor,paths}){
+  const scene=svg(root,'svg',{class:'kk-portalmap',role:'group','aria-label':'Vorschau '+map.name});
+  const rect=new Map(map.nodes.map(n=>[n.id,{x:n.x,y:n.y,w:styleFor(map,n).span,h:68}]));
+  if(!rect.size){scene.remove();el(root,'p','labhelp','Die Detailkarte ist noch leer.');return}
+  const boxes=[...rect.values()],x=Math.min(...boxes.map(r=>r.x)),y=Math.min(...boxes.map(r=>r.y));
+  scene.setAttribute('viewBox',[x-20,y-25,Math.max(...boxes.map(r=>r.x+r.w))-x+40,Math.max(...boxes.map(r=>r.y+r.h))-y+50].join(' '));
+  for(const c of paths(map,rect).values())svg(scene,'path',{d:c.path,stroke:'currentColor',opacity:.6,fill:'none','stroke-width':3});
+  const search=el(root,'input','labfield');search.type='search';search.placeholder='In Detailkarte springen …';search.setAttribute('aria-label',search.placeholder);
+  const hits=el(root,'div');
+  const visit=n=>{if(v.p.data.maps.includes(map))v.goToMap(map,n.id)};
+  const controls=[];
+  for(const n of map.nodes){
+    const s=styleFor(map,n),r=rect.get(n.id),name=title(n);
+    const group=svg(scene,'g',{role:'button','aria-label':name,tabindex:map.nodes.length<=20?0:-1});
+    svg(group,'title').textContent=name;
+    const color=(key,fallback)=>/^#[\da-f]{6}$/i.test(s[key])?s[key]:fallback;
+    svg(group,'rect',{x:r.x,y:r.y,rx:10,fill:color('bg','#ffffff'),stroke:color('border','#777777'),'stroke-width':3,width:r.w,height:r.h});
+    const label=svg(group,'text',{x:r.x+r.w/2,y:r.y+8+34,'font-size':21,'text-anchor':'middle',fill:color('fg','#222222')});
+    label.textContent=name.length>15?name.slice(0,14)+'…':name;
+    group.onclick=()=>visit(n);
+    group.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();visit(n)}};
+    controls.push({group,n,name})
+  }
+  search.oninput=()=>{
+    hits.replaceChildren();
+    const q=search.value.trim().toLowerCase();
+    for(const {group,n,name} of controls){
+      const match=name.toLowerCase().includes(q);
+      group.style.opacity=match?'1':'.2';
+      if(q&&match&&hits.childElementCount<12){
+        const b=el(hits,'button','labrow',name);b.onclick=()=>visit(n)
+      }
+    }
+  };
+  search.onkeydown=e=>{if(e.key==='Enter')hits.firstChild?.click()}
+}
+module.exports={preview};
+
+return module.exports;})();
+__modules["touch"]=(()=>{const module={exports:{}};
+'use strict';
+// A single contact keeps the existing tap/drag behaviour. The second
+// cancels the tentative drag and owns both pointers until all fingers lift.
+function install(v){
+  const area=v.area,points=new Map();
+  let initial=null,pinching=false;
+  function geometry(){
+    const [a,b]=points.values(),r=area.getBoundingClientRect();
+    return {x:(a.x+b.x)/2-r.left,y:(a.y+b.y)/2-r.top,gap:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}
+  }
+  function begin(){
+    const p=geometry();
+    initial={...p,z:v.z,worldX:(p.x-v.ox)/v.z,worldY:(p.y-v.oy)/v.z}
+  }
+  function stop(e){e.preventDefault();e.stopImmediatePropagation()}
+  area.addEventListener('pointerdown',e=>{
+    if(e.pointerType!=='touch'||v.editing||v.busy||v.playback||v.live?.dirty||e.target.closest('button,input,textarea,.kk-mini,.kk-tools,.kk-foot,.kk-flyout'))return;
+    points.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(!pinching&&points.size<2)return;
+    stop(e);
+    if(!pinching){
+      pinching=true;
+      const first=points.keys().next().value;
+      area.onpointercancel?.({type:'pointercancel',pointerId:first});
+      v.lastTap=null;v.pauseMapTools()
+    }
+    for(const id of points.keys())if(!area.hasPointerCapture?.(id))area.setPointerCapture?.(id);
+    if(points.size===2)begin()
+  },true);
+  area.addEventListener('pointermove',e=>{
+    if(!points.has(e.pointerId))return;
+    points.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(!pinching)return;
+    stop(e);
+    if(points.size!==2)return;
+    const p=geometry();
+    v.z=Math.max(.12,Math.min(2.5,initial.z*p.gap/initial.gap));
+    v.ox=p.x-v.z*initial.worldX;v.oy=p.y-v.z*initial.worldY;
+    v.pauseMapTools();v.transform()
+  },true);
+  function finish(e){
+    if(!points.delete(e.pointerId)||!pinching)return;
+    stop(e);
+    if(points.size===2)begin();
+    if(!points.size){initial=null;pinching=false;v.pauseMapTools()}
+  }
+  for(const name of ['pointerup','pointercancel','lostpointercapture'])area.addEventListener(name,finish,true)
+}
+module.exports={install};
+
+return module.exports;})();
 __modules["layout"]=(()=>{const module={exports:{}};
 'use strict';
 // Preserve authored hierarchy and side. Cross-links between independent roots
@@ -812,7 +1293,7 @@ function arrange(m,styleFor,title,rect,part=false){
     const s=styleFor(m,n),w=Math.max(s.span,rect?.get(n.id)?.w||0);
     const cols=Math.max(1,Math.floor((w-2*s.pad)/(.63*s.size)));
     const lines=title(n).split('\n').reduce((k,t)=>k+Math.max(1,Math.ceil(t.length/cols)),0);
-    height.set(n.id,Math.max(rect?.get(n.id)?.h||0,76,Math.ceil(lines*s.size*1.52)+s.pad*2+(n.image?Math.max(w,260):0)));
+    height.set(n.id,Math.max(rect?.get(n.id)?.h||0,s.minHeight||0,76,Math.ceil(lines*s.size*1.52)+s.pad*2+(n.image?Math.max(w,260):0)));
     step=Math.max(step,w+155)
   }
   for(const e of m.edges)if(nodes.has(e.a)&&nodes.has(e.b)){
@@ -886,9 +1367,34 @@ function arrange(m,styleFor,title,rect,part=false){
     }
     layers.get(k).sort((a,b)=>score.get(a.id)-score.get(b.id));stack(k)
   }
+  // Only accept adjacent swaps that strictly reduce crossings on the two
+  // neighbouring layers. Keep the work bounded for dense, highly linked hubs.
+  const rank=new Map();
+  for(const list of layers.values())list.forEach((n,i)=>rank.set(n.id,i));
+  for(let pass=0;pass<4;pass++){
+    let changed=false;
+    for(const k of order){
+      const list=layers.get(k);
+      for(let i=1;i<list.length;i++){
+        const a=list[i-1],b=list[i],left=near.get(a.id),right=near.get(b.id);
+        if(left.length*right.length>1024)continue;
+        let gain=0;
+        for(const x of left){
+          const layer=base.get(x);
+          if(Math.abs(layer-k)!==1)continue;
+          for(const y of right)if(base.get(y)===layer)gain+=Math.sign(rank.get(x)-rank.get(y))
+        }
+        if(gain>0){
+          list[i-1]=b;list[i]=a;rank.set(b.id,i-1);rank.set(a.id,i);changed=true
+        }
+      }
+    }
+    if(!changed)break
+  }
+  for(const k of order)stack(k);
   for(const n of m.nodes){n.x=base.get(n.id)*step;n.y=Math.round(pos.get(n.id)-height.get(n.id)/2)}
 }
-function check(v,title){
+function check(v,title,styleFor,luminance){
   const m=v.m,issues=[],has=p=>v.app.vault.getAbstractFileByPath(p);
   const keys=new Set([...m.nodes,...m.edges,...m.pins,...m.frames||[]].map(n=>n.id));
   const add=(name,detail,node)=>issues.push({name,detail,node});
@@ -898,6 +1404,28 @@ function check(v,title){
     if(n.linkedMap&&!v.p.data.maps.some(a=>a.id===n.linkedMap))add(title(n),'Verknüpfte Karte fehlt',n)
   }
   for(const e of m.edges)if(!keys.has(e.a)||!keys.has(e.b))add(e.label||'Verbindung','Ein Endpunkt fehlt');
+  if(styleFor&&luminance){
+    const labels=[];
+    for(const t of [...m.nodes,...m.pins,...m.edges.filter(e=>e.label)]){
+      const s=styleFor(m,t),name=t.path?title(t):t.label||t.text||'Zettel';
+      if(!(t.image&&t.hideCaption)&&[s.fg,s.bg].every(c=>/^#[0-9a-f]{6}$/i.test(c))){
+        const a=luminance(s.fg)+.05,b=luminance(s.bg)+.05;
+        if(Math.max(a,b)/Math.min(a,b)<(s.size>=24||s.bold&&s.size>=19?3:4.5))add(name,'Schwacher Textkontrast',t)
+      }
+      const p=v.curves.get(t.id)?.label,box=v.edgeBoxes.get(t.id);
+      if(!p||!box)continue;
+      const r={x:p.x-box.w/2,y:p.y-box.h/2,w:box.w,h:box.h};
+      const overlap=b=>b.x<r.x+r.w&&r.x<b.x+b.w&&b.y<r.y+r.h&&r.y<b.y+b.h;
+      if(labels.some(overlap)||[...v.rect.values(),...v.pinRects.values()].some(overlap))add(name,'Beschriftung überschneidet ein Objekt',t);
+      labels.push(r)
+    }
+    for(const el of v.world?.querySelectorAll('[data-key] > .kk-text')||[]){
+      if(el.clientWidth&&el.scrollWidth>el.clientWidth+2){
+        const id=el.parentElement.dataset.key,n=m.nodes.find(n=>n.id===id);
+        add(n?title(n):'Text','Text breiter als das Objekt',n)
+      }
+    }
+  }
   for(const shot of m.shots||[]){
     if(shot.keys.some(k=>!keys.has(k)))add(shot.name,'Ziel der Ansicht fehlt');
     const r=shot.keys.length?v.shotBox(shot.keys):shot.bounds;
@@ -913,8 +1441,48 @@ function check(v,title){
 module.exports={arrange,check};
 
 return module.exports;})();
+__modules["scope"]=(()=>{const module={exports:{}};
+'use strict';
+// Resolve visible inputs before reading any image files. No bounding-box
+// cropping of the whole graph: excluded objects must never enter the export.
+function select(v,mode){
+  const m=v.m;
+  if(!mode||mode==='all')return v;
+  const ids=new Set(v.pickedKeys());
+  const frame=m.frames?.find(g=>g.id===v.activeFrame);
+  if(frame){
+    ids.add(frame.id);
+    for(const k of frame.keys)ids.add(k);
+    if(frame.area){
+      const a=frame.area;
+      for(const [k,r] of [...v.rect,...v.pinRects])if(r.x>=a.x&&r.y>=a.y&&r.x+r.w<=a.x+a.w&&r.y+r.h<=a.y+a.h)ids.add(k)
+    }
+  }
+  if(mode==='branch'){
+    if(!v.node)throw Error('Zuerst einen Startknoten wählen.');
+    const children=new Map();
+    for(const n of m.nodes){
+      if(!children.has(n.parent))children.set(n.parent,[]);
+      children.get(n.parent).push(n.id)
+    }
+    for(const k of ids)for(const child of children.get(k)||[])ids.add(child)
+  }
+  const edges=m.edges.filter(e=>ids.has(e.id)||ids.has(e.a)&&ids.has(e.b));
+  for(const e of edges){ids.add(e.id);ids.add(e.a);ids.add(e.b)}
+  if(!ids.size)throw Error('Die Auswahl ist leer.');
+  const pins=m.pins.filter(p=>ids.has(p.id)||mode==='branch'&&ids.has(p.anchor)).map(p=>({
+    ...p,anchor:ids.has(p.anchor)?p.anchor:null,extraAnchors:p.extraAnchors?.filter(id=>ids.has(id))
+  }));
+  return {area:v.area,app:v.app,rect:v.rect,curves:v.curves,pinRects:v.pinRects,frameBoxes:v.frameBoxes,edgeBoxes:v.edgeBoxes,
+    surfaceKey:m,m:{...m,nodes:m.nodes.filter(n=>ids.has(n.id)),edges,pins,frames:m.frames?.filter(f=>ids.has(f.id))}}
+}
+module.exports={select};
+
+return module.exports;})();
 __modules["output"]=(()=>{const module={exports:{}};
 'use strict';
+const {bend}=__modules["tethers"];
+const {select}=__modules["scope"];
 const esc=value=>String(value).replace(/[&<>"'\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'})[c]||'');
 const ink=(c,fallback='#333333')=>/^#[0-9a-f]{6}$/i.test(c)?c:fallback;
 function base64(bytes){
@@ -958,8 +1526,8 @@ function wrap(text,max,measure){
 }
 async function art(v,{title,styleFor,surfaceFor,tipAngles,mediaPath},publicView=false){
   const m=v.m,doc=v.area.ownerDocument,ctx=doc.createElement('canvas').getContext('2d');
-  const paper=ink(surfaceFor.get(m)?.paper,'#ffffff');
-  const fg=surfaceFor.get(m)?.dark?'#dce1ea':'#393c44';
+  const paper=ink(surfaceFor.get(v.surfaceKey||m)?.paper,'#ffffff');
+  const fg=surfaceFor.get(v.surfaceKey||m)?.dark?'#dce1ea':'#393c44';
   const lines=[],nodes=[],labels=[],frames=[],images=[];
   let x=Infinity,y=Infinity,x2=-Infinity,y2=-Infinity;
   function extend(a,b,w=0,h=0){
@@ -1007,7 +1575,11 @@ async function art(v,{title,styleFor,surfaceFor,tipAngles,mediaPath},publicView=
     const r=v.pinRects.get(p.id);if(!r||!p.text)continue;
     for(const id of [p.anchor,...p.extraAnchors||[]]){
       const a=v.rect.get(id),point=a?{x:a.x+a.w/2,y:a.y+a.h/2}:v.curves.get(id)?.label;
-      if(point)lines.push('<path d="M '+point.x+' '+point.y+' L '+(r.x+r.w/2)+' '+(r.y+r.h/2)+'" stroke="'+fg+'" stroke-dasharray="6 4" fill="none"/>')
+      if(point){
+        const q={x:r.x+r.w/2,y:r.y+r.h/2};
+        const d=bend(p,id,point,q)||'M '+point.x+' '+point.y+' L '+q.x+' '+q.y;
+        lines.push('<path d="'+esc(d)+'" stroke="'+fg+'" stroke-dasharray="6 4" fill="none"/>')
+      }
     }
     card(p,r,p.text,labels)
   }
@@ -1024,25 +1596,30 @@ async function art(v,{title,styleFor,surfaceFor,tipAngles,mediaPath},publicView=
   validateSVG(source,doc.defaultView);
   return {width,height,source}
 }
-// Single-page PDF, one opaque JPEG image. Track byte offsets, including binary data.
-function pdf(jpeg,w,h){
+// Each page has an independent image stream. Number objects in write order
+// so cross-reference offsets remain correct with arbitrary binary JPEGs.
+function pagesPDF(pages){
+  if(!pages.length)throw Error('Keine Seiten für PDF.');
   const parts=[],offsets=[],enc=new TextEncoder();let size=0;
   const put=t=>{const b=typeof t==='string'?enc.encode(t):t;parts.push(b);size+=b.length};
   const obj=(n,t)=>{offsets.push(size);put(n+' 0 obj\n'+t)};
-  const scale=Math.min(1,1440/Math.max(w,h)),a=+(w*scale).toFixed(3),b=+(h*scale).toFixed(3);
   put('%PDF-1.4\n%âãÏÓ\n');
   obj(1,'<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
-  obj(2,'<< /Type /Pages /Count 1 /Kids [3 0 R] >>\nendobj\n');
-  obj(3,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+a+' '+b+'] /Resources << /XObject << /Im 4 0 R >> >> /Contents 5 0 R >>\nendobj\n');
-  obj(4,'<< /Type /XObject /Subtype /Image /Width '+w+' /Height '+h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpeg.length+' >>\nstream\n');
-  put(jpeg);put('\nendstream\nendobj\n');
-  const draw='q '+a+' 0 0 '+b+' 0 0 cm /Im Do Q\n';
-  obj(5,'<< /Length '+draw.length+' >>\nstream\n'+draw+'endstream\nendobj\n');
-  const start=size;put('xref\n0 6\n0000000000 65535 f \n');
+  obj(2,'<< /Type /Pages /Count '+pages.length+' /Kids ['+pages.map((_,i)=>(3+i*3)+' 0 R').join(' ')+'] >>\nendobj\n');
+  for(const [i,{jpeg,w,h}] of pages.entries()){
+    const n=3+i*3,scale=Math.min(1,1440/Math.max(w,h)),a=+(w*scale).toFixed(3),b=+(h*scale).toFixed(3);
+    obj(n,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+a+' '+b+'] /Resources << /XObject << /Im '+(n+1)+' 0 R >> >> /Contents '+(n+2)+' 0 R >>\nendobj\n');
+    obj(n+1,'<< /Type /XObject /Subtype /Image /Width '+w+' /Height '+h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpeg.length+' >>\nstream\n');
+    put(jpeg);put('\nendstream\nendobj\n');
+    const draw='q '+a+' 0 0 '+b+' 0 0 cm /Im Do Q\n';
+    obj(n+2,'<< /Length '+draw.length+' >>\nstream\n'+draw+'endstream\nendobj\n')
+  }
+  const start=size,count=offsets.length+1;put('xref\n0 '+count+'\n0000000000 65535 f \n');
   for(const offset of offsets)put(String(offset).padStart(10,'0')+' 00000 n \n');
-  put('trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+start+'\n%%EOF\n');
+  put('trailer\n<< /Size '+count+' /Root 1 0 R >>\nstartxref\n'+start+'\n%%EOF\n');
   return new Blob(parts,{type:'application/pdf'})
 }
+function pdf(jpeg,w,h){return pagesPDF([{jpeg,w,h}])}
 async function encode(doc,{width,height,source},format){
   const blob=new Blob([source],{type:'image/svg+xml;charset=utf-8'});
   if(format==='svg')return blob;
@@ -1054,18 +1631,43 @@ async function encode(doc,{width,height,source},format){
   finally{win.URL.revokeObjectURL(url)}
   const data=await new Promise(resolve=>canvas.toBlob(resolve,format==='png'?'image/png':'image/jpeg',.97));
   if(!data)throw Error('Rasterbild zu groß. Bitte SVG wählen.');
-  return format==='png'?data:pdf(new Uint8Array(await data.arrayBuffer()),canvas.width,canvas.height)
+  const w=canvas.width,h=canvas.height;canvas.width=canvas.height=1;
+  if(format==='png')return data;
+  const jpeg=new Uint8Array(await data.arrayBuffer());
+  return format==='page'?{jpeg,w,h}:pdf(jpeg,w,h)
 }
-async function exportFile(v,format,api){
+async function frameBook(v,api){
+  const doc=v.area.ownerDocument,map=v.m,frames=(map.frames||[]).filter(f=>v.frameBoxes.has(f.id));
+  if(!frames.length)throw Error('Kein sichtbarer Frame.');
+  const pages=[],stamp=JSON.stringify(map);
+  let size=0;
+  for(const f of frames){
+    const view=select({m:map,activeFrame:f.id,pickedKeys:()=>[],area:v.area,app:v.app,rect:v.rect,curves:v.curves,pinRects:v.pinRects,frameBoxes:v.frameBoxes,edgeBoxes:v.edgeBoxes},'selection');
+    const page=await encode(doc,await art(view,api),'page');
+    if(v.m!==map||stamp!==JSON.stringify(map))throw Error('Karte geändert. Export erneut starten.');
+    if((size+=page.jpeg.length)>120000000)throw Error('Mehr als 120 MB. Bitte Frames einzeln ausgeben.');
+    pages.push(page)
+  }
+  return pagesPDF(pages)
+}
+async function exportFile(v,format,api,scope='all'){
   const doc=v.area.ownerDocument,name=v.m.name.replace(/[\\/:*?"<>|]/g,'-').slice(0,80)||'Karte';
-  try{download(doc,await encode(doc,await art(v,api),format),name+'.'+format)}
-  catch(e){new api.Notice('Export fehlgeschlagen. '+e.message)}
+  try{
+    const book=format==='frames';
+    const blob=book?await frameBook(v,api):await encode(doc,await art(select(v,scope),api),format);
+    const filename=name+(book?' - Frames.pdf':(scope==='all'?'':scope==='branch'?' - Zweig':' - Auswahl')+'.'+format);
+    if(api.mobile){
+      const saved=await v.app.vault.createBinary('Export-'+api.id()+'-'+filename,await blob.arrayBuffer());
+      new api.Notice('Gespeichert unter '+saved.path)
+    }else download(doc,blob,filename)
+  }catch(e){new api.Notice('Export fehlgeschlagen. '+e.message)}
 }
-module.exports={download,wrap,art,pdf,encode,exportFile};
+module.exports={download,wrap,art,pdf,pagesPDF,encode,exportFile,frameBook};
 
 return module.exports;})();
 __modules["guest"]=(()=>{const module={exports:{}};
 'use strict';
+const {hash}=__modules["merge"];
 const {download}=__modules["output"];
 // Also embedded in the offline reader. One random capability per invitation.
 // Distinct authenticated purposes prevent reusing a review as a reply.
@@ -1095,6 +1697,13 @@ function reviewer(payload){
       const scene=get('graph'),index=new Map(data.nodes.map(n=>[n.id,n]));
       const xs=data.nodes.map(n=>n.x),ys=data.nodes.map(n=>n.y),x=Math.min(...xs),y=Math.min(...ys);
       scene.setAttribute('viewBox',[x-20,y-20,Math.max(...xs)-x+248,Math.max(...ys)-y+104].join(' '));
+      const overview=scene.getAttribute('viewBox');
+      get('fit').onclick=()=>scene.setAttribute('viewBox',overview);
+      function focus(node){
+        const a=node.title!=null?node:index.get(node.a),b=node.title!=null?node:index.get(node.b);
+        scene.setAttribute('viewBox',[Math.min(a.x,b.x)-60,Math.min(a.y,b.y)-70,Math.abs(a.x-b.x)+328,Math.abs(a.y-b.y)+204].join(' '));
+        get('target').value=node.id;get('text').focus()
+      }
       const shape=(type,attrs)=>{
         const n=document.createElementNS('http://www.w3.org/2000/svg',type);
         for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);
@@ -1102,20 +1711,23 @@ function reviewer(payload){
       };
       for(const e of data.edges){
         const a=index.get(e.a),b=index.get(e.b);
-        shape('line',{x1:a.x+104,y1:a.y+32,x2:b.x+104,y2:b.y+32,stroke:'#888','stroke-width':3})
+        const line=shape('line',{x1:a.x+104,y1:a.y+32,x2:b.x+104,y2:b.y+32,stroke:'#888','stroke-width':4});
+        const label=shape('text',{x:(a.x+b.x)/2+104,y:(a.y+b.y)/2+26,fill:'currentColor','text-anchor':'middle'});
+        label.textContent=e.arrow+' '+(e.label||'').slice(0,20);
+        label.onclick=line.onclick=()=>focus(e)
       }
       for(const n of data.nodes){
         const rect=shape('rect',{x:n.x,y:n.y,width:208,height:64,rx:10,fill:'#454063'});
         const label=shape('text',{x:n.x+104,y:n.y+38,'text-anchor':'middle',fill:'white','pointer-events':'none'});
         label.textContent=n.title.length>20?n.title.slice(0,19)+'…':n.title;
-        rect.onclick=()=>{get('target').value=n.id;get('text').focus()}
+        rect.onclick=()=>focus(n)
       }
       const comments=[],select=get('target'),names=new Map(data.nodes.map(n=>[n.id,n.title]));
       for(const node of [...data.nodes,...data.edges]){
         const title=node.title||[names.get(node.a),node.arrow,node.label,names.get(node.b)].join(' ');
         el(select,'option',title).value=node.id;
         const row=el(get('list'),'button',title);
-        row.onclick=()=>{select.value=node.id;get('text').focus()}
+        row.onclick=()=>focus(node)
       }
       get('filter').oninput=e=>{
         for(const row of get('list').children)row.hidden=!row.textContent.toLowerCase().includes(e.target.value.toLowerCase())
@@ -1141,7 +1753,7 @@ function page(payload){
   return '<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; form-action \'none\'; base-uri \'none\'"><title>Kartenfeedback</title>'+
     '<style>body{color-scheme:light dark;font:16px/1.5 system-ui;background:Canvas;color:CanvasText;max-width:740px;margin:6vh auto;padding:16px}input,textarea,select,button{box-sizing:border-box;font:inherit;width:100%;margin:4px 0;border:1px solid #8887;border-radius:8px;padding:10px}button{cursor:pointer}#list{max-height:34vh;overflow:auto}#list button{text-align:left}button:hover{border-color:#9771ef}p{overflow-wrap:anywhere;white-space:pre-wrap}</style>'+
     '<div id="intro"><h1>Kartenfeedback</h1><p>Diese Datei öffnet sich lokal. Du kannst Kommentare als Antwortdatei speichern.</p><input type="password" id="code" placeholder="Freigabeschlüssel" autocomplete="off"><button id="unlock">Öffnen</button><p id="error" role="status"></p></div>'+
-    '<main id="page" hidden><h1 id="name"></h1><svg id="graph" width="100%" height="290" aria-hidden="true"></svg><input type="search" id="filter" placeholder="Knoten und Verbindungen filtern"><section id="list"></section><h2>Feedback</h2><select id="target"></select><input id="author" maxlength="80" placeholder="Dein Name"><textarea maxlength="4000" id="text" placeholder="Dein Kommentar"></textarea><button id="add">Kommentar hinzufügen</button><p id="status" role="status"></p><div id="added"></div><button id="reply" disabled>Verschlüsselte Antwort speichern</button><p>Sende die Antwortdatei an die Person zurück, von der du diese Karte erhalten hast.</p></main>'+
+    '<main id="page" hidden><h1 id="name"></h1><svg id="graph" width="100%" height="290" aria-hidden="true"></svg><button id="fit">Übersicht</button><input type="search" id="filter" placeholder="Knoten und Verbindungen filtern"><section id="list"></section><h2>Feedback</h2><select id="target"></select><input id="author" maxlength="80" placeholder="Dein Name"><textarea maxlength="4000" id="text" placeholder="Dein Kommentar"></textarea><button id="add">Kommentar hinzufügen</button><p id="status" role="status"></p><div id="added"></div><button id="reply" disabled>Verschlüsselte Antwort speichern</button><p>Sende die Antwortdatei an die Person zurück, von der du diese Karte erhalten hast.</p></main>'+
     '<script>'+crypt.toString()+'\n('+reviewer.toString()+')("'+payload+'")</script></html>'
 }
 function project(v,all,{title,styleFor}){
@@ -1164,20 +1776,53 @@ function verify(m,data){
   }
   return list
 }
+// The guest knows the key. Restrict replies using the owner's local record.
+const invitationKey=id=>'konzeptkarten:invites:'+id;
+function invitations(app,id){return app.loadLocalStorage(invitationKey(id))||[]}
+function authorized(app,m,digest,data,now=Date.now()){
+  const entry=invitations(app,m.id).find(inv=>inv.digest===digest);
+  if(!entry||!Number.isFinite(entry.until)||entry.until<=now)throw Error('Keine gültige Einladung auf diesem Gerät.');
+  const allowed=new Set(entry.ids),list=verify(m,data);
+  if(list.some(c=>!allowed.has(c.anchor)))throw Error('Ziel außerhalb der Freigabe.');
+  return list
+}
 function show(v,api){
   const {el,btn,Modal}=api,modal=new Modal(v.app),root=modal.contentEl,m=v.m;
   modal.setTitle('Feedback im Browser');
   el(root,'p',null,'Einmalige Kopie für die Offline-Prüfung. Geteilt werden Knotentitel und interne Beziehungen. Gäste können Kommentare zurückgeben. Eine versandte Datei kann nicht widerrufen werden.');
   const label=el(root,'label'),all=el(label,'input');all.type='checkbox';el(label,'span',null,' Ganze Karte statt Auswahl (auch eingeklappte Knoten)');
-  const key=el(root,'input','guestkey');key.placeholder='Schlüssel für die Antwort';key.autocomplete='off';
+  const days=el(root,'select');days.setAttribute('aria-label','Annahme von Antworten');
+  for(const n of [7,30,90])el(days,'option',null,'Antworten für '+n+' Tage annehmen').value=String(n);
+  const records=el(root,'div');
+  function active(){
+    records.replaceChildren();
+    for(const entry of invitations(v.app,m.id).filter(r=>r.until>Date.now())){
+      const line=el(records,'div','labribbon');
+      el(line,'small',null,entry.digest.slice(0,8)+' · '+entry.ids.length+' Objekte · bis '+new Date(entry.until).toLocaleDateString('de-DE'));
+      btn(line,'Antworten sperren',()=>{
+        v.app.saveLocalStorage(invitationKey(m.id),invitations(v.app,m.id).filter(e=>e.digest!==entry.digest));
+        active()
+      })
+    }
+  }
+  active();
+  const key=el(root,'input','guestkey');key.type='password';key.placeholder='Schlüssel für die Antwort';key.autocomplete='off';
+  btn(root,'Schlüssel anzeigen',e=>{
+    key.type=key.type==='password'?'text':'password';
+    e.currentTarget.textContent=key.type==='password'?'Schlüssel anzeigen':'Schlüssel verbergen'
+  });
   const status=el(root,'p');status.setAttribute('role','status');
   const list=el(root,'div','guestlist');
   btn(root,'Prüfdatei erstellen',async()=>{
     try{
+      if(v.m!==m)throw Error('Karte gewechselt.');
       const data=project(v,all.checked,api),secret=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))));
       const html=page(await crypt(secret,'map',data));
+      const digest=await hash(secret),entry={digest,ids:[...data.nodes,...data.edges].map(t=>t.id),until:Date.now()+Number(days.value)*86400000};
+      v.app.saveLocalStorage(invitationKey(m.id),[entry,...invitations(v.app,m.id).filter(inv=>inv.until>Date.now())]);
+      active();
       download(root.ownerDocument,new Blob([html],{type:'text/html'}),'Kartenfeedback.html');
-      key.value=secret;key.select();status.textContent=data.nodes.length+' Knoten · '+data.edges.length+' Verbindungen. Schlüssel separat sicher aufbewahren und getrennt übermitteln. Für den Rückimport brauchst du ihn wieder.'
+      key.value=secret;key.select();status.textContent='Einladung '+digest.slice(0,8)+' · '+data.nodes.length+' Knoten · '+data.edges.length+' Verbindungen. Schlüssel separat sicher aufbewahren und getrennt übermitteln. Für den Rückimport brauchst du ihn wieder.'
     }catch(e){status.textContent=e.message}
   });
   const input=el(root,'input');input.type='file';input.accept='.kkreply';input.hidden=true;
@@ -1186,20 +1831,21 @@ function show(v,api){
     list.replaceChildren();
     try{
       const f=input.files[0];if(!f||f.size>3000000)throw Error();
-      const data=await crypt(key.value.trim(),'comments',await f.text(),true);
-      const comments=verify(m,data);
+      const secret=key.value.trim(),digest=await hash(secret);
+      const data=await crypt(secret,'comments',await f.text(),true);
+      const comments=authorized(v.app,m,digest,data);
       status.textContent=comments.length+' neue Gastkommentare. Namen und Zeiten sind Eigenangaben.';
       for(const c of comments)el(list,'p',null,c.author+' · '+new Date(c.at).toLocaleString()+'\n'+c.text);
       if(comments.length)btn(list,'Kommentare übernehmen',()=>{
         if(v.m!==m||v.model){status.textContent='Karte geändert. Erneut prüfen.';return}
-        try{const add=verify(m,data);v.remember();(m.comments??=[]).unshift(...add);v.p.save();modal.close();v.openLab('discussion')}
+        try{const add=authorized(v.app,m,digest,data);v.remember();(m.comments??=[]).unshift(...add);v.p.save();modal.close();v.openLab('discussion')}
         catch(e){status.textContent=e.message}
       })
-    }catch{status.textContent='Antwort nicht lesbar. Bitte Karte, Zielobjekte, Schlüssel und Datei prüfen.'}
+    }catch{status.textContent='Antwort abgelehnt. Bitte Originalgerät, Einladung, Freigabeumfang, Schlüssel und Datei prüfen.'}
   };
   modal.open()
 }
-module.exports={crypt,page,project,verify,show};
+module.exports={authorized,invitationKey,crypt,page,project,verify,show};
 
 return module.exports;})();
 __modules["discussion"]=(()=>{const module={exports:{}};
@@ -1207,13 +1853,22 @@ __modules["discussion"]=(()=>{const module={exports:{}};
 const {download}=__modules["output"];
 const stamp=ms=>new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g,'');
 const fmt=ms=>new Date(ms).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'});
-function calendar(r){
+function calendar(items){
   // Generic by design: no map text, file paths or guest names in the calendar.
-  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Konzeptlabor//Reminder//DE','BEGIN:VEVENT',
-    'UID:'+r.id.replace(/[^a-zA-Z0-9-]/g,'').slice(0,40)+'@konzeptlabor.local','DTSTAMP:'+stamp(Date.now()),
-    'DTSTART:'+stamp(r.due),'DTEND:'+stamp(r.due+900000),'SUMMARY:Konzeptkarten prüfen',
-    'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Konzeptkarten prüfen','TRIGGER:PT0S',
-    'END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n')
+  const list=Array.isArray(items)?items:[items],now=stamp(Date.now());
+  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Konzeptlabor//Reminder//DE'];
+  for(const r of list){
+    if(Array.isArray(items)&&r.done)continue;
+    lines.push('BEGIN:VEVENT','UID:'+r.id.replace(/[^a-zA-Z0-9-]/g,'').slice(0,40)+'@konzeptlabor.local',
+      'SEQUENCE:'+(Number.isSafeInteger(r.sequence)?r.sequence:0),'DTSTAMP:'+now,
+      'DTSTART:'+stamp(r.due),'DTEND:'+stamp(r.due+900000),'SUMMARY:Konzeptkarten prüfen',
+      'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Konzeptkarten prüfen','TRIGGER:PT0S',
+      'END:VALARM','END:VEVENT')
+  }
+  return [...lines,'END:VCALENDAR',''].join('\r\n')
+}
+function postpone(v,r,minutes){
+  v.remember();r.due=Date.now()+minutes*60000;r.sequence=(r.sequence||0)+1;v.save()
 }
 function due(plugin,notify){
   if(plugin.stopped||!plugin.data)return;
@@ -1252,16 +1907,23 @@ function remind(v,anchor,api,existing){
     v.remember();
     const r=existing||{id:id(),anchor};
     if(!existing)(m.reminders??=[]).push(r);
+    if(existing)r.sequence=(r.sequence||0)+1;
     r.due=time;r.done=false;
-    if(ics)send(root.ownerDocument,r);
+    if(ics)send(v,r,api);
     modal.close();v.openLab('discussion');v.p.save()
   };
   btn(root,'Speichern',()=>save(false)).classList.add('mod-cta');
   btn(root,'Speichern und .ics laden',()=>save(true));
   modal.open()
 }
-function send(doc,r){
-  download(doc,new Blob([calendar(r)],{type:'text/calendar;charset=utf-8'}),'Erinnerung-'+r.id+'.ics')
+async function send(v,r,api){
+  const text=calendar(r),name=Array.isArray(r)?'Konzeptkarten-Termine.ics':'Erinnerung-'+r.id+'.ics';
+  try{
+    if(api.mobile){
+      const saved=await v.app.vault.create(api.id()+'-'+name,text);
+      new api.Notice('Kalenderdatei im Vault · '+saved.path)
+    }else download(v.area.ownerDocument,new Blob([text],{type:'text/calendar;charset=utf-8'}),name)
+  }catch(e){new api.Notice('Kalenderexport fehlgeschlagen. '+e.message)}
 }
 function render(v,body,api){
   const {el,btn,id,iconButton,title,noteTitle}=api,m=v.m;
@@ -1273,7 +1935,7 @@ function render(v,body,api){
   const show=n=>{
     const target=targets.get(n.anchor);
     if(m.notes?.includes(n)){
-      if(target)v.showMapNotes(target);
+      if(target)v.showMapNotes(target,false,true,n.id);
       else{v.freeNoteKey=n.id;v.noteOverview=false;v.panel='notes';v.draw();v.focusNoteEditor()}
     }else if(target?.path||target?.a||m.pins.includes(target)){
       v.ensureVisible(m,target);v.select(target);
@@ -1298,6 +1960,11 @@ function render(v,body,api){
   const now=Date.now();
   const dueList=v.p.data.maps.flatMap(map=>(map.reminders||[]).filter(r=>!r.done).map(r=>({map,r}))).sort((a,b)=>a.r.due-b.r.due);
   el(body,'strong','labsub','Termine · alle Karten ('+dueList.length+')');
+  const future=dueList.filter(({r})=>r.due>now);
+  if(future.length){
+    btn(body,'Alle künftigen Termine als .ics',()=>send(v,future.map(({r})=>r),api));
+    el(body,'p','labhelp','Einmaliger Kalenderexport. Geänderte oder erledigte Termine im Kalender separat aktualisieren.')
+  }
   const N=body.ownerDocument.defaultView.Notification;
   if(N){
     const key='konzeptkarten:alerts',on=v.app.loadLocalStorage(key)===true;
@@ -1315,7 +1982,8 @@ function render(v,body,api){
     const actions=el(card,'div','labribbon');
     if(t)icon(actions,'locate','Anzeigen',()=>show(t));
     if(t)icon(actions,'calendar-clock','Termin ändern',()=>remind(v,r.anchor,api,r));
-    icon(actions,'calendar-plus','Kalenderdatei laden',()=>send(body.ownerDocument,r));
+    icon(actions,'calendar-plus','Kalenderdatei laden',()=>send(v,r,api));
+    if(r.due<=now)for(const mins of [10,60])btn(actions,'+'+mins+' min',()=>postpone(v,r,mins));
     icon(actions,'check','Erledigen',()=>{v.remember();r.done=true;v.save()})
   }
   const all=m.comments||[];
@@ -1339,7 +2007,49 @@ function render(v,body,api){
     })
   }
 }
-module.exports={calendar,due,init,render,remind};
+module.exports={calendar,postpone,due,init,render,remind};
+
+return module.exports;})();
+__modules["mup-assets"]=(()=>{const module={exports:{}};
+'use strict';
+// A template keeps imported markup inert. Only the editor's text model leaves it.
+function richNote(note,doc,encode){
+  const fallback=String(note?.text||'');
+  if(note?.html&&doc&&encode&&typeof note.html==='string'&&note.html.length<1000000){
+    const t=doc.createElement('template');t.innerHTML=note.html;
+    for(const n of t.content.querySelectorAll('script,style,svg,iframe,object,form,template,link,meta,noscript'))n.remove();
+    const clean=s=>s.replace(/\s+/g,'');
+    if(t.content.textContent.trim()&&(!fallback.trim()||clean(fallback)===clean(t.content.textContent)))return encode(t.content)
+  }
+  return fallback.trim()?fallback.split(/\r?\n/).map(line=>({tag:'div',kids:[line]})):null
+}
+function embedded(a,resources,detect){
+  const ref=a.icon?.url||a.icon?.src||a.image?.url||a.image?.src||a.image||a.icon||a.attachment?.content;
+  if(typeof ref!=='string'||!detect)return;
+  const key=ref.replace(/^internal:\/\//,'');
+  const data=Object.hasOwn(resources,key)?resources[key]:ref;
+  const match=typeof data==='string'&&data.match(/^data:image\/(png|jpe?g|gif|webp|avif);base64,([A-Za-z0-9+/]+=*)$/i);
+  if(!match||match[2].length>12000000)return;
+  try{
+    const bytes=Uint8Array.from(atob(match[2]),c=>c.charCodeAt(0));
+    const ext=detect(bytes.buffer);
+    if(ext===match[1].toLowerCase().replace('jpeg','jpg'))return {bytes:bytes.buffer,ext}
+  }catch{}
+}
+function graphLinks(plan){
+  const pages=new Map(plan.map.nodes.map((n,i)=>[n.id,plan.pages[i]])),links=new Map();
+  for(const e of plan.map.edges){
+    const dir=e.style.ends;
+    for(const [a,b] of dir==='both'?[[e.a,e.b],[e.b,e.a]]:dir==='start'?[[e.b,e.a]]:[[e.a,e.b]]){
+      const target=pages.get(b).path.slice(0,-3);
+      if(!links.has(a))links.set(a,new Set());
+      const name=(e.label||(e.tree?'Unterthema':'Bezug')).replace(/[\r\n]+/g,' ').replace(/([\\\x60*_{}[\]()<>!|#])/g,'\\$1');
+      links.get(a).add('- '+name+(dir==='none'?' — ':' → ')+'[['+target+']]')
+    }
+  }
+  for(const [id,lines] of links)pages.get(id).text+='\n'+[...lines].join('\n')+'\n'
+}
+module.exports={richNote,embedded,graphLinks};
 
 return module.exports;})();
 __modules["mindmup"]=(()=>{const module={exports:{}};
@@ -1347,7 +2057,10 @@ __modules["mindmup"]=(()=>{const module={exports:{}};
 // MUP v3 has a virtual root, ranked ideas, absolute positions and non-tree links.
 // Parse text only. Never render HTML or fetch an attachment.
 const clamp=(n,min,max)=>Math.max(min,Math.min(n,max));
-function convert(text,filename,uid){
+const {hash}=__modules["merge"];
+const {richNote,embedded,graphLinks}=__modules["mup-assets"];
+function convert(text,filename,uid,options={}){
+  const assets=[],references=new Map();let total=0;
   if(text.length>20*1024*1024)throw Error('MUP-Datei größer als 20 MB.');
   const source=JSON.parse(text.replace(/^\uFEFF/,''));
   if(!source||source.formatVersion!==3||!source.ideas||typeof source.ideas!=='object')throw Error('Erwartet wird eine MindMup-Datei im Format 3.');
@@ -1356,10 +2069,21 @@ function convert(text,filename,uid){
   const root='Konzeptnotizen/MindMup-'+m.id;
   const color=s=>typeof s==='string'&&/^#[a-f0-9]{6}$/i.test(s);
   function note(attr,anchor){
-    if(typeof attr?.note?.text==='string'&&attr.note.text.trim())
-      m.notes.push({id:uid(),anchor,body:attr.note.text.split(/\r?\n/).map(line=>({tag:'div',kids:[line]}))});
-    else if(attr?.note?.html)warnings.add('Notes ohne Klartext liegen nur im Original.');
-    if(attr?.icon||attr?.attachment||attr?.image)warnings.add('Externe Anhänge und Bilder bleiben im Original.')
+    const body=richNote(attr?.note,options.doc,options.encodeNote);
+    if(body)m.notes.push({id:uid(),anchor,body});
+    else if(attr?.note?.html)warnings.add('Eine Note ohne lesbaren Text bleibt im Original.')
+  }
+  function image(a,t){
+    if(!a||(!a.icon&&!a.attachment&&!a.image))return;
+    const key=a.icon?.url||a.image?.url||a.image||a.icon||a.attachment;
+    if(t?.path&&references.has(key)){t.image=references.get(key);return}
+    const item=t?.path&&embedded(a,source.resources||{},options.rasterType);
+    if(!item){warnings.add('Externe oder nicht unterstützte Anhänge bleiben im Original.');return}
+    total+=item.bytes.byteLength;
+    if(total>20000000)throw Error('Zu viele Bilddaten.');
+    t.image=root+'/Bild-'+(assets.length+1)+'.'+item.ext;
+    references.set(key,t.image);assets.push({path:t.image,bytes:item.bytes});
+    if(!t.alias||t.alias==='Ohne Titel')t.hideCaption=true
   }
   function edge(a,b,attr,tree){
     const s=attr?.style||{},ends=tree||s.arrowStyle==='none'?'none':({up:'start',down:'end',updown:'both'})[s.arrowDirection]||'end';
@@ -1367,7 +2091,18 @@ function convert(text,filename,uid){
     if(color(s.color))style.border=s.color;
     if(Number.isFinite(s.strokeWidth))style.width=clamp(s.strokeWidth,1,8);
     const e={id:uid(),a:a.id,b:b.id,label:String(s.label||attr?.label||''),tree,style};
-    m.edges.push(e);note(attr,e.id)
+    const size=({XS:10,S:12,M:14,L:16,XL:20})[s.labelStyle?.fontSize];
+    if(Number.isFinite(size))style.size=size;
+    const control=s.controlPoint;
+    if(s.controlPointSource==='custom'&&control&&[control.x,control.y].every(n=>Number.isFinite(n)&&Math.abs(n)<1000000)){
+      // Preserve the transverse component of a quadratic control point as
+      // two cubic handle offsets. Let the normal leads follow the ports.
+      const ax=a.x+(a.style.span||212)/2,ay=a.y+(a.style.minHeight||68)/2;
+      const dx=b.x+(b.style.span||212)/2-ax,dy=b.y+(b.style.minHeight||68)/2-ay;
+      const k=clamp(((control.y-ay)*dx-(control.x-ax)*dy)/(dx*dx+dy*dy||1),-1.5,1.5)*2/3;
+      e.c1={x:-dy*k,y:dx*k};e.c2={...e.c1}
+    }
+    m.edges.push(e);note(attr,e.id);image(attr)
   }
   function read(o,parent,rank,depth){
     if(depth>200||by.size>=10000||!o||!['string','number'].includes(typeof o.id)||by.has(String(o.id)))throw Error('Ungültiger oder zu großer MindMup-Baum.');
@@ -1387,6 +2122,15 @@ function convert(text,filename,uid){
     if(Number.isFinite(s.width))style.span=clamp(Math.round(s.width),100,500);
     if(s.shadow==='None')style.shadow=0;
     if(s.cornerRadius==='Rnd')style.radius=24;
+    if(color(s.borderColor))style.border=s.borderColor;
+    if(Number.isFinite(s.borderThickness))style.width=clamp(s.borderThickness,0,8);
+    if(Number.isFinite(s.height))style.minHeight=clamp(s.height,32,800);
+    if(['left','center','right'].includes(s.textAlign))style.align=s.textAlign;
+    if(s.fontWeight==='bold'||s.fontWeight==='normal')style.bold=s.fontWeight==='bold';
+    if(s.fontStyle==='italic')style.italic=true;
+    if(Number.isFinite(s.fontSize))style.size=clamp(s.fontSize,10,48);
+    const padding=({XS:4,S:7,M:10,L:13,XL:16})[s.padding];
+    if(Number.isFinite(padding))style.pad=padding;
     if(sticky){t.text=text;m.pins.push(t)}
     else{
       const label=text.trim()||'Ohne Titel';
@@ -1398,7 +2142,7 @@ function convert(text,filename,uid){
       if(parent&&parent.path){t.parent=parent.id;edge(parent,t,a.parentConnector,true)}
       else if(parent)warnings.add('Unterthemen an Haftnotizen wurden freie Knoten.')
     }
-    note(a,t.id);
+    note(a,t.id);image(a,t);
     for(const [k,c] of Object.entries(o.ideas||{}))read(c,t,Number(k),depth+1)
   }
   for(const [k,o] of Object.entries(source.ideas))read(o,null,Number(k),0);
@@ -1407,51 +2151,78 @@ function convert(text,filename,uid){
   for(const [i,t] of unplaced.entries()){t.x=i%5*300;t.y=y+Math.floor(i/5)*200}
   if(unplaced.length)warnings.add('Fehlende Positionen wurden ergänzt.');
   if((source.links?.length||0)>30000)throw Error('Zu viele Verbindungen.');
+  const absolute=new Map(m.pins.map(t=>[t.id,{x:t.x,y:t.y}]));
   for(const l of source.links||[]){
     const a=by.get(String(l.ideaIdFrom)),b=by.get(String(l.ideaIdTo));
     if(!a||!b||a===b){warnings.add('Unbekannte Endpunkte wurden übersprungen.');continue}
     if(a.path&&b.path)edge(a,b,l.attr,false);
     else if(a.path||b.path){
       const [n,t]=a.path?[a,b]:[b,a];
+      const cp=l.attr?.style?.controlPoint;
+      if(cp&&l.attr.style.controlPointSource==='custom'&&[cp.x,cp.y].every(Number.isFinite)){
+        const ax=n.x+(n.style.span||212)/2,ay=n.y+(n.style.minHeight||68)/2;
+        const dx=absolute.get(t.id).x-ax,dy=absolute.get(t.id).y+(t.style.minHeight||62)/2-ay;
+        const bend=clamp(((cp.y-ay)*dx-(cp.x-ax)*dy)/(dx*dx+dy*dy||1),-1.5,1.5);
+        (t.tethers??=[]).push({id:n.id,bend})
+      }
       if(t.anchor){(t.extraAnchors??=[]).push(n.id);warnings.add('Mehrfach verbundene Zettel folgen dem ersten Anker.');continue}
-      t.anchor=n.id;t.x-=n.x+(n.style.span||212)/2;t.y-=n.y+68
+      t.anchor=n.id;t.x-=n.x+(n.style.span||212)/2;t.y-=n.y+(n.style.minHeight||68)
     }else warnings.add('Direkte Verbindungen zwischen zwei Zetteln bleiben im Original.')
   }
-  return {map:m,pages,root,warnings:[...warnings]}
+  for(const [i,n] of m.nodes.entries())if(n.image)pages[i].text+='\n![['+n.image+']]\n';
+  const plan={map:m,pages,root,assets,warnings:[...warnings]};
+  if(options.links)graphLinks(plan);
+  return plan
+}
+async function prepare(text,filename,uid,options){
+  const plan=convert(text,filename,uid,options);
+  plan.map.mupHash=await hash(text);
+  return plan
 }
 async function install(plan,plugin){
   const vault=plugin.app.vault;
-  if(plugin.data.maps.some(m=>m.id===plan.map.id)||vault.getAbstractFileByPath(plan.root))throw Error('Importziel existiert bereits.');
+  if(plugin.data.maps.some(m=>m.id===plan.map.id||plan.map.mupHash&&m.mupHash===plan.map.mupHash)||vault.getAbstractFileByPath(plan.root))throw Error('Importziel existiert bereits.');
   if(!vault.getAbstractFileByPath('Konzeptnotizen'))await vault.createFolder('Konzeptnotizen');
   await vault.createFolder(plan.root);
-  for(const page of plan.pages)await vault.create(page.path,page.text);
+  for(const item of plan.assets)await vault.createBinary(item.path,item.bytes);
+  for(const page of plan.pages){
+    const file=await vault.create(page.path,page.text);
+    if(vault.read&&await vault.read(file)!==page.text)throw Error('Eine neue Seite konnte nicht verifiziert werden.')
+  }
   plugin.data.maps.push(plan.map);
   await plugin.save();
   if(plugin.storageError)throw Error(plugin.storageError)
 }
-function choose(v,{Modal,Notice,id,el,btn,validateMap}){
+function choose(v,{Modal,Notice,id,el,btn,validateMap,encodeNote,rasterType}){
   const input=v.area.ownerDocument.createElement('input');
   input.type='file';input.multiple=true;input.accept='.mup';
   input.onchange=async()=>{
     try{
-      const plans=[];
+      let bytes=0;
+      const plans=[],seen=new Set(v.p.data.maps.map(m=>m.mupHash));let skipped=0;
       for(const file of input.files){
+        if((bytes+=file.size)>80000000)throw Error('Bitte maximal 80 MB gleichzeitig importieren.');
         if(file.size>20*1024*1024)throw Error('MUP-Datei größer als 20 MB.');
-        const plan=convert(await file.text(),file.name,id);validateMap(plan.map);plans.push(plan)
+        const plan=await prepare(await file.text(),file.name,id,{doc:input.ownerDocument,encodeNote,rasterType});
+        if(seen.has(plan.map.mupHash)){skipped++;continue}
+        seen.add(plan.map.mupHash);validateMap(plan.map);plans.push(plan)
       }
+      if(skipped)new Notice(skipped+' identische Datei(en) übersprungen.');
       if(!plans.length)return;
       const modal=new Modal(v.app),root=modal.contentEl;
       modal.setTitle('MindMup importieren');
-      el(root,'p',null,'Jede Datei wird eine eigene Karte mit neuen Markdown-Seiten. Farben und Positionen werden angenähert, Kurven neu gezeichnet. Notes werden als Text übernommen.');
-      for(const {map:m,warnings} of plans){
+      el(root,'p',null,'Jede Datei wird eine eigene Karte mit neuen Markdown-Seiten. Positionen, Kurven und Formate werden angenähert. Externe Bilder werden nicht geladen.');
+      for(const {map:m,warnings,assets} of plans){
         el(root,'strong',null,m.name);
-        el(root,'p',null,[m.nodes.length+' Seiten',m.edges.length+' Pfeile',m.notes.length+' Notes',m.pins.length+' Zettel',...warnings].join(' · '))
+        el(root,'p',null,[m.nodes.length+' Seiten',m.edges.length+' Pfeile',m.notes.length+' Notes',m.pins.length+' Zettel',assets.length+' Bilder',...warnings].join(' · '))
       }
+      const label=el(root,'label'),links=el(label,'input');links.type='checkbox';links.checked=true;
+      el(label,'span',null,' Graph-Links in die neuen Markdown-Seiten schreiben');
       const status=el(root,'p');status.setAttribute('role','status');
       const commit=btn(root,'Als neue Karten importieren',async()=>{
-        commit.disabled=true;
+        commit.disabled=true;links.disabled=true;
         try{
-          for(const plan of plans){status.textContent=plan.map.name+' …';await install(plan,v.p)}
+          for(const plan of plans){if(links.checked)graphLinks(plan);status.textContent=plan.map.name+' …';await install(plan,v.p)}
           modal.close();if(v.area.isConnected&&!v.model&&!v.editing)v.switchTo(plans[0].map);
           new Notice(plans.length+' Karte(n) importiert.')
         }catch(e){new Notice('Import gestoppt. Bereits erzeugte Dateien bleiben unter Konzeptnotizen. '+e.message,10000)}
@@ -1460,11 +2231,81 @@ function choose(v,{Modal,Notice,id,el,btn,validateMap}){
   };
   input.click()
 }
-module.exports={convert,install,choose};
+module.exports={convert,prepare,install,choose};
+
+return module.exports;})();
+__modules["routing"]=(()=>{const module={exports:{}};
+'use strict';
+// Index visible rectangles once per paint. Very large rectangles stay in
+// the fallback list so a malformed document cannot allocate a giant grid.
+function obstacles(rect){
+  const grid=new Map(),large=[],all=[];
+  function cells(x,y,r,b,visit){
+    const a=Math.floor(x/320),c=Math.floor(y/320),d=Math.floor(r/320),e=Math.floor(b/320);
+    if(![a,c,d,e].every(Number.isSafeInteger)||(d-a+1)*(e-c+1)>256)return false;
+    for(let i=a;i<=d;i++)for(let j=c;j<=e;j++)visit(i+':'+j);
+    return true
+  }
+  for(const [id,r] of rect){
+    const box={id,x:r.x-12,y:r.y-12,r:r.x+r.w+12,b:r.y+r.h+12};
+    all.push(box);
+    if(!cells(box.x,box.y,box.r,box.b,k=>{
+      if(!grid.has(k))grid.set(k,[]);
+      grid.get(k).push(box)
+    }))large.push(box)
+  }
+  return (x,y,r,b)=>{
+    const found=new Set(large);
+    const ok=cells(x,y,r,b,k=>{for(const t of grid.get(k)||[])found.add(t)});
+    return (ok?[...found]:all).filter(t=>t.x<r&&t.y<b&&t.r>x&&t.b>y)
+  }
+}
+function hits(c,boxes){
+  if(!boxes.length)return [];
+  const path=Array.from({length:25},(_,i)=>c.at(i/24));
+  return boxes.filter(b=>path.some((p,i)=>{
+    if(!i)return false;
+    const q=path[i-1];
+    if(Math.max(p.x,q.x)<b.x||Math.min(p.x,q.x)>b.r||Math.max(p.y,q.y)<b.y||Math.min(p.y,q.y)>b.b)return false;
+    const interval=(a,z,lo,hi)=>a===z?[-Infinity,Infinity]:a<z?[(lo-a)/(z-a),(hi-a)/(z-a)]:[(hi-a)/(z-a),(lo-a)/(z-a)];
+    const [l,h]=interval(p.x,q.x,b.x,b.r),[u,d]=interval(p.y,q.y,b.y,b.b);
+    return Math.max(l,u,0)<=Math.min(h,d,1)
+  }))
+}
+function route(e,c,query,build,style){
+  const {p,q}=c;
+  if(!e.c1&&!e.c2&&!e.fixedBend&&!e.startPort&&!e.endPort&&style.route!=='straight'){
+    const vertical=c.start==='top'||c.start==='bottom',axis=vertical?'x':'y';
+    const gap=Math.abs(vertical?p.y-q.y:p.x-q.x);
+    const candidates=pad=>query(Math.min(p.x,q.x)-pad,Math.min(p.y,q.y)-pad,Math.max(p.x,q.x)+pad,Math.max(p.y,q.y)+pad).filter(b=>b.id!==e.a&&b.id!==e.b);
+    const blocks=gap>100?hits(c,candidates(2)):[];
+    if(blocks.length){
+      const mid=(p[axis]+q[axis])/2,limit=Math.min(520,gap*.78);
+      const offsets=[Math.min(...blocks.map(b=>b[axis]))-mid-14,Math.max(...blocks.map(b=>vertical?b.r:b.b))-mid+14];
+      const choices=offsets.flatMap(x=>[1.4,1.95,2.8].map(k=>x*k)).filter(x=>Math.abs(x)<limit).sort((a,b)=>Math.abs(a)-Math.abs(b));
+      const around=candidates(limit);
+      for(const value of choices){
+        const off=vertical?{x:value,y:0}:{x:0,y:value};
+        const trial=build({...e,c1:off,c2:off,fixedBend:true});
+        if(!hits(trial,around).length){c=trial;break}
+      }
+    }
+  }
+  if(e.label&&e.at==null){
+    const w=Math.min(style.span,e.label.length*style.size*.63+style.pad*2)/2,h=style.size*.8+style.pad;
+    for(const t of [.5,.42,.58,.34,.66,.26,.74]){
+      const pos=c.at(t);
+      if(!query(pos.x-w,pos.y-h,pos.x+w,pos.y+h).length){c.label=pos;break}
+    }
+  }
+  return c
+}
+module.exports={obstacles,route,hits};
 
 return module.exports;})();
 __modules["geometry"]=(()=>{const module={exports:{}};
 'use strict';
+const {obstacles,route}=__modules["routing"];
 module.exports=({point,plus,minus,mul,mix,clamp,center,styleFor})=>{
 function port(r,side,t=.5,radius=0){
   // Stay on the straight part of a rounded outline even when dragging a socket.
@@ -1640,11 +2481,12 @@ function curve(m,e,rect,rank=0,ghostSize){
   return {p,q,u,v,...ink,label:ink.at(e.at??.5),start,end,c1,c2};
 }
 function paths(m,rect){
-  const out=new Map(),seen=new Map();
+  const out=new Map(),seen=new Map(),query=rect.size>2&&m.edges.length?obstacles(rect):null;
   for(const e of m.edges){
     if(!rect.has(e.a)||!rect.has(e.b))continue;
     const k=[e.a,e.b].sort().join(' '),rank=seen.get(k)||0;seen.set(k,rank+1);
-    out.set(e.id,curve(m,e,rect,rank));
+    const c=curve(m,e,rect,rank);
+    out.set(e.id,query&&!rank?route(e,c,query,t=>curve(m,t,rect),styleFor(m,e)):c);
   }return out
 }
 return {port,nearest,vectors,originalBends,bendAt,rebaseBend,keepLegacyBends,tipAngles,connector,curve,paths}
@@ -2029,6 +2871,10 @@ module.exports=(Base,{Notice,id,title,items,defaults,clamp,pinPos,validateMap})=
       if(ids.has(old.anchor))p.anchor=ids.get(old.anchor);
       else if(old.anchor&&m.id===clip.source&&items(m).some(o=>o.id===old.anchor))p.anchor=old.anchor;
       else if(old.anchor){Object.assign(p,clip.positions.get(old.id));delete p.anchor}
+      if(old.tethers){
+        const anchors=new Set([p.anchor,...p.extraAnchors||[]]);
+        p.tethers=old.tethers.map(t=>({...t,id:ids.get(t.id)||t.id})).filter(t=>anchors.has(t.id))
+      }
     }
     for(const old of clip.notes)if(ids.has(old.anchor))copy('notes',old).anchor=ids.get(old.anchor);
     for(const old of clip.frames){
@@ -2204,18 +3050,22 @@ function remove(m,t,rect,curves){
   for(const n of m.nodes)if(n.parent===t.id||(t.tree&&t.b===n.id))delete n.parent;
   m.edges=m.edges.filter(e=>e!==t&&e.a!==t.id&&e.b!==t.id);
   m.pins=m.pins.filter(p=>p!==t);
-  const live=new Set([...m.nodes,...m.edges].map(t=>t.id));
-  for(const p of m.pins)if(p.anchor&&!live.has(p.anchor)){
-    Object.assign(p,pinPos(p,rect,curves));delete p.anchor;
-  }
+  tethers.repair(m,rect,curves,pinPos)
 }
+const analysis=__modules["analysis"];
+const mediaIndex=__modules["media"];
+const tethers=__modules["tethers"];
+const archive=__modules["archive"];
+const presenter=__modules["presenter"];
+const portal=__modules["portal"];
+const touch=__modules["touch"];
 const planning=__modules["layout"];
 const output=__modules["output"];
 const guest=__modules["guest"];
 const discussion=__modules["discussion"];
 const mindmup=__modules["mindmup"];
 function layout(m,rect){planning.arrange(m,styleFor,title,rect)}
-function kit(){return {el,btn,id,iconButton,title,noteTitle,styleFor,surfaceFor,tipAngles,mediaPath,Modal,Notice,validateMap}}
+function kit(){return {mobile:!!require('obsidian').Platform?.isMobile,el,btn,id,iconButton,title,noteTitle,styleFor,surfaceFor,tipAngles,mediaPath,Modal,Notice,validateMap,encodeNote,rasterType}}
 function add(m,path,parent,near,direction=1){
   const side=near?.side||direction;
   const n={id:id(),path,side,x:parent?parent.x+side*Math.max(DX,styleFor(m,parent).span+175):0,y:near?near.y+DY:parent?.y||0};
@@ -2367,6 +3217,7 @@ function actionRow(b,text){
 }
 
 function rich(box,text,s,k){
+  if(Number.isFinite(s.minHeight))box.style.minHeight=clamp(s.minHeight,32,800)+"px";
   Object.assign(box.style,{color:s.fg,backgroundColor:s.bg,borderRadius:s.radius+'px',
     borderWidth:(k==='edge'?0:s.width)+'px',borderColor:s.border,padding:s.pad+'px',
     fontSize:s.size+'px',fontWeight:s.bold?'700':'450',fontStyle:s.italic?'italic':'normal',
@@ -2567,6 +3418,7 @@ const shortcutSections=[
 
 const {modelSource,compileModel}=__modules["model"]({id,items,title,noteText,noteTitle,defaults,styleFor,mediaPath,TFile,originalBends,validateMap,DX,DY});
 const labSections={
+  analysis:['Kartenanalyse','scan-search'],media:['Bilder im Vault','images'],
   discussion:['Kommentare & Termine','messages-square'],transfer:['Import & Export','arrow-right-left'],check:['Präsentationsprüfung','list-checks'],
   ai:['Kartenchat','sparkles'],shortcuts:["Tastenkürzel","keyboard"],
   lab:['Werkzeuge','layout-grid'],findAll:['Globale Suche','search'],groups:['Gruppen & Frames','group'],
@@ -2912,7 +3764,7 @@ class MapView extends ClipboardView {
     const t=items(m).find(o=>o.id===key);
     this.ensureVisible(m,t);
     this.sel=t?.id;
-    if(options.note){this.noteVisibility[t?.a?'edges':'notes']=true;this.panel='notes';this.noteSearch='';this.freeNoteKey=t?null:options.note}
+    if(options.note){this.activeNoteId=options.note;this.noteVisibility[t?.a?'edges':'notes']=true;this.panel='notes';this.noteSearch='';this.freeNoteKey=t?null:options.note}
     this.draw();
     const g=m.frames?.find(g=>g.id===options.frame);
     if(g){this.pickGroup(g,true);return}
@@ -2975,7 +3827,12 @@ class MapView extends ClipboardView {
   usePreset(preset){
     const selected=this.pickedKeys(),targets=items(this.m).filter(o=>selected.has(o.id)&&kind(o)===preset.type);
     if(!targets.length)return;
-    this.remember();for(const t of targets)t.style=structuredClone(preset.style);this.save()
+    this.remember();
+    for(const t of targets){
+      t.style=structuredClone(preset.style);
+      if(preset.relation&&t.a)t.label=preset.name
+    }
+    this.save()
   }
   shotBox(keys){
     const r=[];
@@ -3075,7 +3932,7 @@ class MapView extends ClipboardView {
     if(!slides.length&&mode==='recall'){new Notice('Verbinde zuerst zwei sichtbare Themen für eine Lernfrage.');return}
     if(!slides.length&&mode!=='map'){mode='map';slides=this.slideList(mode,opts)}
     if(!slides.length){new Notice('Erstelle zuerst einen Knoten oder eine Ansicht.');return}
-    const old=this.captureView(),show=this.playback={old,slides,mode,opts,from:this.panel,hand:this.hand,index:from,focus:this.spotlight};
+    const old=this.captureView(),show=this.playback={started:Date.now(),old,slides,mode,opts,from:this.panel,hand:this.hand,index:from,focus:this.spotlight};
     this.spotlight=null;this.world.inert=true;this.hand=false;this.connect=this.binding=null;this.pickSource=false;this.sel=null;this.panel=null;
     this.contentEl.classList.add('kk-playing');
     const d=show.screen=el(this.contentEl,'dialog','screen');
@@ -3183,7 +4040,7 @@ class MapView extends ClipboardView {
       b.setAttribute('aria-pressed',String(mode===show.mode))
     }
     heading('Darstellung');group('theme',[['dark','Dunkel'],['light','Hell']]);
-    toggle('color','Zweigfarben');toggle('notes','Notes einblenden');
+    toggle('color','Zweigfarben');if(!show.speaker)toggle('notes','Notes einblenden');else heading('Notes bleiben in der Regie');
     heading('Übergänge');group('motion',[['off','Aus'],['soft','Sanft'],['quick','Schnell']]);
     if(opts.motion!=='off')toggle('bounce','Nachfedern');
     if(show.mode!=='map'||(!this.m.shots?.length&&!this.m.frames?.length)){
@@ -3214,6 +4071,7 @@ class MapView extends ClipboardView {
     }
     if(recall)display.hidden=true;
     const right=el(top,'div','deckcluster');
+    if(!require('obsidian').Platform?.isMobile)group(right,'monitor-play','Private Regie in separatem Fenster · nur das Präsentationsfenster teilen',()=>presenter.open(this,show,Notice));
     group(right,'eye-off','Steuerung ausblenden',()=>{this.focus();screen.classList.add('kk-quiet')}).title='Steuerung ausblenden · B · Maus bewegen zum Anzeigen';
     group(right,'settings-2','Präsentation einstellen',()=>this.deckDrawer(show.drawer==='settings'?null:'settings'),show.drawer==='settings');
     const end=btn(right,'Beenden',()=>this.stopTour(),'Präsentation beenden · Esc');end.classList.add('kk-deckend');end.setAttribute('aria-label','Präsentation beenden');
@@ -3231,7 +4089,7 @@ class MapView extends ClipboardView {
     const scene=el(paper,'section','scene');
     const n=shot.topic,section=shot.section;
     const noteKeys=new Set((recall?[shot.key,shot.edge]:[...shot.keys,n?.edge]).filter(Boolean));
-    const notes=opts.notes&&!shot.question?(this.m.notes||[]).filter(r=>noteKeys.has(r.anchor)).map(r=>noteText(r.body).trim()).filter(Boolean):[];
+    const notes=opts.notes&&!show.speaker&&!shot.question?(this.m.notes||[]).filter(r=>noteKeys.has(r.anchor)).map(r=>noteText(r.body).trim()).filter(Boolean):[];
     const media=this.m.nodes.find(x=>x.id===shot.key&&x.image);
     if(recall){
       scene.classList.add('kk-recall');
@@ -3316,7 +4174,7 @@ class MapView extends ClipboardView {
     const shot=show.slides[show.index];
     const cameraKeys=shot.idx>=0&&shot.section?[...shot.keys,shot.section.key,shot.topic.edge]:shot.keys;
     const b=this.shotBox(cameraKeys)||shot.bounds;
-    this.deckStep(show,shot);
+    this.deckStep(show,shot);show.speaker?.update?.();
     if(!b||show.mode==='recall')return;
     const width=this.area.clientWidth,height=Math.max(40,this.area.clientHeight-(show.screen.dataset.layout==='pip'?0:68));
     const dest=fitCamera(b,width,height,2.1);
@@ -3340,6 +4198,7 @@ class MapView extends ClipboardView {
   stopTour(){
     const show=this.playback;if(!show)return;
     if(show.raf)this.area.ownerDocument.defaultView.cancelAnimationFrame(show.raf);
+    show.speaker?.leaf.detach();
     if(show.screen.open)show.screen.close?.();
     this.stage.prepend(this.area);this.area.append(this.tourbar);
     show.screen.remove();this.tourbar.replaceChildren();
@@ -3720,7 +4579,7 @@ class MapView extends ClipboardView {
     }
     for(const fmt of ['svg','pdf','png'])add('Als '+fmt.toUpperCase()+' exportieren',()=>output.exportFile(v,fmt,kit()));
     add('MindMup importieren',()=>mindmup.choose(v,kit()));
-    add('Kartenfeedback im Browser',()=>guest.show(v,kit()));
+    if(!kit().mobile)add('Kartenfeedback im Browser',()=>guest.show(v,kit()));
     add('Texteditor',()=>v.openModel(true));
     add('Präsentation starten',()=>v.startTour());
     add('Frame aufziehen',()=>v.startAreaFrame());
@@ -3786,7 +4645,10 @@ class MapView extends ClipboardView {
       btn(box,'Abbrechen',()=>box.remove());btn(box,'Bestätigen',()=>{box.remove();run()});
       b.after(box)
     };
-    if(section==='ai'){renderChat(this,body,{modelSource,compileModel,el,btn,iconButton});return}
+    if(section==='analysis'){analysis.show(this,{title,styleFor,heading,row,help,compare:showComparison,validateMap,Notice});return}
+    if(section==='media'){mediaIndex.show(this,{mediaPath,title,el,body,row,help,btn});return}
+    if(section==='ai'&&kit().mobile){help('Der Kartenchat benötigt die Desktop-App. Du kannst diese Karte hier vollständig lokal bearbeiten.');return}
+    if(section==='ai'){renderChat(this,body,{modelSource,compileModel,el,btn,iconButton,showComparison,layout});return}
     if(section==='shortcuts'){
       const q=field('Tastenkürzel suchen'),results=el(body,'div','keylist');
       q.type='search';
@@ -3816,16 +4678,22 @@ class MapView extends ClipboardView {
       row('file-input','MindMup importieren',()=>mindmup.choose(this,kit()),'Eine oder mehrere .mup-Dateien · Format 3');
       heading('Export');
       row('panels-top-left','Obsidian Canvas',()=>this.exportMap(),'Als native .canvas im Vault öffnen');
-      help('Die folgenden Formate zeigen die sichtbaren Objekte der gesamten Karte samt Zetteln und Bildern. Eingeklappte Inhalte, separate Notes und Kommentare bleiben außen vor.');
+      const scope=el(body,'select','labfield');scope.setAttribute('aria-label','Exportbereich');
+      el(scope,'option',null,'Gesamte sichtbare Karte').value='all';
+      if(this.activeFrame||this.pickedKeys().size)el(scope,'option',null,this.activeFrame?'Aktiver Frame':'Nur Auswahl').value='selection';
+      if(this.node)el(scope,'option',null,'Zweig mit Haftnotizen').value='branch';
+      help('Exportiert sichtbare Elemente. Ausgewählte Pfeile nehmen beide Endpunkte mit. Separate Notes und Kommentare bleiben privat.');
       for(const [fmt,i,description] of [['svg','pen-tool','Skalierbare Grafik mit Text'],['png','image','Hochauflösendes Bild'],['pdf','file-text','Eine Seite als hochauflösendes Bild']])
-        row(i,fmt.toUpperCase(),()=>output.exportFile(this,fmt,kit()),description);
+        row(i,fmt.toUpperCase(),()=>output.exportFile(this,fmt,kit(),scope.value),description);
+      if(m.frames?.length)row('files','Frames als PDF',()=>output.exportFile(this,'frames',kit()),'Eine Seite je sichtbarem Frame · in Frame-Reihenfolge');
+      if(kit().mobile){help('Browser-Freigaben werden am Desktop erstellt.');return}
       heading('Zusammenarbeit');
       row('messages-square','Feedback im Browser',()=>guest.show(this,kit()),'Verschlüsselte Prüfdatei und Antwortimport');return
     }
     if(section==='check'){
-      const issues=planning.check(this,title);
+      const issues=planning.check(this,title,styleFor,luminance);
       heading(issues.length?issues.length+' Hinweise':'Keine Auffälligkeiten gefunden');
-      help('Prüft Seiten, Bilddateien, Kartenverweise und gespeicherte Bildausschnitte. Probiere den Ablauf zusätzlich im Präsentationsmodus aus.');
+      help('Prüft Seiten, Bilder, Verweise, Kontrast, Beschriftungen und Bildausschnitte. Probiere den Ablauf zusätzlich im Präsentationsmodus aus.');
       for(const issue of issues){
         if(issue.node)row('locate',issue.name,()=>{this.ensureVisible(m,issue.node);this.select(issue.node)},issue.detail);
         else help(issue.name+' · '+issue.detail)
@@ -3841,6 +4709,8 @@ class MapView extends ClipboardView {
       row('command','Befehlsmenü',()=>this.palette(),'Kartenaktionen suchen · ⌘ K');
       go('shortcuts','Nach Aktion oder Taste suchen · ?');
       go('links','Vorkommen und verknüpfte Detailkarten');
+      go('analysis','Doppelte Titel, ähnliche Pfeile und isolierte Knoten');
+      go('media','Verwendung und identische Bilddateien prüfen');
       const focus=row('focus',this.spotlight?'Fokus beenden':'Fokusmodus',()=>this.spotlight?this.leaveFocus():this.focusAround(),this.spotlight?'Gesamte Karte wieder anzeigen':this.node?'Nachbarn dieses Knotens · Z':'Zuerst einen Knoten auswählen');
       focus.disabled=!this.node&&!this.spotlight;
       heading('Gestalten');
@@ -3928,6 +4798,11 @@ class MapView extends ClipboardView {
         const linked=data.maps.find(a=>a.id===n.linkedMap);
         if(linked){
           row('arrow-up-right',linked.name,()=>this.goToMap(linked),'Detailkarte öffnen');
+          const details=el(body,'details','portalpreview');
+          el(details,'summary',null,'Detailkarte hier ansehen');
+          details.ontoggle=()=>{
+            if(details.open&&details.childElementCount===1)portal.preview(this,linked,details,{el,svg,title,styleFor,paths})
+          };
           row('unlink','Verweis lösen',()=>this.linkMap(n,null))
         }else{
           row('file-plus-2','Neue Detailkarte',()=>this.newDetail(n),'Mit derselben Markdown-Seite als Startknoten');
@@ -3955,18 +4830,22 @@ class MapView extends ClipboardView {
     if(section==='presets'){
       const labels={node:'Knoten',edge:'Verbindung',pin:'Haftnotiz'};
       if(this.target)entry('Vorlage benennen','','Vorlage speichern',s=>this.savePreset(s));
+      if(this.target?.a)entry('Beziehungstyp benennen',this.target.label||'','Beziehungstyp speichern',name=>{
+        (data.presets??=[]).push({id:id(),name,type:'edge',relation:true,style:styleFor(m,this.target)});this.save()
+      });
       else help('Wähle ein Objekt als Vorlage aus. Eine gespeicherte Vorlage lässt sich auch auf eine Mehrfachauswahl anwenden.');
       heading('In allen Karten');
       const kinds=new Set(items(m).filter(t=>this.pickedKeys().has(t.id)).map(kind));
       for(const v of data.presets||[]){
         const line=el(body,'div','labribbon');
-        const b=row('palette',v.name,()=>this.usePreset(v),labels[v.type],line);b.disabled=!kinds.has(v.type);
+        const b=row('palette',v.name,()=>this.usePreset(v),v.relation?'Beziehung · setzt Text und Stil':labels[v.type],line);b.disabled=!kinds.has(v.type);
         b.querySelector('.kk-icon').remove();miniStyle(b,v.style,v.type);
         icon(line,'trash-2','Vorlage entfernen',()=>confirm(line,'Vorlage entfernen?',()=>{data.presets=data.presets.filter(o=>o.id!==v.id);this.save()}))
       }
       return
     }
     if(section==='versions'){
+      row('archive','Lokales Kartenarchiv',()=>archive.show(this,kit()),'Mit Markdown-Seiten und Bildern · optional');
       entry('Stand benennen','','Version sichern',s=>this.checkpoint(s));
       help('Automatisch vor dem Ausschneiden und vor der ersten Änderung nach zehn Minuten. Die letzten zwölf automatischen Stände bleiben erhalten. Markdown-Dateien bleiben unverändert.');
       const snapshots=(data.versions||[]).filter(v=>v.map===m.id);
@@ -4031,7 +4910,7 @@ class MapView extends ClipboardView {
   getIcon(){return 'network'}
   // Only transient view state. The map schema and Markdown files remain unchanged.
   get sel(){return this.singleKey}
-  set sel(key){this.activeFrame=null;this.drawingFrame=false;this.noteOverview=false;this.singleKey=key;this.batch=null;this.freeNoteKey=this.freeNoteDraft=null}
+  set sel(key){this.activeNoteId=null;this.activeFrame=null;this.drawingFrame=false;this.noteOverview=false;this.singleKey=key;this.batch=null;this.freeNoteKey=this.freeNoteDraft=null}
   pickedKeys(){return new Set(this.batch||(this.sel?[this.sel]:[]))}
   assignKeys(keys){
     this.freeNoteKey=this.freeNoteDraft=null;this.sel=keys.size===1?[...keys][0]:null;
@@ -4082,19 +4961,18 @@ class MapView extends ClipboardView {
   }
   removeBatch(keys=this.batch,cut=null){
     if(!keys)return;
-    const m=this.m,removed=new Set(keys),orphans=new Set();
+    const m=this.m,orphans=new Set();
     if(cut)this.checkpoint('Vor Ausschneiden',m,true,true);
     this.remember();
     m.edges=m.edges.filter(e=>{
       if(!keys.has(e.id)&&!keys.has(e.a)&&!keys.has(e.b))return true;
-      removed.add(e.id);if(e.tree)orphans.add(e.b);return false
+      if(e.tree)orphans.add(e.b);
+      return false
     });
     m.nodes=m.nodes.filter(n=>!keys.has(n.id));
     for(const n of m.nodes)if(keys.has(n.parent)||orphans.has(n.id))delete n.parent;
     m.pins=m.pins.filter(p=>!keys.has(p.id));
-    for(const p of m.pins)if(removed.has(p.anchor)){
-      Object.assign(p,pinPos(p,this.rect,this.curves));delete p.anchor
-    }
+    tethers.repair(m,this.rect,this.curves,pinPos);
     if(cut){
       const notes=new Set(cut.notes.map(n=>n.id)),frames=new Set(cut.frames.map(g=>g.id));
       if(notes.size)m.notes=m.notes.filter(n=>!notes.has(n.id));
@@ -4269,7 +5147,7 @@ class MapView extends ClipboardView {
     };
     this.flyout.addEventListener('keydown',menuKeys);
     this.tools.addEventListener('keydown',e=>{if(!this.flyout.hidden)menuKeys(e)});
-    this.initOverview();
+    this.initOverview();touch.install(this);
     this.area.addEventListener('keydown',e=>{
       if(e.key==='Escape'&&(this.flyout.contains(e.target)||this.tools.contains(e.target)||!this.flyout.hidden)){
         this.closeMenu();this.focus();e.stopPropagation()
@@ -4940,13 +5818,13 @@ class MapView extends ClipboardView {
     this.freeNoteKey=this.freeNoteDraft=null;this.draw();this.focus()
   }
   notesForTarget(t=this.target){return t&&(t.path||t.a)?t:null}
-  showMapNotes(t=this.notesForTarget(),fresh=false,focus=true){
+  showMapNotes(t=this.notesForTarget(),fresh=false,focus=true,noteId=null){
     if(this.busy||this.editing||this.tracking)return;
     this.flushMapNotes();
     this.hand=false;this.binding=this.connect=this.parked=this.hoverNode=this.tip=null;this.pickSource=false;this.lastTap=null;
     if(t||fresh)this.noteVisibility[t?.a?'edges':'notes']=true;
     this.panel='notes';this.noteOverview=false;this.noteSearch='';
-    if(t)this.sel=t.id;
+    if(t){this.sel=t.id;this.activeNoteId=noteId}
     if(fresh){this.sel=null;this.freeNoteDraft={id:id(),title:'',body:[]};this.freeNoteKey=this.freeNoteDraft.id
     }else this.freeNoteKey=this.freeNoteDraft=null;
     this.draw();
@@ -5063,7 +5941,7 @@ class MapView extends ClipboardView {
     const chosen=this.notesForTarget(),target=this.noteOverview?null:chosen,entries=m.notes||[],byId=new Map([...m.nodes,...m.edges].map(t=>[t.id,t]));
     if(this.lastNoteMap!==m.id){this.noteSearch='';this.lastNoteMap=m.id}
     if(target)this.freeNoteKey=this.freeNoteDraft=null;
-    const current=target?entries.find(n=>n.anchor===target.id):entries.find(n=>n.id===this.freeNoteKey);
+    const current=target?(entries.find(n=>n.id===this.activeNoteId&&n.anchor===target.id)||entries.find(n=>n.anchor===target.id)):entries.find(n=>n.id===this.freeNoteKey);
     const draft=target&&!current?{id:id(),anchor:target.id,title:noteTitle(m,target),body:[]}:
       !current&&this.freeNoteDraft?.id===this.freeNoteKey?this.freeNoteDraft:null;
     const active=current||draft;
@@ -5127,7 +6005,7 @@ class MapView extends ClipboardView {
     const rows=[];
     const activate=(n,t)=>{
       this.flushMapNotes();this.noteSearch='';this.lastTap=null;
-      this.sel=t?.id||null;this.freeNoteKey=t?null:n.id;this.hand=false;
+      this.sel=t?.id||null;this.activeNoteId=n.id;this.freeNoteKey=t?null:n.id;this.hand=false;
       if(this.spotlight?.dim)this.spotlight=null;
       if(t&&!this.rect.has(t.id)&&!this.curves.has(t.id)){this.spotlight=null;this.ensureVisible(m,t)}
       this.draw();
@@ -5208,11 +6086,11 @@ class MapView extends ClipboardView {
         }
         if(!m.notes?.includes(n)){
           (m.notes??=[]).unshift(n);refreshDelete(true);deleteActive.hidden=false;
-          this.freeNoteDraft=null;this.noteAnchors.add(n.anchor);this.paint();this.quick()
+          this.freeNoteDraft=null
         }
         const contentChanged=!!noteText(n.body).trim()!==!!noteText(body).trim();
         n.body=body;n.title=label;
-        if(t&&contentChanged)this.quick();
+        if(t&&contentChanged){this.paint();this.quick()}
         if(n===draft&&draftPending){draftPending=false;filter()}
         if(free)erase.title='Note löschen · '+(label.trim()||'Freie Note');
         win.clearTimeout(this.noteTimer);
@@ -5513,6 +6391,7 @@ class MapView extends ClipboardView {
     area.onpointermove=q=>{
       const pixel=minus(point(q.clientX,q.clientY),a);
       let delta=mul(pixel,1/this.z);const p=plus(origin,delta);
+      if(q.pointerId!=null&&q.pointerId!==e.pointerId)return;
       if(!moved&&Math.hypot(pixel.x,pixel.y)<3)return;
       if(!moved){this.tools.hidden=true;if(t){this.remember();this.sel=t.id}}
       moved=true;
@@ -5542,13 +6421,14 @@ class MapView extends ClipboardView {
       }
     };
     area.onpointerup=area.onpointercancel=area.onlostpointercapture=q=>{
+      if(q.pointerId!=null&&q.pointerId!==e.pointerId)return;
       area.onpointermove=area.onpointerup=area.onpointercancel=area.onlostpointercapture=null;
       this.guideLayer.replaceChildren();this.tracking=false;this.mapGripDrag=null;
       if(this.frame){area.ownerDocument.defaultView.cancelAnimationFrame(this.frame);this.frame=null}
       if(moved&&t){
-        if(q.type==='pointercancel'){this.p.data.maps[this.p.data.maps.indexOf(this.m)]=this.undo.pop();this.sel=initialSel}
+        if(q.type==='pointercancel'||q.type==='lostpointercapture'){this.p.data.maps[this.p.data.maps.indexOf(this.m)]=this.undo.pop();this.sel=initialSel}
         else this.p.save()
-      }else if(!moved&&!this.hand){
+      }else if(!moved&&!this.hand&&q.type==='pointerup'){
         if(t&&e.shiftKey&&q.type==='pointerup'&&!this.binding){this.toggleKey(t.id);return}
         this.connect=null;this.binding=null;this.sel=t?.id;
         if(t?.a)this.edgeOrigin=t.a;
@@ -5575,7 +6455,7 @@ class MapView extends ClipboardView {
     const p=this.m.pins.find(x=>x.id===this.binding);
     if(!p)return;
     this.remember();this.binding=null;
-    delete p.extraAnchors;
+    delete p.extraAnchors;delete p.tethers;
     if(target){p.anchor=target.id;p.x=0;p.y=target.a?54:43}
     else{Object.assign(p,pinPos(p,this.rect,this.curves));delete p.anchor}
     this.sel=p.id;this.save()
@@ -5610,8 +6490,10 @@ class MapView extends ClipboardView {
       const group=svg(layer,'g',{class:'kk-tether','pointer-events':'none'});
       if(this.bright&&!this.bright.has(pin.id)&&!hot)group.classList.add('kk-dimmed');
       const ink=hot?'var(--ka)':'#ae9161';
-      svg(group,'line',{x1:p.x,y1:p.y,x2:q.x,y2:q.y,stroke:ink,'stroke-width':hot?1.9:1.55,'stroke-linecap':'round'});
-      const hit=svg(group,'line',{class:'kk-connector-hit',x1:p.x,y1:p.y,x2:q.x,y2:q.y,stroke:'transparent','stroke-width':12,'vector-effect':'non-scaling-stroke'});
+      const d=tethers.bend(original,anchor,p,q);
+      const tag=d?'path':'line',attrs=d?{d,fill:'none'}:{x1:p.x,y1:p.y,x2:q.x,y2:q.y};
+      svg(group,tag,{...attrs,stroke:ink,'stroke-width':hot?1.9:1.55,'stroke-linecap':'round'});
+      const hit=svg(group,tag,{...attrs,class:'kk-connector-hit',stroke:'transparent','stroke-width':12,'vector-effect':'non-scaling-stroke'});
       hit.onpointerdown=e=>{
         if(this.connect||this.hand||this.editing)return;
         e.preventDefault();e.stopPropagation();if(e.metaKey||e.ctrlKey||e.shiftKey)this.toggleKey(pin.id);else this.select(pin)
@@ -6008,7 +6890,7 @@ class MapView extends ClipboardView {
     tool('list','Zeilen als Liste',()=>toggle('list'),s.list);
     divide();
     if(t.path||t.a){
-      const exists=!!m.notes?.some(n=>n.anchor===t.id&&(noteText(n.body).trim()||n.body?.some(o=>o?.tag==='a')));
+      const exists=!!m.notes?.some(n=>n.anchor===t.id&&noteText(n.body).trim());
       const note=tool('notebook-pen','Notes · T',()=>this.showMapNotes(t),exists);
       note.setAttribute('aria-pressed',String(exists));note.title=exists?'Note öffnen · T':'Note hinzufügen · T'
     }
@@ -6060,7 +6942,7 @@ class MapView extends ClipboardView {
       else if(!bright.has(key)&&key!==this.sel&&!this.batch?.has(key))box.classList.add('kk-dimmed')
     };
     w.classList.toggle('kk-highlighting',!!bright);
-    this.noteAnchors=new Set((m.notes||[]).map(n=>n.anchor).filter(Boolean));
+    this.noteAnchors=new Set((m.notes||[]).filter(n=>n.anchor&&noteText(n.body).trim()).map(n=>n.anchor));
     w.replaceChildren();
     this.area.classList.toggle('kk-hand',!!this.hand);
     this.area.classList.toggle('kk-linking',!!(this.pickSource||this.connect));
@@ -6355,6 +7237,7 @@ function validateMap(m){
   for(const shot of m.shots||[])if(!Array.isArray(shot?.keys))throw Error('Ungültige Präsentationsansicht in '+m.name);
   for(const c of m.comments||[])if(!c||typeof c.id!=='string'||typeof c.text!=='string'||typeof c.author!=='string'||!Number.isFinite(c.at))throw Error('Ungültiger Kommentar.');
   for(const r of m.reminders||[])if(!r||typeof r.id!=='string'||typeof r.anchor!=='string'||!Number.isFinite(r.due))throw Error('Ungültige Erinnerung.');
+  for(const t of m.pins||[])if(t.tethers&&(!Array.isArray(t.tethers)||t.tethers.some(k=>!k||typeof k.id!=='string'||!Number.isFinite(k.bend)||Math.abs(k.bend)>1.5)))throw Error('Ungültige Zettelkurve.');
   for(const t of m.pins||[])if(t.extraAnchors&&!Array.isArray(t.extraAnchors))throw Error('Ungültige Anker.');
   const parents=new Map(m.nodes.map(n=>[n.id,n.parent])),seen=new Set();
   for(const node of m.nodes){
@@ -6581,10 +7464,12 @@ class Karten extends Plugin {
     if(this.storage.legacyBackup)new Notice('Übernahme geprüft. '+this.data.maps.length+' Karten im Ordner '+MAP_DIR+'. Original gesichert.',8000);
     if(this.storage.warnings.length)new Notice(this.storage.warnings.join('\n'),0);
     this.addCommand({id:'storage',name:'Speicherstatus prüfen',callback:()=>this.storageInfo()});
+    presenter.register(this,ItemView,{el,btn,noteText});
     this.registerView(TYPE,leaf=>new MapView(leaf,this));
     this.addRibbonIcon('network','Konzeptkarten öffnen',()=>this.show());
     this.addCommand({id:'open',name:'Karte öffnen',callback:()=>this.show()});
-    this.watchMaps();discussion.init(this,Notice)
+    this.watchMaps();discussion.init(this,Notice);
+    archive.queue(this,kit(),Notice)
   }
   // Only watch our canonical documents. A sync engine may emit several events
   // (including delete/create or a temporary file rename) for a single change.
@@ -6594,7 +7479,10 @@ class Karten extends Plugin {
       if(!/^Konzeptkarten\/map-[a-zA-Z0-9_-]{1,128}\.kmap\.json$/.test(path))return;
       this.incoming.add(path);this.scheduleRead()
     };
-    for(const event of ['create','modify','delete'])this.registerEvent(this.app.vault.on(event,file=>queue(file.path)));
+    for(const event of ['create','modify','delete'])this.registerEvent(this.app.vault.on(event,file=>{
+      queue(file.path);
+      if(event==='modify'&&(file.extension==='md'||mediaPath(file.path)))archive.queue(this,kit(),Notice)
+    }));
     this.registerEvent(this.app.vault.on('rename',(file,old)=>{
       queue(old);queue(file.path);
       this.renameLinks(file,old)
@@ -6608,7 +7496,7 @@ class Karten extends Plugin {
     }})
   }
   onunload(){
-    this.stopped=true;for(const v of this.views()){v.keepDraft();v.chat?.abort?.abort()}clearTimeout(this.readTimer);this.incoming?.clear()
+    this.stopped=true;clearTimeout(this.archiveTimer);for(const v of this.views()){v.keepDraft();v.chat?.abort?.abort()}clearTimeout(this.readTimer);this.incoming?.clear()
   }
   views(){
     return (this.app.workspace.getLeavesOfType(TYPE)||[]).map(l=>l.view).filter(v=>v instanceof MapView&&v.area?.isConnected)
@@ -6846,7 +7734,7 @@ class Karten extends Plugin {
       try{
         while(this.queued){
           const snapshot=this.queued;this.queued=null;
-          try{await this.storage.write(snapshot);this.storageStatus(null)}
+          try{await this.storage.write(snapshot);this.storageStatus(null);archive.queue(this,kit(),Notice)}
           catch(e){this.storageStatus(e.message)}
         }
       }finally{this.writing=false}

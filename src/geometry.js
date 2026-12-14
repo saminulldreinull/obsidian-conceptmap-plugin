@@ -1,4 +1,5 @@
 'use strict';
+const {obstacles,route}=require('./routing');
 module.exports=({point,plus,minus,mul,mix,clamp,center,styleFor})=>{
 function port(r,side,t=.5,radius=0){
   // Stay on the straight part of a rounded outline even when dragging a socket.
@@ -174,11 +175,12 @@ function curve(m,e,rect,rank=0,ghostSize){
   return {p,q,u,v,...ink,label:ink.at(e.at??.5),start,end,c1,c2};
 }
 function paths(m,rect){
-  const out=new Map(),seen=new Map();
+  const out=new Map(),seen=new Map(),query=rect.size>2&&m.edges.length?obstacles(rect):null;
   for(const e of m.edges){
     if(!rect.has(e.a)||!rect.has(e.b))continue;
     const k=[e.a,e.b].sort().join(' '),rank=seen.get(k)||0;seen.set(k,rank+1);
-    out.set(e.id,curve(m,e,rect,rank));
+    const c=curve(m,e,rect,rank);
+    out.set(e.id,query&&!rank?route(e,c,query,t=>curve(m,t,rect),styleFor(m,e)):c);
   }return out
 }
 return {port,nearest,vectors,originalBends,bendAt,rebaseBend,keepLegacyBends,tipAngles,connector,curve,paths}

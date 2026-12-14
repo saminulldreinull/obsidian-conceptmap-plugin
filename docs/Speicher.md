@@ -1,4 +1,12 @@
-# Kartenspeicher in Konzeptkarten 0.20.1
+# Kartenspeicher in Konzeptkarten 0.21.0
+
+## Lokales Kartenarchiv
+
+Unter **Werkzeuge → Versionshistorie → Lokales Kartenarchiv** kannst du die aktive Karte einmalig sichern oder die Automatik für dieses Gerät einschalten. Die Automatik ist standardmäßig aus. Sie prüft nach Änderungen und einer kurzen Schreibpause alle geladenen Karten. Der letzte vollständige Kartenstand enthält direkt verknüpfte Markdown-Seiten und Knotenbilder bis 40 MB je Datei. Die Dateien werden anhand ihres Inhalts erkannt und wiederverwendet.
+
+Das Archiv liegt **unverschlüsselt** im Unterordner \`archiv\` des Plugin-Ordners. Beachte dies beim Teilen oder Synchronisieren dieses Ordners. Einzelne gespeicherte Inhalte können nach Änderungen, Löschungen und Abschalten der Sicherung im Archiv verbleiben. Das Archiv ist kein vollständiges Vault-Backup. Die Versionshistorie, indirekte Anhänge und Dateien anderer Plugins gehören nicht dazu.
+
+Die Wiederherstellung legt eine separate Karte an und ergänzt fehlende Dateien an ihren ursprünglichen Pfaden. Existierende Seiten und Bilder haben Vorrang. Öffne das Archiv aus einer noch lesbaren Karte. Wenn alle Karten fehlen, stelle zuerst den Vault aus einem unabhängigen Backup wieder her.
 
 ## Was sich ändert
 

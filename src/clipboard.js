@@ -153,6 +153,10 @@ module.exports=(Base,{Notice,id,title,items,defaults,clamp,pinPos,validateMap})=
       if(ids.has(old.anchor))p.anchor=ids.get(old.anchor);
       else if(old.anchor&&m.id===clip.source&&items(m).some(o=>o.id===old.anchor))p.anchor=old.anchor;
       else if(old.anchor){Object.assign(p,clip.positions.get(old.id));delete p.anchor}
+      if(old.tethers){
+        const anchors=new Set([p.anchor,...p.extraAnchors||[]]);
+        p.tethers=old.tethers.map(t=>({...t,id:ids.get(t.id)||t.id})).filter(t=>anchors.has(t.id))
+      }
     }
     for(const old of clip.notes)if(ids.has(old.anchor))copy('notes',old).anchor=ids.get(old.anchor);
     for(const old of clip.frames){

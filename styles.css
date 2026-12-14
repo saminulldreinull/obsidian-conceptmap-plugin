@@ -673,3 +673,32 @@
 .modal .kk-guestkey,.modal .kk-when{display:block;width:100%;margin:12px 0}
 .modal .kk-guestlist{max-height:40vh;overflow:auto}
 .modal .kk-guestlist p{padding:6px 0;border-bottom:1px solid var(--background-modifier-border)}
+.kk-speaker{display:flex;flex-direction:column;gap:14px;padding:24px;color:var(--text-normal);background:var(--background-primary)}
+.kk-speaker .kk-speakerbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.kk-speaker time{font:600 1.6em var(--font-monospace);margin-right:auto}
+.kk-speaker small{color:var(--text-muted)}
+.kk-speaker :is(h2,h3){margin:0;overflow-wrap:anywhere}
+.kk-speaker .kk-speakertext{white-space:pre-wrap;overflow:auto;overflow-wrap:anywhere;line-height:1.55;flex:1;padding:16px;background:var(--background-secondary);border-radius:var(--radius-m)}
+.kk-root .kk-mediathumb{width:44px;height:40px;object-fit:contain;flex:none;border-radius:4px}
+.kk-root .kk-portalpreview summary{padding:9px 3px;cursor:pointer;color:var(--text-accent)}
+.kk-root .kk-portalmap{display:block;width:100%;height:174px;background:var(--ks);border-radius:8px;margin-bottom:8px}
+.kk-root .kk-portalmap g{cursor:pointer}
+.kk-root .kk-portalmap g:is(:hover,:focus) rect{stroke:var(--ka);stroke-width:7}
+@container(max-width:600px){
+ .kk-root .kk-stage{flex-direction:column}
+ .kk-root .kk-stage .kk-panel:not([hidden]){width:100%;max-width:100%;min-height:0;flex:0 1 54%;border-left:0;border-top:1px solid var(--kb)}
+ .kk-root .kk-stage:has(.kk-panel:not([hidden])) .kk-mini{display:none}
+ .kk-root .kk-bar,.kk-root .kk-foot{justify-content:flex-start;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none;overscroll-behavior:contain}
+ .kk-root .kk-bar>*{flex-shrink:0}
+ .kk-root .kk-foot{bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+ .kk-root .kk-area .kk-foot .kk-btn{flex:0 0 36px;height:36px}
+ .kk-root .kk-mini{width:min(145px,44%);bottom:76px}
+ .kk-root .kk-mini .kk-minipanel{height:66px}
+ .kk-root .kk-labbody:has(.kk-chat){min-height:0}
+}
+@media(pointer:coarse){
+ .kk-root :is(.kk-bar,.kk-tools,.kk-foot,.kk-labribbon) .kk-btn{min-width:38px;min-height:38px}
+ .kk-root .kk-labrow{min-height:44px}
+ .kk-root :is(.kk-labfield,.kk-question,.kk-commenttext){font-size:16px}
+}
+button.kk-archiveitem{display:block;width:100%;margin-bottom:6px;white-space:normal;height:auto;min-height:36px;text-align:left;overflow-wrap:anywhere}

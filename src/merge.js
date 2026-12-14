@@ -47,8 +47,9 @@ function merge(base,left,right){
   let auto=0;
   return {map:m,versions:versions.filter(v=>!v.auto||++auto<=12)}
 }
-async function hash(raw){
-  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw));
+function hash(raw){return hashBytes(new TextEncoder().encode(raw))}
+async function hashBytes(data){
+  const bytes=await crypto.subtle.digest('SHA-256',data);
   return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('')
 }
 async function ancestry(old){
@@ -66,4 +67,4 @@ async function common(old,entry,local){
   }
   if(old.parent&&remote.ancestors.includes(await hash(old.parent.raw)))return old.parent.payload
 }
-module.exports={merge,ancestry,common,hash};
+module.exports={merge,ancestry,common,hash,hashBytes};
