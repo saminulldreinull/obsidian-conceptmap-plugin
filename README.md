@@ -1,0 +1,55 @@
+# Konzeptkarten 0.16.0
+
+Obsidian-Plugin für Concept Maps mit Markdown-Knoten, frei formbaren Pfeilen, Notes, Haftnotizen und Präsentationen. Das Repository enthält den Plugin-Code, die Dokumentation und synthetische Testdaten. Die interaktiven Karten bleiben im jeweiligen Vault.
+
+## Neu in 0.16.0
+
+**⌘ C**, **⌘ V** und **⌘ D** kopieren, platzieren und duplizieren Objekte einschließlich verknüpfter Notes. Kopierte Knoten teilen ihre Markdown-Seite. **⇧ E** öffnet den bidirektionalen Texteditor. Live speichert gültige Änderungen nach einer Eingabepause und übernimmt eingehende Kartendateien. Für eine geschützte Vorschau vor der ersten Änderung auf **Live** klicken. Die Pfeillinie endet jetzt hinter der Spitze. Die Anschlüsse lassen sich entlang der Kanten verschieben.
+
+## Korrektur in 0.15.1
+
+Beim Verlassen der Textvorschau bleiben die Linien zu Haftnotizen nach einem Zoomwechsel an ihren Ankern.
+
+## Neu in 0.15.0
+
+Pfeilspitzen und kurze Endstücke stehen senkrecht zur gewählten Knotenseite. Die Mitte der Linie lässt sich weiter frei formen. **?** öffnet die durchsuchbare Liste der Tastenkürzel. **⇧ E** öffnet die aktuelle Karte als Text mit Live-Vorschau. Erst **Übernehmen** schreibt Änderungen. Beispiele und Hinweise zum Speichern findest du in [Start.md](docs/Start.md).
+
+## Neu in 0.14.0
+
+Mit **⇧ F** zeichnest du benannte Flächen unabhängig von einer Auswahl. Die Übersicht unter **Werkzeuge → Gruppen & Frames** und die Tasten **Bild ↑ / Bild ↓** bringen dich zum nächsten Bereich. Der native Canvas-Export übernimmt freie Frames als Gruppen. Kurven folgen beim Umplatzieren ihrer Verbindung. Unter **Linienart** kannst du den Bogen auch fixieren oder zurücksetzen.
+
+## Korrektur in 0.13.1
+
+Die Kartenfarben bleiben bei einem Wechsel der Obsidian-Akzentfarbe stabil. Auch Hauptthemen, Rahmen, Baumverbindungen und ausgewählte Knoten in der Minimap behalten ihre Farben. Auswahl und Bedienelemente folgen weiterhin dem Akzent. Bestehende Kartendateien benötigen keine Umstellung.
+
+## Neu in 0.13.0
+
+Die Oberfläche folgt dem Obsidian-Akzent. Das Punktraster passt sich dem Zoom an. Mit **⇧ Z** hebst du direkte Verbindungen hervor, mit **Z** zeigst du ausschließlich das Umfeld. Die Notes-Übersicht enthält einen eigenen Bereich für Beziehungen und findet auch Pfeile ohne Note. Alle bisherigen Karten bleiben im selben Speicherformat.
+
+## Neu in 0.12.0
+
+Offene Karten übernehmen neue Dateistände direkt im Editor. Während Eingaben, Ziehen und Präsentationen wartet die Aktualisierung. Bei widersprüchlichen Revisionen warnt der Editor und versucht, den bisherigen Stand separat zu sichern. **Kartendateien erneut prüfen** startet einen manuellen Abgleich. Transport zwischen Geräten und das Zusammenführen gleichzeitiger Änderungen sind weiterhin offen. Das Plugin ist für Obsidian Desktop freigegeben.
+
+## Installation und Aktualisierung
+
+1. Sichere deinen bestehenden Vault einschließlich der Plugin-Daten. Schließe Obsidian.
+2. Kopiere `main.js`, `styles.css` und `manifest.json` in den Vault unter `.obsidian/plugins/konzeptkarten/`. Behalte die vorhandene `data.json` und den Ordner `Konzeptkarten`. Ab Obsidian 1.8.7 übernimmt der Editor die bisherigen Karten beim ersten Start.
+3. Aktiviere **Konzeptkarten** in Obsidian. Öffne den Editor über die Befehlspalette oder das Netzwerk-Symbol.
+
+
+- [Bedienung](docs/Start.md)
+- [Kartenspeicher, Konflikte und Rückweg](docs/Speicher.md)
+
+## Entwicklung
+
+Das Plugin läuft ohne Build-Schritt. Für den Testlauf benötigst du Node.js und jsdom 26.1.0. Mit Netzwerkzugriff einmal `npm install --ignore-scripts` und anschließend `npm test` ausführen. Die Tests laufen unter einer POSIX-Shell und verwenden einen simulierten Obsidian-Vault. Keine Tests gegen persönliche Vault-Dateien ausführen.
+
+
+Für ein direkt installierbares Plugin-Archiv aus einem sauberen Git-Stand eignet sich `git archive --format=zip --prefix=konzeptkarten/ -o konzeptkarten.zip HEAD main.js manifest.json styles.css`.
+
+## Datenmodell
+
+- Knoten verweisen auf eine Markdown-Datei. Ein optionaler Bildpfad bindet eine lokale Bilddatei ein. Neue Bildimporte erzeugen pro Knoten eine neue Markdown-Seite.
+- Pfeile, Notes und Haftnotizen besitzen eigene IDs. Der Canvas-Export referenziert die Markdown-Dateien. Die interaktive Karte liegt als eigene Datei im Ordner Konzeptkarten.
+- Die Einstellung `theme.surface` kennt `obsidian`, `system` und `custom`. Ältere Karten behalten abweichende Hintergrundfarben. Die automatische Kontrastberechnung überschreibt keine explizite Schriftfarbe.
+- Die Versionshistorie sichert den Kartenstand. Dateien und Anhänge müssen separat gesichert werden.

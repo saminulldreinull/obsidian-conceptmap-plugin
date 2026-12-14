@@ -1,0 +1,388 @@
+{
+  "active": "politik",
+  "maps": [
+    {
+      "id": "politik",
+      "name": "Macht und Politik",
+      "nodes": [
+        {
+          "id": "0000000000000001",
+          "path": "Konzeptnotizen/Macht.md",
+          "x": 0,
+          "y": 218
+        },
+        {
+          "id": "0000000000000002",
+          "path": "Konzeptnotizen/Entscheidungsmacht.md",
+          "x": 437,
+          "y": 0,
+          "memo": "",
+          "parent": "0000000000000001",
+          "style": {
+            "bg": "#e5efff",
+            "border": "#7798c4"
+          }
+        },
+        {
+          "id": "0000000000000003",
+          "path": "Konzeptnotizen/Agendamacht.md",
+          "x": 437,
+          "y": 218,
+          "parent": "0000000000000001",
+          "style": {
+            "bg": "#ddf3e8",
+            "border": "#69a18c"
+          }
+        },
+        {
+          "id": "0000000000000004",
+          "path": "Konzeptnotizen/Deutungsmacht.md",
+          "x": 437,
+          "y": 437,
+          "memo": "",
+          "parent": "0000000000000001",
+          "style": {
+            "bg": "#ebe2fe",
+            "border": "#a08dc5"
+          }
+        },
+        {
+          "id": "0000000000000005",
+          "path": "Konzeptnotizen/Budgetfreigabe.md",
+          "x": 874,
+          "y": 0,
+          "memo": "",
+          "parent": "0000000000000002"
+        },
+        {
+          "id": "0000000000000006",
+          "path": "Konzeptnotizen/Q1-Priorisierung.md",
+          "x": 874,
+          "y": 218,
+          "memo": "",
+          "parent": "0000000000000003",
+          "linkedMap": "praxis"
+        },
+        {
+          "id": "0000000000000007",
+          "path": "Konzeptnotizen/Problemdefinition.md",
+          "x": 874,
+          "y": 437,
+          "memo": "",
+          "parent": "0000000000000004"
+        }
+      ],
+      "edges": [
+        {
+          "id": "0000000000000065",
+          "a": "0000000000000001",
+          "b": "0000000000000002",
+          "label": "umfasst",
+          "memo": "",
+          "tree": true,
+          "style": {
+            "border": "#7798c4"
+          }
+        },
+        {
+          "id": "0000000000000066",
+          "a": "0000000000000001",
+          "b": "0000000000000003",
+          "label": "umfasst",
+          "memo": "",
+          "tree": true
+        },
+        {
+          "id": "0000000000000067",
+          "a": "0000000000000001",
+          "b": "0000000000000004",
+          "label": "umfasst",
+          "memo": "",
+          "tree": true,
+          "style": {
+            "border": "#a08dc5"
+          }
+        },
+        {
+          "id": "0000000000000068",
+          "a": "0000000000000002",
+          "b": "0000000000000005",
+          "label": "zeigt sich bei",
+          "memo": "",
+          "tree": true
+        },
+        {
+          "id": "0000000000000069",
+          "a": "0000000000000003",
+          "b": "0000000000000006",
+          "label": "prägt",
+          "tree": true
+        },
+        {
+          "id": "000000000000006a",
+          "a": "0000000000000004",
+          "b": "0000000000000007",
+          "label": "prägt",
+          "memo": "",
+          "tree": true
+        },
+        {
+          "id": "00000000000000c8",
+          "a": "0000000000000006",
+          "b": "0000000000000005",
+          "label": "geht voraus",
+          "tree": false,
+          "c1": {
+            "x": 90,
+            "y": 0
+          },
+          "c2": {
+            "x": 90,
+            "y": 0
+          },
+          "style": {
+            "border": "#ae6233",
+            "fg": "#9d5328",
+            "dash": "dash"
+          }
+        }
+      ],
+      "theme": {
+        "paper": "#f7faf9",
+        "root": {
+          "bg": "#165653",
+          "size": 20,
+          "radius": 18
+        },
+        "edge": {
+          "bg": "#f7faf9"
+        }
+      },
+      "pins": [
+        {
+          "id": "74108ea753834de8",
+          "anchor": "0000000000000001",
+          "text": "Wer kann was beeinflussen?",
+          "x": 0,
+          "y": 12
+        },
+        {
+          "id": "62242d2550ae42db",
+          "anchor": "0000000000000003",
+          "text": "Welche Vorschläge fehlen auf der Tagesordnung?",
+          "x": 0,
+          "y": 12
+        },
+        {
+          "id": "3aea1f95c0eb4455",
+          "anchor": "0000000000000069",
+          "text": "Wer stellt die Vorauswahl zusammen?",
+          "x": 0,
+          "y": 24
+        }
+      ],
+      "notes": [
+        {
+          "id": "ab71000000000001",
+          "anchor": "0000000000000001",
+          "title": "Macht",
+          "body": [
+            {
+              "tag": "h2",
+              "kids": [
+                "Leitfrage"
+              ]
+            },
+            "Wer beeinflusst eine Entscheidung, bevor überhaupt abgestimmt wird?"
+          ]
+        },
+        {
+          "id": "ab71000000000002",
+          "anchor": "0000000000000003",
+          "title": "Agendamacht",
+          "body": [
+            "Achte darauf, welche Themen auf die ",
+            {
+              "tag": "b",
+              "kids": [
+                "Tagesordnung"
+              ]
+            },
+            " kommen und welche Vorschläge fehlen."
+          ]
+        },
+        {
+          "id": "ab71000000000003",
+          "title": "Fragen für das nächste Meeting",
+          "body": [
+            {
+              "tag": "ul",
+              "kids": [
+                {
+                  "tag": "li",
+                  "kids": [
+                    "Wer hat die Tagesordnung festgelegt?"
+                  ]
+                },
+                {
+                  "tag": "li",
+                  "kids": [
+                    "Welche Alternativen gab es?"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "frames": [
+        {
+          "id": "caseframe",
+          "name": "Beispiele",
+          "keys": [
+            "0000000000000005",
+            "0000000000000006",
+            "0000000000000007"
+          ],
+          "closed": false
+        }
+      ],
+      "shots": [
+        {
+          "id": "gesamt",
+          "name": "Drei Formen von Macht",
+          "keys": [],
+          "bounds": {
+            "x": -35,
+            "y": -68,
+            "w": 1170,
+            "h": 690
+          }
+        },
+        {
+          "id": "agenda",
+          "name": "Wer bestimmt die Tagesordnung?",
+          "keys": [
+            "0000000000000003",
+            "0000000000000006",
+            "62242d2550ae42db"
+          ],
+          "bounds": {
+            "x": 410,
+            "y": 196,
+            "w": 712,
+            "h": 206
+          }
+        },
+        {
+          "id": "praxis",
+          "name": "Anwendung im Projekt",
+          "keys": [
+            "caseframe"
+          ],
+          "bounds": {
+            "x": 844,
+            "y": -60,
+            "w": 275,
+            "h": 598
+          }
+        }
+      ]
+    },
+    {
+      "id": "praxis",
+      "name": "Projektpraxis",
+      "nodes": [
+        {
+          "id": "0000000000000001",
+          "path": "Konzeptnotizen/Macht.md",
+          "x": 0,
+          "y": 0,
+          "memo": "",
+          "parent": null
+        },
+        {
+          "id": "0000000000000003",
+          "path": "Konzeptnotizen/Agendamacht.md",
+          "x": 390,
+          "y": 0,
+          "memo": "",
+          "parent": "0000000000000001"
+        },
+        {
+          "id": "0000000000000006",
+          "path": "Konzeptnotizen/Q1-Priorisierung.md",
+          "x": 780,
+          "y": 0,
+          "memo": "",
+          "parent": "0000000000000003"
+        }
+      ],
+      "edges": [
+        {
+          "id": "0000000000000066",
+          "a": "0000000000000001",
+          "b": "0000000000000003",
+          "label": "umfasst",
+          "memo": "",
+          "tree": true,
+          "style": {
+            "ends": "both",
+            "route": "straight"
+          }
+        },
+        {
+          "id": "0000000000000069",
+          "a": "0000000000000003",
+          "b": "0000000000000006",
+          "label": "prägt",
+          "tree": true,
+          "style": {
+            "dash": "dash"
+          }
+        }
+      ],
+      "theme": {
+        "node": {
+          "bg": "#e5efff",
+          "border": "#7798c4"
+        }
+      },
+      "pins": [
+        {
+          "id": "ca1f000000000001",
+          "x": 500,
+          "y": -190,
+          "text": "Projektpraxis",
+          "style": {
+            "size": 20,
+            "span": 255,
+            "bold": true,
+            "bg": "#e1ebe8",
+            "shadow": 0,
+            "fg": "#18493e",
+            "radius": 18
+          }
+        },
+        {
+          "id": "ca1f000000000002",
+          "anchor": "0000000000000003",
+          "x": 0,
+          "y": 24,
+          "text": "- Wer schlägt Themen vor?\n- Wer trifft die Vorauswahl?",
+          "style": {
+            "span": 238,
+            "align": "left"
+          }
+        },
+        {
+          "id": "5aa08cd6797e4a1f",
+          "anchor": "0000000000000069",
+          "text": "Wer stellt die Vorauswahl zusammen?",
+          "x": 0,
+          "y": 24
+        }
+      ]
+    }
+  ]
+}

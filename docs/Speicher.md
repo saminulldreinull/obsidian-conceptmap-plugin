@@ -1,0 +1,50 @@
+# Kartenspeicher in Konzeptkarten 0.16.0
+
+## Was sich ändert
+
+Für jede Karte gibt es unter **Konzeptkarten** genau eine Datei mit einem stabilen Namen wie `map-politik.kmap.json`. Der Kartentitel kann sich beliebig ändern. Dateinamen und IDs gehören zusammen. Benenne diese Dateien ausschließlich über den Kartentitel im Editor um und verschiebe sie nicht im Dateimanager.
+
+In der Befehlspalette öffnet **Konzeptkarten → Speicherstatus prüfen** eine Liste aller geladenen Karten, Dateipfade und Revisionsnummern. Die Revisionsnummer steigt nur bei einem geänderten Kartenstand. Sie ersetzt nicht die benannten und automatischen Versionsstände.
+
+| Bestandteil | Speicherort |
+|---|---|
+| Knoten, Pfeile, Notes, Haftnotizen, Portalverweise, Layout, Design, Frames, Präsentationen und Historie je Karte | Konzeptkarten/map-ID.kmap.json |
+| Inhalte der Obsidian-Seiten und lokale Bilddateien | Bisherige Pfade im Vault |
+| Globale Vorlagen, Hilfslinien und Kennzeichnung des Speicherformats | .obsidian/plugins/konzeptkarten/data.json |
+| Zuletzt geöffnete Karte und lokale Reihenfolge | Gerätespeicher des Vaults in Obsidian |
+| Original vor der Umstellung und lokale Notfallkopien | .obsidian/plugins/konzeptkarten/recovery/ |
+
+Bei einem eigenen Konfigurationsordner steht dessen Name anstelle von .obsidian. Eine Datensicherung muss den gesamten Vault mitsamt Medien, Karten und Konfiguration umfassen. Die automatische Sicherung der alten Sammeldatei enthält weder die eigentlichen Markdown-Seiten noch die Bilder.
+
+## Änderungen in einer geöffneten Karte
+
+Wenn ein anderer Editor oder ein Sync-Dienst eine neuere Kartendatei in den Vault schreibt, prüft das Plugin die Revision und aktualisiert die Ansicht. Die Textansicht aktualisiert sich auch mit aktivem Cursor. Während du Text eingibst, Elemente ziehst oder präsentierst, wartet es. Ausschnitt, Zoom und noch vorhandene ausgewählte Elemente bleiben bestehen. Der lokale Rückgängig-Verlauf der aktualisierten Karte wird verworfen, damit ein Rückgängig-Schritt keine fremde Änderung entfernt. Gespeicherte Versionen stammen aus der eingehenden Datei.
+
+Neu angelegte Karten erscheinen in der Auswahl. Bleibt ein Dateiereignis aus, öffne die Befehlspalette und wähle **Konzeptkarten → Kartendateien erneut prüfen**. Bei einer fehlenden oder beschädigten Datei, einer älteren Revision oder einer abweichenden Fassung mit gleicher Revision bleibt die bisherige Ansicht erhalten. Wenn möglich, legt das Plugin den zuvor eingelesenen Stand einmalig unter `recovery/vor-abweichung-…` ab. Beim nächsten Start zählt die Datei im Vault. Sichere deshalb vor dem Schließen beide Fassungen, wenn eine Warnung erscheint.
+
+## Sichere Umstellung
+
+1. Obsidian ab Version 1.8.7 verwenden. Vor dem Update einen vollständigen, überprüften Vault-Stand sichern. Einen laufenden Abgleich während einer Migration pausieren. Die Umstellung zunächst auf einem Gerät durchführen.
+2. Nur die drei Plugin-Dateien aus dem Update übernehmen. Die alte data.json unverändert belassen.
+3. Beim ersten Start prüft der Editor die Karten und Versionszuordnungen. Er sichert das Original bytegetreu unter recovery/vor-umstellung-… und prüft die Sicherung. Er erzeugt die Kartendateien, liest sie wieder ein und vergleicht den vollständigen Inhalt. Erst danach ersetzt er das alte Sammelformat durch die globalen Einstellungen.
+4. Über die Befehlspalette die Karten und über die Versionsübersicht die Historie prüfen. Fehlgeschlagene Übernahmen mit unverändertem Original können erneut gestartet werden. Bereits identische Karten werden übernommen. Abweichende Dateien verhindern das Überschreiben.
+
+## Wenn eine Warnung erscheint
+
+**Speicher prüfen** zeigt den Fehler und gegebenenfalls den Sicherungspfad. Stimmt der lokale Dateistand vor dem Schreiben nicht mit dem eingelesenen Stand überein, bleibt die Datei auf dem Datenträger erhalten. Der Editor versucht, den eigenen Entwurf getrennt unter recovery/lokal-… zu sichern. Ist auch das nicht möglich, lass den Editor offen, stelle die Schreibbarkeit wieder her und wähle „Speichern erneut versuchen“.
+
+Bei einem Konflikt beide Fassungen vor einem Neustart außerhalb des Kartenordners sichern. Die zweite Fassung lässt sich in einer separaten Vault-Kopie unter dem ursprünglichen Dateinamen vergleichen. Keine der Fassungen ungeprüft über die andere kopieren. Eine fehlerhafte Einzeldatei wird mit Warnung übersprungen. Falls keine einzige Karte mehr lesbar ist, stoppt der Editor. Die Wiederherstellung aus einer Sicherung hat dann Vorrang.
+
+## Rückweg
+
+Für den ursprünglichen Stand den vorab gesicherten Vault in einem separaten Ordner öffnen. Für den aktuellen Stand in einem älteren Editor gibt es zusätzlich einen Offline-Export. Beende Obsidian, arbeite an einer Kopie und rufe aus dem Quellcodeordner folgenden Befehl mit angepassten Pfaden auf.
+
+```sh
+node scripts/export-legacy.cjs "/Pfad/zur/Vault-Kopie" "/Pfad/zu/neue-Sammeldatei.json"
+```
+
+Der Export erzeugt eine neue Datei und überschreibt keine bestehende. Vergleiche die erwarteten Karten und Versionszahlen. Erfasst werden nur vorhandene Kartendateien. Notfallkopien und bereits fehlende Dateien werden nicht ergänzt. Bei der älteren Plugin-Version 0.10.0 in der Vault-Kopie kann diese Datei als data.json verwendet werden. Die Exportreihenfolge ist alphabetisch nach Dateipfad, die erste Karte wird aktiv. Die Reihenfolge und der aktive Tab sind geräteabhängig.
+
+## Grenzen des Dateiabgleichs
+
+Diese Version trennt die Speicherstände. Sie installiert keinen Synchronisationsdienst. Die Prüfung beim Schreiben erkennt Abweichungen, die bereits im lokalen Dateisystem sichtbar sind. Sie verhindert keine Konflikte, wenn zwei Geräte offline vom gleichen Ausgangsstand aus schreiben. Eine externe Synchronisierung muss später den Ordner Konzeptkarten samt JSON-Dateien sowie Markdown und Bilder berücksichtigen. Keine parallelen Synchronisierer auf denselben Pfaden einsetzen. Bis zum Mehrgerätetest nur auf einem Gerät gleichzeitig in der Karte schreiben.

@@ -1,0 +1,7 @@
+{
+  "name":"konzeptkarten",
+  "private":true,
+  "version":"0.16.0",
+  "scripts":{"test":"node --check main.js && cd tests && for suite in *.cjs; do node \"$suite\" || exit 1; done"},
+  "devDependencies":{"jsdom":"26.1.0"}
+}

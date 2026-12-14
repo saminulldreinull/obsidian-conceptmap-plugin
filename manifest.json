@@ -1,0 +1,9 @@
+{
+  "id": "konzeptkarten",
+  "name": "Konzeptkarten",
+  "version": "0.16.0",
+  "minAppVersion": "1.8.7",
+  "description": "Mindmaps und freie Concept Maps mit Markdown-Notizen, Bildknoten, Präsentation und Lernmodus.",
+  "author": "Konzeptlabor",
+  "isDesktopOnly": true
+}

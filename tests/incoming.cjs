@@ -1,0 +1,110 @@
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const {JSDOM}=require('jsdom');
+const {disk,connect}=require('./vault.js');
+const source=fs.readFileSync('../main.js','utf8');
+const demo=JSON.parse(fs.readFileSync('demo.json','utf8'));
+const path=id=>'Konzeptkarten/map-'+id+'.kmap.json';
+const file=path('politik');
+const wait=n=>new Promise(r=>setTimeout(r,n));
+async function device(store){
+  const events={},views=[],commands={},app={vault:{on(k,fn){events[k]=fn},getAbstractFileByPath(){}},workspace:{getLeavesOfType:()=>views}};
+  connect(app,store);
+  class Plugin{
+    constructor(){this.app=app}
+    registerEvent(){} addCommand(c){commands[c.id]=c.callback} addRibbonIcon(){}
+    registerView(k,f){this.factory=f}
+  }
+  class ItemView{
+    constructor(){this.contentEl=document.querySelector('main');this.app=app}
+    registerDomEvent(t,k,f,c){t.addEventListener(k,f,c)}
+  }
+  class Dummy{}
+  const mod={};new Function('module','require',source)(mod,()=>({Plugin,ItemView,FuzzySuggestModal:Dummy,Modal:Dummy,Notice:Dummy,TFile:Dummy}));
+  const client=new mod.exports();await client.onload();
+  client.events=events;client.commands=commands;client.viewsForTest=views;
+  return client
+}
+async function run(){
+  const dom=new JSDOM('<main></main>');
+  global.window=dom.window;global.document=window.document;
+  Object.defineProperties(window.HTMLElement.prototype,{clientWidth:{get(){return 1180}},clientHeight:{get(){return 610}}});
+  const s=disk(demo),a=await device(s),b=await device(s);
+  const emit=(key='modify',p=file)=>b.events[key]({path:p});
+  const flush=async()=>{clearTimeout(b.readTimer);b.readTimer=null;await b.readChanges()};
+  const v=b.factory({app:b.app});b.viewsForTest.push({view:v});await v.onOpen();
+  v.select(v.m.nodes[0]);const key=v.sel;v.ox=10;v.oy=27;v.z=.7;
+  v.undo=[{}];v.redo=[{}];v.stacks=new Map([['politik',{}],['praxis',{}]]);
+  const first=a.data.maps[0];
+  first.name='Remote';first.nodes[0].alias='Aus dem zweiten Fenster';
+  a.data.versions=[{id:'one',map:first.id,state:structuredClone(first)}];await a.save();
+  s.writes.length=0;
+  let draws=0;const draw=v.draw.bind(v);v.draw=()=>{draws++;draw()};
+  emit();emit();emit('create');await wait(200);
+  assert.equal(v.m.name,'Remote');assert.equal(b.data.versions[0].id,'one');
+  assert.match(v.world.textContent,/Aus dem zweiten Fenster/);
+  assert.equal(draws,1);assert.deepEqual([v.ox,v.oy,v.z,v.sel],[10,27,.7,key]);
+  assert(!v.undo.length&&!v.redo.length&&!v.stacks.has('politik')&&v.stacks.has('praxis'));
+  emit();await flush();await b.save();assert.equal(draws,1);assert.deepEqual(s.writes,[]);
+  console.log('PASS incoming: two clients, visible update, coalescing, history, viewport, selection, stale undo reset, no echo');
+  v.edit();const inline=v.area.querySelector('.kk-inline');
+  inline.value='Mein Entwurf';inline.oninput();first.name='During edit';await a.save();emit();await flush();
+  assert.equal(v.m.name,'Remote');assert.equal(inline.value,'Mein Entwurf');assert(inline.isConnected);
+  v.endInline(false);await flush();assert.equal(v.m.name,'During edit');
+  for(const field of ['tracking','naming','playback','busy','noteTimer','binding']){
+    const before=v.m;v[field]=true;
+    first.name=field;await a.save();emit();await flush();assert.equal(v.m,before);
+    v[field]=false;await flush();assert.equal(v.m.name,field)
+  }
+  const raw=s.files.get(file),doc=JSON.parse(raw);
+  const cycle=structuredClone(doc);cycle.revision++;cycle.map.nodes[0].parent=cycle.map.nodes[0].id;
+  for(const bad of ['{',JSON.stringify(cycle),JSON.stringify({...doc,revision:1}),JSON.stringify({...doc,map:{...doc.map,name:'fork'}})]){
+    s.files.set(file,bad);emit();await flush();assert(b.readWarnings.has(file));assert.equal(v.m.name,'binding');assert(!v.storageButton.hidden)
+  }
+  const copy=b.storage.entries.get('politik').copy;
+  assert.equal(s.files.get(copy),raw);assert.equal(s.writes.filter(p=>p===copy).length,1);
+  s.files.delete(file);emit('delete');await flush();assert.equal(v.m.name,'binding');assert(!s.files.has(file));
+  s.files.set(file,raw);b.events.rename({path:file},'temp');await flush();assert.equal(b.readWarnings.size,0);
+  const additional={format:1,revision:1,map:{id:'extra',name:'Extra',nodes:[],edges:[]},versions:[]};
+  s.files.set(path('extra'),JSON.stringify(additional));emit('create',path('extra'));await flush();
+  assert.equal(b.data.maps.length,3);assert.equal(v.m.name,'binding');assert.match(v.bar.textContent,/Extra/);
+  s.writes.length=0;await b.save();assert.deepEqual(s.writes,[]);
+  console.log('PASS incoming: editor, drag, playback, note timer, missing/corrupt, equal and older revisions, atomic rename, discovery');
+  const read=b.storage.readOne.bind(b.storage);let release;
+  b.storage.readOne=async p=>{const entry=await read(p);await new Promise(r=>release=r);return entry};
+  first.name='Transient';await a.save();emit();const inFlight=flush();await wait(1);
+  first.name='Newest';await a.save();emit();release();await inFlight;
+  assert.equal(v.m.name,'binding');b.storage.readOne=read;await flush();assert.equal(v.m.name,'Newest');
+  first.name='Manual';await a.save();await b.commands['refresh-maps']();await flush();assert.equal(v.m.name,'Manual');
+  // Two independent plugin instances connected by the vault file events.
+  const aview=a.factory({app:a.app});
+  aview.contentEl=document.body.appendChild(document.createElement('main'));
+  a.viewsForTest.push({view:aview});await aview.onOpen();
+  const syncToA=async()=>{a.events.modify({path:file});clearTimeout(a.readTimer);a.readTimer=null;await a.readChanges()};
+  aview.openModel(true);v.openModel(true);const right=v.live.input;
+  right.focus();right.setSelectionRange(2,2);
+  assert(!v.deferRefresh());const text=aview.live.input;
+  text.value=text.value.replace('karte = Manual','karte = Text vom anderen Gerät');
+  text.oninput();await aview.applyModel();await a.pending;emit();await flush();
+  assert(right.value.includes('karte = Text vom anderen Gerät'),right.value.slice(0,100));
+  assert.equal(document.activeElement,right);assert.equal(right.selectionStart,2);
+  v.remember();v.m.nodes[0].x+=72;v.m.nodes[0].alias='Position von B';v.save();await b.pending;await syncToA();
+  assert(text.value.includes('Position von B'));assert(text.value.includes('"x":'+v.m.nodes[0].x));
+  right.value=right.value.replace('Position von B','Entwurf B');right.oninput();v.live.refresh();
+  aview.remember();aview.m.nodes[0].alias='Fernänderung A';aview.save();await a.pending;
+  emit();await flush();assert(right.value.includes('Entwurf B'));assert(b.incoming.size);
+  await v.applyModel();assert(v.live.dirty);assert(v.live.pane.querySelector('.kk-modelstatus').textContent.includes('geändert'));
+  assert(JSON.parse(s.files.get(file)).map.nodes[0].alias==='Fernänderung A');
+  v.leaveModel();v.leaveModel();await flush();assert(right.value.includes('Fernänderung A'));
+  v.leaveModel();aview.leaveModel();await aview.onClose();a.viewsForTest.length=0;
+  console.log('PASS two live editors: text A to B while focused, visual B to A, preserve draft and remote revision during conflict');
+
+  v.m.name='Local';a.data.maps[0].name='Concurrent';await a.save();emit();await flush();
+  assert.equal(v.m.name,'Local');assert(b.readWarnings.has(file));await b.save();
+  assert.equal(JSON.parse(s.files.get(file)).map.name,'Concurrent');
+  assert.equal(JSON.parse(s.files.get(b.storage.recovered.get('politik').copy)).map.name,'Local');
+  emit();b.onunload();a.onunload();assert.equal(b.incoming.size,0);
+  await v.onClose();dom.window.close();
+  console.log('PASS incoming: event during read, manual scan, divergent local edit, recovery and unload')
+}
+run().catch(e=>{console.error(e);process.exit(1)});
