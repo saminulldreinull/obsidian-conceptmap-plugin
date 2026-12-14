@@ -1,4 +1,5 @@
 'use strict';
+const {location}=require('./annotations');
 const {download}=require('./output');
 const stamp=ms=>new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g,'');
 const fmt=ms=>new Date(ms).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'});
@@ -31,7 +32,7 @@ function due(plugin,notify){
 function init(plugin,Notice){
   if(!plugin.registerInterval)return;
   const tick=()=>due(plugin,()=>{
-    new Notice('Konzeptkarten · Erinnerung fällig. Öffne Werkzeuge → Kommentare & Termine.',15000);
+    new Notice('Konzeptkarten · Erinnerung fällig. Öffne Werkzeuge → Kommentare → Erinnerungen.',15000);
     try{
       if(plugin.app.loadLocalStorage('konzeptkarten:alerts')===true&&window.Notification?.permission==='granted')
         new window.Notification('Konzeptkarten',{body:'Eine Erinnerung ist fällig.'})
@@ -59,7 +60,7 @@ function remind(v,anchor,api,existing){
     if(existing)r.sequence=(r.sequence||0)+1;
     r.due=time;r.done=false;
     if(ics)send(v,r,api);
-    modal.close();v.openLab('discussion');v.p.save()
+    modal.close();v.discussionTab='reminders';v.openLab('discussion');v.p.save()
   };
   btn(root,'Speichern',()=>save(false)).classList.add('mod-cta');
   btn(root,'Speichern und .ics laden',()=>save(true));
@@ -77,7 +78,13 @@ async function send(v,r,api){
 function render(v,body,api){
   const {el,btn,id,iconButton,title,noteTitle}=api,m=v.m;
   const icon=(p,i,n,f)=>iconButton(p,i,n,f,n,true);
-  const bar=el(body,'div','labribbon');
+  body.classList.add('kk-discussion');
+  const tabs=el(body,'div','segments');
+  const reminders=v.discussionTab==='reminders';
+  for(const [key,label] of [['comments','Kommentare'],['reminders','Erinnerungen']]){
+    const tab=btn(tabs,label,()=>{v.discussionTab=key;v.inspector();v.side.scrollTop=0});
+    tab.setAttribute('aria-pressed',String((key==='reminders')===reminders))
+  }
   const selected=v.target||m.frames?.find(g=>g.id===v.activeFrame);
   const name=t=>t?.path?title(t):t?.a?noteTitle(m,t):t?.name||t?.text||t?.title||'Karte';
   const targets=new Map([...m.nodes,...m.edges,...m.pins,...m.frames||[],...m.notes||[],...m.comments||[]].map(n=>[n.id,n]));
@@ -91,63 +98,87 @@ function render(v,body,api){
       const c=v.curves.get(target.id);if(c)v.reveal({...c.label,w:100,h:40})
     }else if(m.frames?.includes(target))v.visitFrame(target)
   };
-  const draft=v.commentDraft?.map===m.id?v.commentDraft:(v.commentDraft={map:m.id,text:'',author:v.app.loadLocalStorage('konzeptkarten:author')||''});
-  el(bar,'strong',null,selected?'Zu '+name(selected):'Zur Karte');
-  const author=el(body,'input','labfield');author.placeholder='Dein Anzeigename';author.value=draft.author;author.maxLength=80;
-  author.oninput=()=>draft.author=author.value;
-  const text=el(body,'textarea','commenttext');text.placeholder='Kommentar schreiben …';text.value=draft.text;text.maxLength=4000;
-  text.oninput=()=>draft.text=text.value;
+  if(reminders){
+    const now=Date.now();
+    const dueList=v.p.data.maps.flatMap(map=>(map.reminders||[]).filter(r=>!r.done).map(r=>({map,r}))).sort((a,b)=>a.r.due-b.r.due);
+    el(body,'strong','labsub','Erinnerungen · alle Karten ('+dueList.length+')');
+    const future=dueList.filter(({r})=>r.due>now);
+    if(future.length){
+      btn(body,'Künftige Erinnerungen als .ics',()=>send(v,future.map(({r})=>r),api));
+      el(body,'p','labhelp','Einmaliger Kalenderexport. Geänderte oder erledigte Termine im Kalender separat aktualisieren.')
+    }
+    const N=body.ownerDocument.defaultView.Notification;
+    if(N){
+      const key='konzeptkarten:alerts',on=v.app.loadLocalStorage(key)===true;
+      btn(body,on?'Systemhinweise ausschalten':'Systemhinweise bei geöffnetem Vault aktivieren',async()=>{
+        if(!on&&await N.requestPermission()!=='granted'){new api.Notice('Systemhinweise nicht erlaubt.');return}
+        v.app.saveLocalStorage(key,!on);v.inspector()
+      })
+    }
+    for(const {map,r} of dueList){
+      const card=el(body,'div','versionitem');
+      el(card,'strong',r.due<=now?'overdue':null,fmt(r.due)+' · '+map.name);
+      if(map!==m){btn(card,'Karte öffnen',()=>{v.switchTo(map);v.openLab('discussion')});continue}
+      const t=targets.get(r.anchor);
+      el(card,'div','excerpt',t?name(t):'Ursprünglicher Eintrag entfernt');
+      const actions=el(card,'div','labribbon');
+      if(t)icon(actions,'locate','Anzeigen',()=>show(t));
+      if(t)icon(actions,'calendar-clock','Termin ändern',()=>remind(v,r.anchor,api,r));
+      icon(actions,'calendar-plus','Kalenderdatei laden',()=>send(v,r,api));
+      if(r.due<=now)for(const mins of [10,60])btn(actions,'+'+mins+' min',()=>postpone(v,r,mins));
+      icon(actions,'check','Erledigen',()=>{v.remember();r.done=true;v.save()})
+    }
+    return
+  }
+  const all=m.comments||[],point=selected?null:v.commentPoint;
+  const tools=el(body,'div','labribbon');
+  const toggle=btn(tools,v.showComments?'Vorschauen ausblenden':'Auf Karte einblenden',()=>v.toggleComments());
+  toggle.setAttribute('aria-pressed',String(!!v.showComments));
+  icon(tools,'map-pin-plus','Kommentar platzieren',()=>v.beginPlacement('comment'));
+  const box=el(body,'div','composer');
+  el(box,'strong','contextname',selected?name(selected):point?'Position auf der Karte':m.name);
+  const drafts=v.commentDrafts??=new Map();
+  const key=JSON.stringify([m.id,selected?.id||location(point)]);
+  const author=el(box,'input','labfield');author.placeholder='Dein Anzeigename';author.maxLength=80;
+  author.setAttribute('aria-label','Dein Anzeigename');
+  author.value=v.commentAuthor??v.app.loadLocalStorage('konzeptkarten:author')??'';
+  author.oninput=()=>v.commentAuthor=author.value;
+  const text=el(box,'textarea','commenttext');text.placeholder='Kommentar schreiben …';text.maxLength=4000;
+  text.setAttribute('aria-label','Kommentar schreiben');text.value=drafts.get(key)||'';
+  text.oninput=()=>text.value?drafts.set(key,text.value):drafts.delete(key);
   const submit=()=>{
     if(!author.value.trim()){author.focus();return}
     if(!text.value.trim()){text.focus();return}
-    try{v.app.saveLocalStorage('konzeptkarten:author',author.value.trim())}catch{}
-    v.remember();(m.comments??=[]).unshift({id:id(),anchor:selected?.id,author:author.value.trim(),at:Date.now(),text:text.value.trim()});
-    draft.text='';v.save()
+    if(m!==v.m||!box.isConnected)return;
+    v.commentAuthor=author.value.trim();
+    try{v.app.saveLocalStorage('konzeptkarten:author',v.commentAuthor)}catch{}
+    const c={id:id(),author:v.commentAuthor,at:Date.now(),text:text.value.trim()};
+    if(selected)c.anchor=selected.id;else if(point)c.point={...point};
+    v.remember();(m.comments??=[]).unshift(c);
+    drafts.delete(key);v.completed=false;v.threadId=c.id;v.save()
   };
-  text.onkeydown=e=>{if(!e.isComposing&&(e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();submit()}};
-  btn(body,'Kommentieren',submit,'Kommentieren · ⌘ Enter').classList.add('mod-cta');
-  const now=Date.now();
-  const dueList=v.p.data.maps.flatMap(map=>(map.reminders||[]).filter(r=>!r.done).map(r=>({map,r}))).sort((a,b)=>a.r.due-b.r.due);
-  el(body,'strong','labsub','Termine · alle Karten ('+dueList.length+')');
-  const future=dueList.filter(({r})=>r.due>now);
-  if(future.length){
-    btn(body,'Alle künftigen Termine als .ics',()=>send(v,future.map(({r})=>r),api));
-    el(body,'p','labhelp','Einmaliger Kalenderexport. Geänderte oder erledigte Termine im Kalender separat aktualisieren.')
-  }
-  const N=body.ownerDocument.defaultView.Notification;
-  if(N){
-    const key='konzeptkarten:alerts',on=v.app.loadLocalStorage(key)===true;
-    btn(body,on?'Systemhinweise ausschalten':'Systemhinweise bei geöffnetem Vault aktivieren',async()=>{
-      if(!on&&await N.requestPermission()!=='granted'){new api.Notice('Systemhinweise nicht erlaubt.');return}
-      v.app.saveLocalStorage(key,!on);v.inspector()
-    })
-  }
-  for(const {map,r} of dueList){
-    const card=el(body,'div','versionitem');
-    el(card,'strong',r.due<=now?'overdue':null,fmt(r.due)+' · '+map.name);
-    if(map!==m){btn(card,'Karte öffnen',()=>{v.switchTo(map);v.openLab('discussion')});continue}
-    const t=targets.get(r.anchor);
-    el(card,'div','excerpt',t?name(t):'Ursprünglicher Eintrag entfernt');
-    const actions=el(card,'div','labribbon');
-    if(t)icon(actions,'locate','Anzeigen',()=>show(t));
-    if(t)icon(actions,'calendar-clock','Termin ändern',()=>remind(v,r.anchor,api,r));
-    icon(actions,'calendar-plus','Kalenderdatei laden',()=>send(v,r,api));
-    if(r.due<=now)for(const mins of [10,60])btn(actions,'+'+mins+' min',()=>postpone(v,r,mins));
-    icon(actions,'check','Erledigen',()=>{v.remember();r.done=true;v.save()})
-  }
-  const all=m.comments||[];
+  text.onkeydown=e=>{
+    if(e.isComposing)return;
+    if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();e.stopPropagation();if(!e.repeat)submit()}
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();v.focus()}
+  };
+  const submitRow=el(box,'div','submitrow');
+  el(submitRow,'small',null,'⌘ / Ctrl + Enter');
+  btn(submitRow,'Kommentieren',submit,'Kommentieren · ⌘ Enter').classList.add('mod-cta');
   const filters=el(body,'div','labribbon');
-  btn(filters,v.onlyThreads?'Alle Kommentare':'Nur Auswahl',()=>{v.onlyThreads=!v.onlyThreads;v.inspector()}).disabled=!selected&&!v.onlyThreads;
+  btn(filters,v.onlyThreads?'Alle Kommentare':'Nur Auswahl',()=>{v.onlyThreads=!v.onlyThreads;v.inspector()}).disabled=!selected&&!point&&!v.onlyThreads;
   btn(filters,v.completed?'Offene':'Erledigte',()=>{v.completed=!v.completed;v.inspector()});
-  const filtered=all.filter(c=>!!c.done===!!v.completed&&(!selected||!v.onlyThreads||c.anchor===selected.id));
+  const filtered=all.filter(c=>!!c.done===!!v.completed&&(!v.onlyThreads||(selected?c.anchor===selected.id:point?location(point)===location(c.point):true)));
   if(!filtered.length)el(body,'p','labhelp','Keine passenden Kommentare.');
   for(const c of filtered){
     const card=el(body,'div','versionitem'),target=targets.get(c.anchor);
+    card.dataset.thread=c.id;
+    card.classList.toggle('kk-threadfocus',c.id===v.threadId);
     el(card,'strong',null,(c.guest?'Gast · ':'')+c.author);
-    el(card,'small',null,fmt(c.at)+' · '+(c.anchor&&!target?'Objekt entfernt':name(target)));
+    el(card,'small',null,fmt(c.at)+' · '+(c.anchor&&!target?'Objekt entfernt':c.point?'Position auf der Karte':name(target)));
     el(card,'div','commentbody',c.text);
     const actions=el(card,'div','labribbon');
-    if(target)icon(actions,'locate','Auf Karte zeigen',()=>show(c));
+    if(target||c.point)icon(actions,'locate','Auf Karte zeigen',()=>v.openThread(c,true));
     icon(actions,'bell','Erinnerung setzen',()=>remind(v,c.id,api));
     icon(actions,c.done?'rotate-ccw':'check',c.done?'Wieder öffnen':'Kommentar erledigen',()=>{v.remember();c.done=!c.done;v.save()});
     icon(actions,'trash-2','Kommentar löschen',()=>{

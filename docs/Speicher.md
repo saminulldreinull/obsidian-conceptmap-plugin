@@ -1,4 +1,13 @@
-# Kartenspeicher in Konzeptkarten 0.21.0
+# Kartenspeicher in Konzeptkarten 0.22.1
+
+## Automatische Markdown-Abschnitte
+
+Nach dem ersten Laden und nach gespeicherten Änderungen gleicht das Plugin auch bereits verknüpfte Markdown-Dateien ab. Eine Note am Knoten erscheint als Klartext. Zugehörige Verbindungen, Notes am Pfeil, Kommentare und Haftnotizen stehen in einem standardmäßig eingeklappten Obsidian-Callout. Freie Einträge bleiben in der Karte. Wer die Datei erhält, kann auch eingeklappte Inhalte lesen. In der Quellansicht sind die Markierungen sichtbar.
+
+Pro Karte gibt es einen Abschnitt mit Prüfsumme. Bearbeite Notes und Kommentare in der Karte und eigenen Text außerhalb des Abschnitts. Beim Entfernen eines Knotens wird nur der zugehörige Kartenabschnitt entfernt. Einträge anderer Karten bleiben erhalten. Bei einem Konflikt kopiere eigene Ergänzungen aus dem Abschnitt heraus, sichere die Datei und stelle den ursprünglichen Block wieder her. **Graph-Links** wiederholt den Abgleich. Der Abgleich arbeitet pro Datei und nur von der Karte zur Seite.
+
+In direkt unter Konzeptnotizen liegenden Seiten erkennt das Plugin die alte erste Überschrift anhand des exakten Dateinamens. Es entfernt diese doppelte Überschrift und übernimmt passende frühere Linkzeilen am Dateiende in die eingeklappten Bereiche. Zusätzliche alte Verweise bleiben separat erhalten. Vor dem ersten Start empfiehlt sich eine vollständige Vault-Sicherung.
+
 
 ## Lokales Kartenarchiv
 

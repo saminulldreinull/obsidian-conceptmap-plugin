@@ -34,7 +34,10 @@ function bendAt(offset,base,span,normal,reach){
   if(len>limit)result=mul(result,1-amount*(1-limit/len));
   const inward=-(result.x*normal.x+result.y*normal.y)-reach*.88;
   if(inward>0)result=plus(result,mul(normal,inward*amount));
-  return result
+  // Relative displacement, including rotation, fades the manual adjustment.
+  // Translating both ends leaves it untouched. Smoothstep has zero end slopes.
+  const t=clamp(change/clamp(from*.55,64,270),0,1);
+  return mul(result,(1-t)*(1-t)*(1+2*t))
 }
 function rebaseBend(e,c){
   if(e.c1)e.c1={...c.c1};
@@ -170,9 +173,9 @@ function curve(m,e,rect,rank=0,ghostSize){
   let u=s.route==='straight'?mix(p,q,1/3):plus(p,mul(vectors[start],d));
   let v=s.route==='straight'?mix(p,q,2/3):plus(q,mul(vectors[end],d));
   u=plus(u,c1);v=plus(v,c2);
-  s.manual=!!(e.c1||e.c2||rank);
+  s.manual=!!(rank||c1.x||c1.y||c2.x||c2.y);
   const ink=arrowShaft(p,u,v,q,start,end,ghostSize?{...s,width:ghostSize*2.4/13,ends:'end'}:s,ghostSize);
-  return {p,q,u,v,...ink,label:ink.at(e.at??.5),start,end,c1,c2};
+  return {p,q,u,v,manual:s.manual,...ink,label:ink.at(e.at??.5),start,end,c1,c2};
 }
 function paths(m,rect){
   const out=new Map(),seen=new Map(),query=rect.size>2&&m.edges.length?obstacles(rect):null;

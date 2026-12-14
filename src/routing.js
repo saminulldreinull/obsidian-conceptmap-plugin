@@ -37,7 +37,7 @@ function hits(c,boxes){
 }
 function route(e,c,query,build,style){
   const {p,q}=c;
-  if(!e.c1&&!e.c2&&!e.fixedBend&&!e.startPort&&!e.endPort&&style.route!=='straight'){
+  if(!c.manual&&!e.fixedBend&&!e.startPort&&!e.endPort&&style.route!=='straight'){
     const vertical=c.start==='top'||c.start==='bottom',axis=vertical?'x':'y';
     const gap=Math.abs(vertical?p.y-q.y:p.x-q.x);
     const candidates=pad=>query(Math.min(p.x,q.x)-pad,Math.min(p.y,q.y)-pad,Math.max(p.x,q.x)+pad,Math.max(p.y,q.y)+pad).filter(b=>b.id!==e.a&&b.id!==e.b);

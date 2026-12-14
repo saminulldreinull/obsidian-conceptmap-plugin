@@ -60,7 +60,7 @@ assert.equal(v.m.nodes.length,n0);
 await v.importImages([photo],{x:0,y:100});
 assert(v.node.image.endsWith('.png'));assert.equal(v.node.alias,'Mein Bild');
 const node=v.node,file=files.get(node.image);
-assert.equal(files.get(node.path).body,'# Mein Bild\n\n![['+node.image+']]\n');
+assert.equal(files.get(node.path).body,'![['+node.image+']]\n');
 assert.deepEqual(Buffer.from(file.body),png);
 assert(v.world.querySelector('img[alt="Mein Bild"]'));
 await v.p.pending;assert.equal(JSON.parse(JSON.stringify(window.saved)).maps[0].nodes.at(-1).image,node.image);

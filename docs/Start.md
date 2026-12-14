@@ -1,8 +1,8 @@
-# Konzeptlabor 0.21.0
+# Konzeptlabor 0.22.1
 
 Öffne über **⌘ P → Konzeptkarten: Karte öffnen** die interaktive Map. Du kannst auch links auf das Netzwerksymbol klicken. Die Datei *Beispiel.canvas* ist eine separate Momentaufnahme für den Standardeditor.
 
-## Schnellstart für 0.21
+## Schnellstart für 0.22
 
 - **Werkzeuge → Kartenanalyse** zeigt isolierte Knoten, gleiche Titel und gleichartige Pfeile. Wähle zwei Knoten aus und öffne die Analyse, um die Zielseite zu bestimmen. Der Vergleich zeigt die Auswirkungen vor der Bestätigung. Beide Markdown-Dateien bleiben unverändert. Bei direkt verbundenen Knoten, widersprüchlichen Bildern oder Gruppen zuerst den Konflikt klären.
 - **Werkzeuge → Formatvorlagen** speichert bei ausgewähltem Pfeil einen Beziehungstyp. Beim Anwenden erhalten alle ausgewählten Pfeile dessen Beschriftung und Stil.
@@ -28,7 +28,7 @@ Mit **⌘ Enter** sendest du eine Nachricht. **Enter** erzeugt eine neue Zeile. 
 
 ## Schnellzugriff und Darstellung
 
-**⌘ K** öffnet auf der Karte die Befehlsauswahl. Im Notes-Text bleibt das Kürzel für Links reserviert. **⌘ Enter** schließt die Note ab und bringt den Fokus zurück zur Karte. Der Notes-Knopf in der Objektleiste zeigt an, ob Text vorhanden ist.
+**⌘ K** öffnet auf der Karte die Befehlsauswahl. Im Notes-Text bleibt das Kürzel für Links reserviert. **⌘ Enter** beendet die Eingabe, hält die Notes-Übersicht offen und bringt den Fokus zurück zur Karte. Der Notes-Knopf in der Objektleiste zeigt an, ob Text vorhanden ist.
 
 **⇧ Ziehen** bewegt einen Elternknoten alleine. **Werkzeuge → Unterknoten mitbewegen** kehrt die Voreinstellung um. Unter **Details beim Herauszoomen reduzieren** kannst du den vereinfachten Überblick abschalten. Unter 46 % treten Zettel und Verbindungsbeschriftungen zurück, unter 24 % werden zusätzlich Detailtexte ausgeblendet. Zeige auf ein Objekt oder wähle es aus, um Details zu lesen.
 
@@ -36,7 +36,7 @@ Mit **⌘ Enter** sendest du eine Nachricht. **Enter** erzeugt eine neue Zeile. 
 
 ## Import und Export
 
-Unter **Import & Export → MindMup importieren** kannst du mehrere .mup-Dateien im Format 3 auswählen. Vor der Übernahme siehst du die Anzahl der Elemente. Jede Datei bekommt einen eigenen Ordner für neue Markdown-Seiten. Identische Dateien werden übersprungen, sofern die Karte bereits mit Version 0.21 oder neuer importiert wurde. Veränderte Dateien erzeugen eine neue Karte. Bestehende Seiten bleiben erhalten. Die Option **Graph-Links** schreibt interne Links direkt in die neuen Markdown-Seiten.
+Unter **Import & Export → MindMup importieren** kannst du mehrere .mup-Dateien im Format 3 auswählen. Vor der Übernahme siehst du die Anzahl der Elemente. Jede Datei bekommt einen eigenen Ordner für neue Markdown-Seiten. Identische Dateien werden übersprungen, sofern die Karte bereits mit Version 0.21 oder neuer importiert wurde. Veränderte Dateien erzeugen eine neue Karte. Bestehende Seiten bleiben erhalten. Der Seitenabgleich schreibt die internen Links automatisch in die neuen Markdown-Seiten.
 
 Die Übernahme unterstützt Baumbeziehungen, Querverbindungen, Zettel, grundlegende Formatierung von Notes sowie eingebettete Rasterbilder in unterstützten Bildfeldern. Bei unklarer Formatierung wird der vorhandene Klartext übernommen. Externe Anhänge werden nicht heruntergeladen. Bei mehr als einem Anker folgt der Zettel dem ersten Knoten. Die Geometrie kann abweichen. Bewahre die Originale für Formatierungen, Anhänge, Sonderformen und frühere Zustände auf.
 
@@ -44,13 +44,13 @@ Die Übernahme unterstützt Baumbeziehungen, Querverbindungen, Zettel, grundlege
 
 ## Kommentare und Erinnerungen
 
-Wähle ein Objekt und dann **Weitere Aktionen → Kommentieren**. Ohne Auswahl gilt der Kommentar für die Karte. Deinen Anzeigenamen merkt sich Obsidian auf diesem Gerät. Die Einträge in der Karte enthalten den angegebenen Namen und die Erstellungszeit. Über **Werkzeuge → Kommentare & Termine** findest du offene und erledigte Kommentare sowie Termine über alle Karten.
+Wähle ein Objekt und dann die Sprechblase **Kommentieren**. Für eine freie Position nutze unten **Kommentar platzieren** oder den Rechtsklick **Hier kommentieren**. Obsidian merkt sich deinen Anzeigenamen auf diesem Gerät. Halte den Mauszeiger über die Sprechblase am Objekt, um die Vorschau zu sehen. Ein Klick öffnet den passenden Eintrag. Oben schaltet das Symbol mit zwei Sprechblasen alle Vorschauen um. **Werkzeuge → Kommentare** trennt die Diskussion der Karte von den Erinnerungen aller Karten.
 
 Wähle die Glocke unter einem Kommentar oder in den drei Punkten einer gespeicherten Note **Erinnerung setzen**. Im geöffneten Vault erfolgt alle 20 Sekunden eine Prüfung. Überfällige Einträge erscheinen bei einem Neustart erneut, bis du sie erledigst. Systemhinweise sind optional und benötigen die Freigabe des Betriebssystems.
 
 Für Handy und Mac wähle **Speichern und .ics laden** und importiere die Datei einmal in einen Kalender, der auf beiden Geräten aktiv ist. Prüfe die Mitteilung am Termin und teste beide Geräte. Der Kalendereintrag enthält einen neutralen Titel. Ändern oder Erledigen in Obsidian passt einen schon importierten Termin nicht automatisch an. Die App selbst bietet keinen Push-Dienst.
 
-**Alle künftigen Termine als .ics** erzeugt eine gemeinsame Kalenderdatei über alle Karten. Überfällige Einträge kannst du um zehn Minuten oder eine Stunde verschieben. Auch hier bleiben bereits importierte Kalendertermine unverändert.
+**Künftige Erinnerungen als .ics** erzeugt eine gemeinsame Kalenderdatei über alle Karten. Überfällige Einträge kannst du um zehn Minuten oder eine Stunde verschieben. Auch hier bleiben bereits importierte Kalendertermine unverändert.
 
 ## Feedback von Gästen
 
@@ -166,7 +166,7 @@ Bei Knoten und Zetteln zeigt das Ausrichtungsmenü den Zeilenverlauf. Die Schrif
 | --- | --- |
 | Smart Guides | Ziehe Knoten, Haftnotizen oder eine Auswahl an eine Kante oder Mitte. Rosa Hilfslinien zeigen, wo die Elemente einrasten. Halte ⌥ beim Ziehen für freie Bewegung. Unter Werkzeuge kannst du die Funktion ganz abschalten. |
 | Gruppen & Frames | Wähle mindestens zwei Knoten oder Zettel aus und drücke ⌘ G. Ziehe am Titel, um die Gruppe zu bewegen. Der Pfeil klappt sie ein und aus. Unter Gruppen & Frames kannst du sie benennen und wieder auflösen. ⇧ ⌘ G löst einen ausgewählten Frame auf. Jedes Element kann einer festen Gruppe angehören. Mit ⇧ F zeichnest du unabhängig davon freie Flächen. |
-| Globale Suche | Drücke **/** oder klicke oben auf die Lupe. Gib Suchbegriffe ein, wechsle mit ↑ und ↓ und springe mit Enter zum Treffer. Die Suche erfasst alle Konzeptkarten, Knotentitel und Dateipfade, Verbindungen, Haftnotizen, Frames und die Texte der Notes. Sie klappt verdeckte Treffer auf. Für den Inhalt der Markdown-Dateien und separate .canvas-Dateien nutze die Obsidian-Suche. |
+| Suche | **/** oder Lupe. Wähle **Diese Karte** oder **Alle Karten** und bei Bedarf eine Kategorie. Gesucht wird auch in Notes und Kommentaren. Mit ↑ und ↓ navigierst du, Enter öffnet den Treffer. |
 | Umfeld hervorheben | Wähle einen Knoten und klicke in der schwebenden Leiste auf das Fokus-Symbol oder drücke **⇧ Z**. Direkte Nachbarn, ein- und ausgehende Pfeile sowie zugehörige Zettel bleiben deutlich. Die übrige Karte tritt in den Hintergrund. Wähle einen anderen Knoten, um den Fokus zu verschieben. Mit **Esc** beendest du die Hervorhebung. |
 | Fokusmodus | Markiere einen Knoten und drücke **Z**. Klicke oben auf **1 Ebene**, um auch Nachbarn zweiten Grades zu zeigen. Mit Esc kehrst du zur vorherigen Ansicht zurück. Verschieben und Löschen verändern auch im Fokus die eigentliche Karte. |
 | Referenzen | Markiere einen Knoten. **Werkzeuge → Referenzen** zeigt Vorkommen derselben Markdown-Seite und getrennt davon gleichnamige Knoten. Verknüpfe eine vorhandene Karte oder erstelle eine Detailkarte mit derselben Seite als Ausgangspunkt. Der kleine Pfeil am Knoten öffnet sie. Der Zurück-Pfeil oben stellt Auswahl und Ausschnitt wieder her. |
@@ -191,7 +191,7 @@ Unter „Alle Notes“ kannst du **Notes**, **Beziehungen** und **Haftnotizen** 
 - **Freie Note** über **… → Freie Note erstellen**. Das Plus schreibt zur aktuellen Auswahl, sofern sie noch keine Note hat. Sonst legt es eine freie Note an.
 - **Native Seite** über **… → Obsidian-Seite öffnen** beim Knoten oder in seiner Note. Mit **O** öffnest du die Datei ebenfalls. Pfeile und freie Notes besitzen keine eigene Markdown-Datei.
 - **Speicherung** erfolgt automatisch mit der jeweiligen Map. Zwei Maps können dieselbe Markdown-Datei verwenden und unterschiedliche Notes dazu enthalten. Wenn ein Knoten oder Pfeil aus der Karte entfernt wird, bleibt seine Note als freier Eintrag erhalten. Über das Menü der Note lässt sie sich separat löschen.
-- **Export** über **… → Alle Notes als Markdown exportieren** im Kopf der Seitenleiste. Das erzeugt eine eigene Datei im Vault. Bestehende Seiten und der Graph werden durch das Schreiben in Notes nicht verändert. Der normale Canvas-Export enthält die Notes der Seitenleiste nicht.
+- **Export** über **… → Alle Notes als Markdown exportieren** im Kopf der Seitenleiste. Das erzeugt eine eigene Datei im Vault. Zugeordnete Notes erscheinen zusätzlich als Text auf der jeweiligen Markdown-Seite. Der normale Canvas-Export enthält die Notes der Seitenleiste nicht.
 
 **Haftnotizen** bleiben als sichtbare Zettel auf der Karte. Das Kürzel **N** heftet einen Zettel an. Die Notes-Seitenleiste öffnest du mit **T**.
 
@@ -199,7 +199,7 @@ Unter „Alle Notes“ kannst du **Notes**, **Beziehungen** und **Haftnotizen** 
 
 - **Cursor · V** wählt Elemente aus. Klicke erneut auf den aktiven Cursor, um zur Hand zu wechseln.
 - **Hand · H** verschiebt die Ansicht beim Ziehen, auch über Knoten, Linien und Zetteln. Die Pfeiltasten verschieben den Ausschnitt. Esc oder V wechselt zur Auswahl.
-- Mit **Plus im Quadrat** legst du einen freien Knoten an. Das **Zettelsymbol** daneben erzeugt eine freie Haftnotiz. Ein neuer leerer Zettel verschwindet mit Enter oder beim Wegklicken. Der blasse Hinweis verschwindet beim Schreiben und wird nicht als Text gespeichert.
+- Mit **Plus im Quadrat** legst du einen freien Knoten an. Wähle das **Zettelsymbol** und klicke auf die gewünschte Position. Esc bricht ab. Ein neuer leerer Zettel verschwindet mit Enter oder beim Wegklicken. Der blasse Hinweis verschwindet beim Schreiben und wird nicht als Text gespeichert.
 - **Minus und Plus** ändern den Zoom. Ein Klick auf die Prozentzahl wechselt zwischen Originalgröße und eingepasster Karte. Das Symbol ganz rechts passt die Karte ein.
 
 ## Minimap unten links
@@ -232,8 +232,8 @@ Beim Scrollen und Zoomen verschwindet die schwebende Werkzeugleiste kurz. Die Au
 Wähle einen Knoten aus und klicke in seiner Leiste auf den schrägen Pfeil oder drücke **L**. Über die untere Leiste kannst du auch zuerst den Pfeil anklicken und dann den Startknoten wählen.
 
 1. Der gestrichelte Ring markiert den Start. Der Vorschaupfeil folgt der Maus. Bewege ihn auf den Zielknoten, bis dieser grün umrandet ist.
-2. Optional kannst du die Spitze mit einem Klick auf freie Fläche absetzen. Ein weiterer Klick auf freie Fläche versetzt sie. Mit **Weiterziehen** folgt sie wieder der Maus.
-3. Klicke auf den Zielknoten. Beschrifte die Linie, wenn du möchtest. Enter oder Wegklicken übernimmt die Verbindung. Bis dahin kannst du den Entwurf mit Esc verwerfen.
+2. Ein Klick auf freie Fläche lässt die Vorschau weiterlaufen. Esc beendet den Vorgang und löscht die Auswahl.
+3. Der Zielklick speichert die Verbindung. Enter übernimmt die optionale Beschriftung. Esc verwirft nur den begonnenen Text. Beim Verschieben eines einzelnen Endpunkts klingt ein manueller Bogen allmählich ab. **Linienart → Bogen fixieren** erhält deine Form.
 
 **Verbindung entfernen** geht über einen Klick auf die Linie und das Papierkorbsymbol oder die Löschtaste. Beide Knoten bleiben erhalten. Ein Kind wird beim Entfernen seiner Elternverbindung eigenständig. An der Linie befestigte Zettel bleiben als freie Zettel liegen. **⌘ Z** stellt die Verbindung samt Anheftung wieder her. Bereits in Markdown geschriebene Links bleiben in der Datei. Um die dünne Linie eines Zettels zu entfernen, wähle den Zettel oder seine Linie aus und klicke auf **Lösen**.
 
@@ -277,10 +277,10 @@ Wähle einen Knoten aus und klicke in seiner Leiste auf den schrägen Pfeil oder
 
 ## Was wird gespeichert?
 
-- Jeder neue Begriff erzeugt eine Datei unter `Konzeptnotizen/`. Eine vorhandene Datei gleichen Namens dort wird wiederverwendet. Mit **I** kannst du eine beliebige vorhandene Markdown-Datei wählen. Jeder Dateipfad kommt pro Karte höchstens einmal vor.
+- Jeder neue Begriff erzeugt eine Datei unter `Konzeptnotizen/`. Eine vorhandene Datei gleichen Namens dort wird wiederverwendet. Mit **I** kannst du eine beliebige vorhandene Markdown-Datei wählen. Kopierte Knoten können dieselbe Datei verwenden.
 - **Doppelklick** bearbeitet den Anzeigenamen des Knotens in dieser Map. Für den eigentlichen Inhalt drücke **O**. Wenn du denselben Begriff in mehreren Maps verwendest, teilen sie die Datei. Jede Karte behält ihr eigenes Layout.
-- **Graph-Links** zeigt die Änderungen vorab. Nach Bestätigung werden interne Links in den jeweiligen Ausgangsnotizen ergänzt. Eine umgedrehte Pfeilrichtung vertauscht Quelle und Ziel, Doppelpfeile erzeugen zwei Links. Eine Linie ohne Spitze erzeugt einen Link vom ursprünglichen Start zum Ziel. Die Beispielnotizen enthalten bereits Verweise. Im Standardgraphen erscheinen die Links als Linien. Ihre Beschriftung ist in der Map und im Text der Notiz lesbar.
-- Die Vorschau ergänzt nur neue Zeilen. Alte Verweise bleiben beim Ändern oder Entfernen einer Beziehung erhalten. Rückgängig in der Map löscht weder neue Dateien noch bereits geschriebene Links. Prüfe deshalb die Vorschau. Die Aktualisierung mehrerer Dateien ist kein gemeinsamer atomarer Vorgang.
+- **Graph-Links** prüft alle Karten erneut. Die Ausgangsseite verlinkt auf die Zielseite. Doppelpfeile erzeugen zwei Links. Die Gegenrichtung eines einfachen Pfeils wird auf der Zielseite als Text angezeigt.
+- Der Abgleich erfolgt beim Start und nach dem Speichern pro Seite. Das Plugin zeigt Konflikte an und lässt manuell geänderte Kartenabschnitte stehen. Sichere den Vault vor dem ersten Start. Details findest du in Speicher.md.
 - Die interaktiven Karten mit Positionen, Hierarchie, Beschriftungen, Stilen und Haftnotizen liegen einzeln unter `Konzeptkarten/map-ID.kmap.json`. Der Befehl **Speicherstatus prüfen** zeigt die Dateinamen und Revisionen an. Sichere diesen Ordner zusammen mit den Notizen. Geänderte Kartendateien werden nach einer Eingabe oder Präsentation automatisch geladen. Dabei wird der lokale Rückgängig-Verlauf der betroffenen Karte zurückgesetzt. Mit **Kartendateien erneut prüfen** kannst du die Prüfung manuell starten. Für den Geräteabgleich ist ein separater Sync-Dienst nötig. Bearbeite dieselbe Karte immer nur auf einem Gerät gleichzeitig. Externe Umbenennungen bei deaktiviertem Plugin können Pfade veralten lassen.
 - **Import & Export → Obsidian Canvas** exportiert eine eigenständig bearbeitbare Momentaufnahme mit Dateikarten. Die Markdown-Inhalte bleiben geteilt. Layout, Pfeile und Textkarten werden nicht zurücksynchronisiert. Obsidian Canvas kann die individuellen Kurven, Strichmuster, Typografie und Anheftungen dieser Ansicht nicht vollständig abbilden.
 

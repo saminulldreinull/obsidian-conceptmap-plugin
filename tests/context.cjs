@@ -180,7 +180,7 @@ const lockedY=arc().c1.y;assert.equal(lockedY,680*4/3);
 lineOption('Kurve zurücksetzen');assert(!edge.c1&&!edge.bendSpan);
 dest.x=farX;v.paint();drag(v.world.querySelector('.kk-hit'),0,0,0,60);
 dest.x=source.x;dest.y=source.y+400;v.paint();assert.equal(arc().start,'bottom');
-assert(arc().c1.x<0);assert(Math.abs(arc().c1.y)<1e-5);
+assert.equal(xy(arc().c1),0);assert.equal(arc().manual,false);
 dest.y=source.y+75;dest.x=source.x+145;v.paint();assert.equal(arc().start,'bottom');
 dest.x=farX;dest.y=source.y;v.paint();const oldShape=arc().path;
 v.z=.12;v.transform();v.paint();assert.equal(arc().path,oldShape);

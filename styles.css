@@ -702,3 +702,42 @@
  .kk-root :is(.kk-labfield,.kk-question,.kk-commenttext){font-size:16px}
 }
 button.kk-archiveitem{display:block;width:100%;margin-bottom:6px;white-space:normal;height:auto;min-height:36px;text-align:left;overflow-wrap:anywhere}
+
+/* Canvas tools and threaded comments stay at a readable scale. */
+.kk-root .kk-area.kk-placing,.kk-root .kk-area.kk-placing .kk-world *{cursor:crosshair!important}
+.kk-root .kk-cursorpreview{position:absolute;left:0;top:0;pointer-events:none;z-index:18;color:var(--ka);filter:drop-shadow(0 1px 2px var(--kp))}
+.kk-root .kk-cursorpreview svg{width:24px;height:24px;fill:var(--kp)}
+.kk-root .kk-annotations{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:5}
+.kk-root.kk-playing .kk-annotations,.kk-root .kk-annotations [hidden]{display:none!important}
+.kk-root .kk-bubble{position:absolute;top:0;left:0;width:0;height:0;pointer-events:none}
+.kk-root .kk-bubble:is(:hover,:focus-within){z-index:2}
+.kk-root .kk-bubble .kk-badge{position:absolute;width:auto;left:-12px;top:-12px;pointer-events:auto;color:var(--text-on-accent,#fff);background:var(--ka);height:24px;min-width:24px;padding:0 5px;gap:3px;border-radius:12px 12px 12px 3px;box-shadow:0 0 0 2px var(--kp),0 2px 6px #0002;font-size:11px}
+.kk-root .kk-badge .kk-icon svg{width:14px;height:14px}
+.kk-root .kk-bubblecard{position:absolute;display:none;pointer-events:auto;border:1px solid var(--kb);box-shadow:var(--shadow-s,0 3px 14px #0002);background:var(--kp);color:var(--kt);border-radius:11px;overflow:auto;overscroll-behavior:contain}
+.kk-root .kk-bubble:is(:hover,:focus-within) .kk-bubblecard,.kk-root .kk-expanded .kk-bubblecard{display:block}
+.kk-root .kk-bubbleentry{display:block;width:100%;height:auto;text-align:left;background:transparent;color:inherit;padding:9px 12px;box-shadow:none;border-radius:0;white-space:normal;font:inherit}
+.kk-root .kk-bubbleentry+.kk-bubbleentry{border-top:1px solid var(--kb)}
+.kk-root .kk-bubbleentry:is(:hover,:focus-visible){background:var(--background-modifier-hover)}
+.kk-root .kk-bubblehead,.kk-root .kk-submitrow{display:flex;align-items:center;justify-content:space-between;font-size:12px;gap:8px}
+.kk-root .kk-bubblehead strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kk-root :is(.kk-bubblehead,.kk-submitrow) small{color:var(--text-muted);font-size:11px;flex-shrink:0}
+.kk-root .kk-bubbletext{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;font-size:13px;line-height:1.4;margin-top:3px;overflow-wrap:anywhere}
+.kk-root .kk-segments{display:flex;padding:3px;background:var(--background-secondary);border-radius:9px;gap:3px;margin:0 0 12px}
+.kk-root .kk-segments .kk-btn{flex:1;min-width:0;background:transparent;box-shadow:none;font-size:13px;justify-content:center;height:30px}
+.kk-root .kk-segments .kk-btn[aria-pressed=true]{color:var(--kt);background:var(--kp);box-shadow:var(--shadow-s,0 1px 4px #0002);font-weight:600}
+.kk-root .kk-filters{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}
+.kk-root .kk-filters .kk-btn{font-size:12px;padding:4px 8px;min-height:26px;height:auto;box-shadow:none;border-radius:7px;color:var(--text-muted);background:var(--background-secondary)}
+.kk-root .kk-filters .kk-btn[aria-pressed=true]{background:color-mix(in srgb,var(--ka) 14%,transparent);color:var(--text-accent);font-weight:600}
+.kk-root .kk-discussion{display:flex;flex-direction:column;gap:12px;padding:14px}
+.kk-root .kk-discussion :is(.kk-labribbon,.kk-segments,.kk-versionitem,.kk-labfield){margin:0}
+.kk-root .kk-discussion .kk-composer{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;background:var(--background-secondary);border:1px solid var(--kb);border-radius:12px;padding:14px}
+.kk-root .kk-contextname{font-size:13px;overflow-wrap:anywhere}
+.kk-root .kk-composer .kk-labfield,.kk-root .kk-composer .kk-commenttext{box-sizing:border-box;min-width:0;width:100%;background:var(--kp);padding:10px 12px;border-radius:7px;font-size:14px}
+.kk-root .kk-composer .kk-labfield{height:38px}
+.kk-root .kk-composer .kk-commenttext{min-height:100px;margin:0}
+.kk-root .kk-submitrow{flex-wrap:wrap}
+.kk-root .kk-discussion .kk-versionitem{display:flex;flex-direction:column;gap:6px;border:1px solid var(--kb);padding:12px;border-radius:10px;overflow-wrap:anywhere}
+.kk-root .kk-discussion .kk-threadfocus{border-color:var(--ka);background:color-mix(in srgb,var(--ka) 6%,var(--kp))}
+.kk-root .kk-discussion .kk-versionitem small{color:var(--text-muted)}
+.kk-root .kk-pendingmarker{position:absolute;left:-9px;top:-9px;height:18px;width:18px;border:3px solid var(--kp);background:var(--ka);border-radius:50%;box-shadow:0 0 0 5px var(--kk-wash)}
+.kk-root .kk-a11yname{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

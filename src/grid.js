@@ -21,6 +21,7 @@ function gridMenu(v,event,{Menu,layout,items}){
   group();
   add('plus-circle','Hauptknoten hier erstellen',()=>v.create('root',1,here));
   add('sticky-note','Haftnotiz hier erstellen',()=>v.addPin(null,here));
+  add('message-circle-plus','Hier kommentieren',()=>v.commentAt(here));
   add('frame','Frame aufziehen',()=>v.startAreaFrame());
   group();
   add('grid-3x3','Punktraster',()=>change(()=>{m.theme.plain=!m.theme.plain}),false,!m.theme.plain);

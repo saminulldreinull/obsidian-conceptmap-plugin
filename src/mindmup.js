@@ -83,7 +83,7 @@ function convert(text,filename,uid,options={}){
       t.alias=label;t.path=root+'/'+(pages.length+1)+' - '+slug+'.md';
       t.side=a.side==='left'||rank<0?-1:1;
       if(a.collapsed)t.fold=true;
-      m.nodes.push(t);pages.push({path:t.path,text:'# '+label.replace(/[\r\n]+/g,' ').replace(/([\\\x60*_{}[\]()<>!|#])/g,'\\$1')+'\n'});
+      m.nodes.push(t);pages.push({path:t.path,text:''});
       if(parent&&parent.path){t.parent=parent.id;edge(parent,t,a.parentConnector,true)}
       else if(parent)warnings.add('Unterthemen an Haftnotizen wurden freie Knoten.')
     }
@@ -162,12 +162,13 @@ function choose(v,{Modal,Notice,id,el,btn,validateMap,encodeNote,rasterType}){
         el(root,'p',null,[m.nodes.length+' Seiten',m.edges.length+' Pfeile',m.notes.length+' Notes',m.pins.length+' Zettel',assets.length+' Bilder',...warnings].join(' · '))
       }
       const label=el(root,'label'),links=el(label,'input');links.type='checkbox';links.checked=true;
+      if(v.p.pages){label.hidden=true;el(root,'p','labhelp','Notes und Graph-Links werden automatisch abgeglichen.')}
       el(label,'span',null,' Graph-Links in die neuen Markdown-Seiten schreiben');
       const status=el(root,'p');status.setAttribute('role','status');
       const commit=btn(root,'Als neue Karten importieren',async()=>{
         commit.disabled=true;links.disabled=true;
         try{
-          for(const plan of plans){if(links.checked)graphLinks(plan);status.textContent=plan.map.name+' …';await install(plan,v.p)}
+          for(const plan of plans){if(links.checked&&!v.p.pages)graphLinks(plan);status.textContent=plan.map.name+' …';await install(plan,v.p)}
           modal.close();if(v.area.isConnected&&!v.model&&!v.editing)v.switchTo(plans[0].map);
           new Notice(plans.length+' Karte(n) importiert.')
         }catch(e){new Notice('Import gestoppt. Bereits erzeugte Dateien bleiben unter Konzeptnotizen. '+e.message,10000)}

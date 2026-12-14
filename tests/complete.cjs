@@ -153,32 +153,34 @@ await key('Delete');await key('ArrowDown');assert.equal(v.oy,oy4-55);assert.equa
 tool4('Auswählen');assert.equal(v.hand,false);
 await key('h');assert.equal(v.hand,true);await key('v');assert.equal(v.hand,false);
 const count7=v.m.pins.length,undo7=v.undo.length;
-tool4('Freie Haftnotiz');assert.equal(document.activeElement.placeholder,'Notiz schreiben …');await key('Enter');
+const putPin=()=>v.area.onpointerdown({target:v.area,button:0,clientX:451,clientY:270,preventDefault(){},stopPropagation(){}});
+tool4('Freie Haftnotiz');assert.equal(v.placing,'pin');assert(!v.editing);await key('Escape');assert(!v.placing);
+tool4('Freie Haftnotiz');putPin();assert.equal(document.activeElement.placeholder,'Notiz schreiben …');await key('Enter');
 assert.equal(v.m.pins.length,count7);assert.equal(v.undo.length,undo7);
 v.select(v.m.nodes[0]);await key('n');await type('  ');document.activeElement.blur();
 assert.equal(v.m.pins.length,count7);assert.equal(v.undo.length,undo7);
-tool4('Freie Haftnotiz');await confirm('Test');assert.equal(v.target.text,'Test');
+tool4('Freie Haftnotiz');putPin();await confirm('Test');assert.equal(v.target.text,'Test');
 await key(' ');await confirm('');assert.equal(v.target.text,'');assert.ok(!JSON.stringify(v.m).includes('Doppelklick zum Schreiben'));
 const number4=v.m.edges.length;
 v.select(v.m.nodes[0]);button('.kk-add-edge',v.tools);assert.ok(v.world.querySelector('.kk-source'));
 const d4=arrow4();assert.ok(d4&&!d4.includes('NaN'));
 v.pointAt({target:v.area,clientX:987,clientY:545});assert.notEqual(arrow4(),d4);
 v.area.onpointerdown({target:v.area,button:0,clientX:864,clientY:764,preventDefault(){},stopPropagation(){}});
-assert.ok(v.parked);const parked4=arrow4();v.pointAt({target:v.area,clientX:150,clientY:65});assert.equal(arrow4(),parked4);
-button('button',v.hint);v.pointAt({target:v.area,clientX:123,clientY:600});assert.notEqual(arrow4(),parked4);
+assert.ok(v.connect);const parked4=arrow4();v.pointAt({target:v.area,clientX:150,clientY:65});assert.notEqual(arrow4(),parked4);
+v.pointAt({target:v.area,clientX:123,clientY:600});assert.notEqual(arrow4(),parked4);
 await key('Escape');assert.equal(v.m.edges.length,number4);assert.ok(!arrow4());assert.ok(!v.connect);
 await key('Escape');tool4('Verbindung hinzufügen');assert.ok(v.pickSource);fire(node4(),'pointerdown');
 assert.ok(v.connect);fire(node4(),'pointerdown');assert.ok(v.connect);assert.ok(!v.editing);
 const target4=v.world.querySelectorAll('.kk-node')[1];
 v.pointAt({target:target4,clientX:123,clientY:100});assert.ok(target4.classList.contains('kk-destination'));
-fire(target4,'pointerdown');assert.equal(v.p.data.maps[0].edges.length,number4);await key('Enter');assert.equal(v.m.edges.length,number4+1);
+fire(target4,'pointerdown');assert.equal(v.p.data.maps[0].edges.length,number4+1);await key('Enter');assert.equal(v.m.edges.length,number4+1);
 const newEdge4=v.target;assert.equal(newEdge4.label,'');const n4=v.m.nodes.length;
 await key('n');await confirm('Anhang');const tag4=v.target;assert.equal(tag4.anchor,newEdge4.id);
 v.select(newEdge4);button('.kk-remove-edge',v.tools);assert.equal(v.m.edges.length,number4);assert.equal(v.m.nodes.length,n4);assert.ok(!tag4.anchor);
 await key('Control+z');assert.equal(v.m.pins.find(x=>x.id===tag4.id).anchor,newEdge4.id);
 assert.equal(v.m.edges.length,number4+1);assert.equal(v.m.nodes.length,n4);
 v.select(v.m.nodes[0]);await key('l');tool4('Auswählen');assert.ok(!v.connect&&!v.hand);
-console.log('PASS: hand drag on node, H/V, empty pin, edit/clear, preview, move/park/resume, cancel, source/target, unlabeled edge, delete, undo with attached pin');
+console.log('PASS: hand drag on node, H/V, empty pin, edit/clear, preview, move across blank space, cancel, source/target, unlabeled edge, delete, undo with attached pin');
 
 {
 const m={id:'sel',name:'Auswahl',theme:{},nodes:[

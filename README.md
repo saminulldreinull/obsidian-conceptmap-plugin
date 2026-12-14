@@ -1,6 +1,13 @@
-# Konzeptkarten 0.21.0
+# Konzeptkarten 0.22.1
 
 Obsidian-Plugin für Concept Maps mit Markdown-Knoten, frei formbaren Pfeilen, Notes, Haftnotizen und Präsentationen. Das Repository enthält den Plugin-Code, die Dokumentation und synthetische Testdaten. Die interaktiven Karten bleiben im jeweiligen Vault.
+
+## Neu in 0.22.1
+
+- Zugeordnete Notes erscheinen als Text auf der Markdown-Seite. Ein eingeklappter Bereich enthält Beziehungen, Kommentare und Zettel. Jede Karte verwaltet ihren eigenen Abschnitt. Sichere den Vault vor der ersten Aktivierung.
+- **⌘ Enter** beendet die Note und lässt die Übersicht geöffnet. Ein freier Zettel entsteht beim Klick auf die gewünschte Stelle.
+- **L** startet eine Verbindung. **Esc** bricht ab. Ein Zielklick speichert den Pfeil sofort. Manuelle Bögen gehen bei relativer Verschiebung weich in die automatische Führung über.
+- **/** durchsucht diese Karte oder alle Karten nach Kategorien. Die Sprechblasen öffnen Kommentare am Objekt oder an einem frei gewählten Punkt. Oben schaltest du alle Vorschauen ein und aus.
 
 ## Neu in 0.21.0
 

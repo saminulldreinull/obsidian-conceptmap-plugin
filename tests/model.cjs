@@ -96,7 +96,7 @@ await v.p.pending;v.openModel();assert(v.model.valid,status());assert.deepEqual(
 const copy=v.model.text;
 update(copy.replace('a = Ausgangspunkt','a = Ersatz'));await v.applyModel();assert(!v.model);
 assert.equal(v.m.nodes[0].alias,'Ersatz');assert.equal(v.m.nodes[0].path,added.path);assert.equal(v.m.nodes[0].id,added.id);
-assert.equal(files.get(added.path).body,'# Ausgangspunkt\n\n');
+assert.equal(files.get(added.path).body,'');
 v.openModel();update('anderer = Neuer Inhalt');await v.applyModel();assert(v.model);assert.equal(v.model.confirm,'remove');
 assert(!files.has('Konzeptnotizen/Neuer Inhalt.md'));v.leaveModel(true);
 console.log('PASS model apply: new Markdown pages, undo, redo, rename without changing files, confirmation before removals');
@@ -315,7 +315,7 @@ const editable=v.side.querySelector('.kk-currentnote .kk-noteeditor');
 editable.textContent='Meine Note';editable.oninput();
 const keyEvent=new window.KeyboardEvent('keydown',{bubbles:true,cancelable:true,metaKey:true,key:'Enter'});
 editable.dispatchEvent(keyEvent);await v.p.pending;
-assert(keyEvent.defaultPrevented);assert.equal(v.panel,null);assert.equal(document.activeElement,v.area);
+assert(keyEvent.defaultPrevented);assert.equal(v.panel,'notes');assert(v.noteOverview);assert.equal(document.activeElement,v.area);
 assert(v.m.notes.some(n=>n.anchor===noteTarget.id&&n.body.includes('Meine Note')));
 assert(noteTool().classList.contains('kk-selected'));v.select(v.m.nodes[1]);assert(!noteTool().classList.contains('kk-selected'));
 console.log('PASS Note: Mod+Enter flushes to disk, closes the editor, returns focus and highlights only attached Notes');
@@ -336,5 +336,53 @@ const moveParent=shift=>{
 moveParent(true);assert.equal(child.x,x);v.p.data.moveChildren=false;moveParent(false);assert.equal(child.x,x);
 moveParent(true);assert.notEqual(child.x,x);
 console.log('PASS UI: comments, shortcuts, export and preflight panels, semantic zoom, modifier-only movement and inverted preference');
+{
+// Real event propagation through child elements and toolbar controls.
+v.cancelMode();v.z=1;v.ox=0;v.oy=0;v.draw();
+const [from,to]=v.m.nodes,down=el=>el.dispatchEvent(new window.MouseEvent('pointerdown',{button:0,bubbles:true,cancelable:true}));
+const button=(root,name)=>root.querySelector('[aria-label="'+name+'"]');
+const sendKey=(t,key,opts={})=>t.dispatchEvent(new window.KeyboardEvent('keydown',{bubbles:true,cancelable:true,key,...opts}));
+const nodeEl=n=>v.world.querySelector('.kk-node[data-key="'+n.id+'"]');
+button(v.foot,'Verbindung hinzufügen').click();assert(v.pickSource);down(nodeEl(from));assert.equal(v.connect,from.id);
+const cancelButton=v.hint.querySelector('button');cancelButton.focus();sendKey(cancelButton,'Escape');
+assert(!v.connect&&!v.sel&&!v.pickSource&&!v.world.querySelector('.kk-ghost'));
+v.select(from);button(v.tools,'Verbindung hinzufügen · L').click();
+const prevEdges=v.m.edges.length;down(nodeEl(to).querySelector('.kk-text'));
+assert.equal(v.m.edges.length,prevEdges+1);assert(v.editing);
+sendKey(document.activeElement,'Escape');assert.equal(v.m.edges.length,prevEdges+1);assert(!v.connect);
+assert.equal(v.m.edges.at(-1).b,to.id);
+v.select(to);button(v.tools,'Kommentieren').click();
+const editor=()=>v.side.querySelector('.kk-commenttext');
+editor().value='unfertig';editor().oninput();v.select(from);assert.equal(editor().value,'');
+v.select(to);assert.equal(editor().value,'unfertig');
+editor().value='Sonderwort';editor().oninput();sendKey(editor(),'Enter',{metaKey:true});
+const savedComment=v.m.comments[0];assert.equal(savedComment.anchor,to.id);
+v.bubbles.find(b=>b.list.includes(savedComment)).group.querySelector('.kk-badge').click();
+assert.equal(v.side.querySelector('.kk-threadfocus').dataset.thread,savedComment.id);
+v.commentToggle.click();assert(v.annotations.classList.contains('kk-expanded'));
+button(v.foot,'Kommentar platzieren').click();assert.equal(v.placing,'comment');
+const coord=v.worldPoint({clientX:0,clientY:0});down(v.area);
+assert.deepEqual(v.commentPoint,coord);assert.equal(v.panel,'discussion');
+editor().value='Freier Hinweis';editor().oninput();sendKey(editor(),'Enter',{ctrlKey:true});
+const freeComment=v.m.comments[0];assert.deepEqual(freeComment.point,coord);assert(!freeComment.anchor);
+v.openLab('findAll');const query=v.side.querySelector('input');query.value='Sonderwort';query.oninput();
+v.side.querySelector('.kk-segments button').click();assert(v.localSearch);
+const filter=label=>[...v.side.querySelectorAll('.kk-filters button')].find(b=>b.textContent.startsWith(label)).click();
+filter('Frames');assert.equal(v.side.querySelectorAll('.kk-labrow').length,0);
+filter('Kommentare');assert.equal(v.side.querySelectorAll('.kk-labrow').length,1);
+sendKey(query,'Enter');assert.equal(v.panel,'discussion');assert.equal(v.threadId,savedComment.id);
+// Save a real editor note then immediately open its Markdown file.
+const {PageMirror}=require('../src/pages');
+const pageAPI={};new Function('module','require','api',main+'\nObject.assign(api,{title,noteText,styleFor})')({},()=>({Plugin:class{},ItemView:class{},Modal:class{},FuzzySuggestModal:class{}}),pageAPI);
+v.p.pages=new PageMirror(v.p,pageAPI,()=>{});
+v.showMapNotes(to);
+const inputNote=v.side.querySelector('.kk-currentnote .kk-noteeditor');
+inputNote.textContent='Jetzt öffnen';inputNote.oninput();await v.openNote(to);
+assert.equal(window.last.path,to.path);assert(window.last.body.includes('Jetzt öffnen'));assert(window.last.body.includes('Sonderwort'));
+assert(window.last.body.includes('> [!info]-'));assert(!window.last.body.includes('Freier Hinweis'));
+console.log('PASS page integration: opening a page flushes pending edits and only its anchored comments');
+const annotationsTest=require("../src/annotations");v.playback={};annotationsTest.rebuild(v,{});assert.equal(v.annotations.childElementCount,0);v.playback=null;
+console.log('PASS actual pointer capture, Esc from toolbar, durable target click, drafts, badges, free comments and scoped search');
+}
 assert.deepEqual(errors,[]);await v.onClose();dom.window.close();
 })().catch(err=>{console.error(err);process.exitCode=1})
