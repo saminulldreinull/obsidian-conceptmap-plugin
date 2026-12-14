@@ -1,4 +1,4 @@
-# Konzeptlabor 0.20.0
+# Konzeptlabor 0.20.1
 
 Öffne über **⌘ P → Konzeptkarten: Karte öffnen** die interaktive Map. Du kannst auch links auf das Netzwerksymbol klicken. Die Datei *Beispiel.canvas* ist eine separate Momentaufnahme für den Standardeditor.
 

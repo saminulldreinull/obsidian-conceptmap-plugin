@@ -1629,7 +1629,8 @@ class MapView extends ClipboardView {
   }
 
   palette(){
-    if(!this.clipAllowed()||this.playback)return;
+    // Obsidian's keymap and the window listener can receive the same shortcut.
+    if(this.commandPicker||!this.clipAllowed()||this.playback)return;
     const v=this,entries=new Map(),add=(label,fn)=>entries.set(label,fn);
     for(const [key,[name]] of Object.entries(labSections))add(name,()=>v.openLab(key));
     for(const root of [v.bar,v.foot,v.tools])if(!root.hidden)for(const b of root.querySelectorAll('button:not(:disabled)')){
@@ -1653,8 +1654,14 @@ class MapView extends ClipboardView {
       getItems(){return [...entries.keys()]}
       getItemText(item){return item}
       onChooseItem(item){v.focus();entries.get(item)?.()}
+      onClose(){
+        if(v.commandPicker===this)v.commandPicker=null;
+        super.onClose()
+      }
     }(this.app);
-    picker.setPlaceholder('Kartenbefehl suchen …');picker.open()
+    picker.setPlaceholder('Kartenbefehl suchen …');
+    this.commandPicker=picker;
+    try{picker.open()}catch(error){this.commandPicker=null;throw error}
   }
   openLab(section){
     if(this.model)return;
@@ -2270,7 +2277,7 @@ class MapView extends ClipboardView {
     // Handle editing shortcuts before the host's document-level focus commands.
     this.registerDomEvent?.(c.ownerDocument.defaultView,'keydown',e=>{
       if(!e.isComposing&&(e.metaKey||e.ctrlKey)&&!e.altKey&&!e.shiftKey){
-        if(e.target===this.area&&e.key.toLowerCase()==='k'&&this.clipAllowed()){
+        if(!e.defaultPrevented&&e.target===this.area&&e.key.toLowerCase()==='k'&&this.clipAllowed()){
           e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)this.palette();return
         }
         if(e.target===this.area&&e.key.toLowerCase()==='x'&&this.clipAllowed()){
@@ -2341,7 +2348,7 @@ class MapView extends ClipboardView {
     if(media?.addEventListener)this.registerDomEvent(media,'change',refresh);
     this.sel=null;this.draw();this.fit();this.fitted=this.area.clientWidth>150;this.focus();
   }
-  async onClose(){this.keepDraft();this.chat?.abort?.abort();this.chat=null;this.leaveModel(true,true);this.cancelFrame?.();this.appearanceObserver?.disconnect();if(this.playback)this.stopTour();this.exitAreaScope?.();this.exitNotesScope?.();this.flushMapNotes();this.cancelMini?.();this.area?.ownerDocument.defaultView.clearTimeout(this.mapIdle);this.cancelSelectionDrag?.();if(this.editing)this.endInline?.(true,false,true);await this.p.pending}
+  async onClose(){this.commandPicker?.close();this.keepDraft();this.chat?.abort?.abort();this.chat=null;this.leaveModel(true,true);this.cancelFrame?.();this.appearanceObserver?.disconnect();if(this.playback)this.stopTour();this.exitAreaScope?.();this.exitNotesScope?.();this.flushMapNotes();this.cancelMini?.();this.area?.ownerDocument.defaultView.clearTimeout(this.mapIdle);this.cancelSelectionDrag?.();if(this.editing)this.endInline?.(true,false,true);await this.p.pending}
   focus(){this.area.focus({preventScroll:true})}
   remember(snapshot=structuredClone(this.m)){
     this.checkpoint('Automatisch',snapshot,true);

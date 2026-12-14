@@ -15,7 +15,12 @@ class TFile{constructor(path,body){this.path=path;this.body=body;this.extension=
 class ItemView{registerDomEvent(t,k,f,c){t.addEventListener(k,f,c)} constructor(leaf){this.navigation=true;this.contentEl=document.querySelector('main');this.app=leaf.app}}
 class Modal{constructor(app){this.app=app;this.contentEl=document.createElement('div')}setTitle(){}open(){document.body.prepend(this.contentEl);this.onOpen()}close(){this.contentEl.remove();this.onClose()}}
 class Plugin{constructor(){this.app=app}async loadData(){return data}async saveData(d){window.saved=d}registerView(k,f){this.factory=f}registerEvent(){}addRibbonIcon(){}addCommand(){}}
-const lib={TFile,ItemView,Modal,Plugin,FuzzySuggestModal:Modal,Notice:class{constructor(m){window.notice=m}}};
+class FuzzySuggestModal extends Modal {
+  setPlaceholder(label){this.contentEl.setAttribute('aria-label',label)}
+  onOpen(){}
+  onClose(){}
+}
+const lib={TFile,ItemView,Modal,Plugin,FuzzySuggestModal,Notice:class{constructor(m){window.notice=m}}};
 const app={vault:{on(){},read:async f=>f.body,process:async(f,fn)=>f.body=fn(f.body),getAbstractFileByPath:p=>files.get(p),createFolder:async p=>files.set(p,{}),create:async(p,b)=>{if(files.has(p))throw Error('existing file');let f=new TFile(p,b);files.set(p,f);return f}},fileManager:{generateMarkdownLink:f=>'[['+f.path.split('/').pop().slice(0,-3)+']]'},workspace:{getLeaf:()=>({openFile:f=>window.last=f})}};
 for(const n of data.maps[0].nodes)files.set(n.path,new TFile(n.path,'# '+n.path));
 require('./vault.js').install(app,data,window);
@@ -31,6 +36,20 @@ const type=async t=>{assert.equal(['INPUT','TEXTAREA'].includes(document.activeE
 const count=()=>get(()=>v.m.nodes.length);
 const page={locator:q=>({count:()=>document.querySelectorAll(q).length,click:async()=>{document.querySelector(q).click();await wait()},selectOption:async val=>{const s=document.querySelector(q);s.value=val;s.onchange();await wait()}}),getByText:s=>({click:async()=>{[...document.querySelectorAll('button')].find(x=>x.textContent===s||x.getAttribute('aria-label')===s).click();await wait()},waitFor:()=>assert.ok(document.body.textContent.includes(s))})};
 assert.equal(await count(),7);
+{
+  const openCount=()=>document.querySelectorAll('[aria-label="Kartenbefehl suchen …"]').length;
+  v.focus();
+  await key('Control+k');
+  v.palette(); // The host scope and the capturing listener can both handle the shortcut.
+  assert.equal(openCount(),1);
+  v.commandPicker.close();
+  assert.equal(openCount(),0);
+  await key('Control+k');
+  assert.equal(openCount(),1);
+  v.commandPicker.close();
+  assert.equal(openCount(),0);
+  console.log('PASS command picker handles duplicate invocations and reopens after dismissal');
+}
 assert.equal(v.tools.hidden,true);
 assert.equal(v.world.querySelectorAll('.kk-tether').length,3);
 await key('ArrowRight');assert.equal(v.tools.hidden,false);
