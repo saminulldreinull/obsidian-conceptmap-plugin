@@ -51,6 +51,232 @@ function gridMenu(v,event,{Menu,layout,items}){
 module.exports=gridMenu;
 
 return module.exports;})();
+__modules["drafts"]=(()=>{const module={exports:{}};
+'use strict';
+// An interrupted text session never becomes a map just because the tab reopens.
+// Obsidian's vault-scoped local storage is specific to this installation.
+const key=id=>'konzeptkarten:drafts-v1:'+id;
+function fingerprint(snapshot){
+  return require('node:crypto').createHash('sha256').update(snapshot).digest('hex')
+}
+function list(app,id){
+  const value=app.loadLocalStorage(key(id));
+  return Array.isArray(value)?value.filter(d=>d&&typeof d.source==='string'&&typeof d.id==='string'):[]
+}
+function remember(view){
+  const s=view.model;
+  if(!s||s.generated||!s.input||s.input.value===s.text&&!s.arrange)return;
+  const app=view.app,map=s.base.id,source=s.input.value;
+  const drafts=list(app,map),prior=drafts.find(d=>d.id===s.recoveryId);
+  if(prior?.source===source&&prior.arrange===!!s.arrange)return;
+  const entry={id:crypto.randomUUID(),source,at:Date.now(),base:fingerprint(s.snapshot),
+    names:[...s.names],cursor:s.input.selectionStart,arrange:!!s.arrange};
+  app.saveLocalStorage(key(map),[entry,...drafts.filter(d=>d!==prior)]);
+  s.recoveryId=entry.id
+}
+function forget(app,map,id){
+  if(!id)return;
+  const rest=list(app,map).filter(d=>d.id!==id);
+  app.saveLocalStorage(key(map),rest.length?rest:null)
+}
+function matches(s,d){
+  return fingerprint(s.snapshot)===d.base&&Array.isArray(d.names)&&d.names.length===s.names.size&&
+    d.names.every(pair=>Array.isArray(pair)&&pair.length===2&&s.names.get(pair[0])===pair[1])
+}
+function offer(view,s,box,{el,btn,Notice}){
+  const app=view.app;
+  const draw=()=>{
+    box.replaceChildren();
+    let drafts;
+    try{drafts=list(app,s.base.id).filter(d=>d.id!==s.recoveryId)}
+    catch{box.hidden=false;el(box,'small',null,'Lokale Entwürfe sind nicht verfügbar.');return}
+    box.hidden=!drafts.length;
+    for(const d of drafts){
+      const section=el(box,'details','draftitem');
+      el(section,'summary',null,'Entwurf vom '+new Date(d.at).toLocaleString('de-DE'));
+      const text=el(section,'textarea','savedsource');
+      text.readOnly=true;text.value=d.source;text.setAttribute('aria-label','Gesicherter Entwurf');
+      const compatible=matches(s,d);
+      if(compatible){
+        btn(section,'Als Vorschau öffnen',()=>{
+          if((view.live||view.model)!==s||s.saving||s.input.value!==s.text||s.arrange||s.recoveryId||
+             !matches(s,d)||JSON.stringify(s.base)!==s.snapshot||view.p.data.active!==s.base.id){
+            s.status('Bitte zuerst die aktuelle Bearbeitung abschließen und den Editor erneut öffnen.',true);return
+          }
+          view.leaveModel(true,true);view.openModel(false,d)
+        })
+      }else el(section,'p',null,'Die Karte hat sich geändert. Übertrage nur die passenden Textstellen.')
+      btn(section,'Text auswählen',()=>{text.focus();text.select()});
+      const drop=btn(section,'Verwerfen',()=>{
+        if(!drop.dataset.confirm){drop.dataset.confirm='yes';drop.textContent='Wirklich verwerfen?';return}
+        try{forget(app,s.base.id,d.id);draw()}
+        catch{new Notice('Lokaler Entwurf konnte nicht entfernt werden.')}
+      })
+    }
+  };
+  draw();return draw
+}
+module.exports={list,remember,forget,offer};
+
+return module.exports;})();
+__modules["compare"]=(()=>{const module={exports:{}};
+'use strict';
+// Read-only comparison. Match persistent IDs, never titles or array positions.
+const groups={nodes:'Knoten',edges:'Verbindung',pins:'Haftnotiz',notes:'Note',frames:'Frame',shots:'Ansicht'};
+const fields={name:'Name',alias:'Titel',label:'Beschriftung',body:'Text',text:'Text',title:'Titel',path:'Seite',image:'Bild',
+  style:'Stil',theme:'Design',parent:'Übergeordnet',tree:'Hierarchie',area:'Fläche',bounds:'Ausschnitt',keys:'Auswahl',
+  anchor:'Anker',a:'Quelle',b:'Ziel',fold:'Eingeklappt',closed:'Eingeklappt',linkedMap:'Kartenverweis',at:'Textposition',
+  c1:'Kurve',c2:'Kurve',startPort:'Startpunkt',endPort:'Endpunkt',autoLayout:'Automatisch anordnen',side:'Seite',
+  hideCaption:'Titel ausblenden',bendSpan:'Kurvenbasis',fixedBend:'Feste Kurve',modelKey:'Kürzel'};
+const equal=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
+const unique=(a,b)=>new Set([...a,...b]);
+function differences(a,b,{title,noteText,styleFor}){
+  const rows=[];
+  const names=m=>{
+    const names=new Map(m.nodes.map(t=>[t.id,title(t)]));
+    for(const e of m.edges){
+      const arrow=({both:' ↔ ',start:' ← ',none:' — ',end:' → '})[styleFor(m,e).ends];
+      names.set(e.id,(names.get(e.a)||'…')+(arrow||' → ')+(names.get(e.b)||'…'))
+    }
+    for(const k of ['pins','frames','shots','notes'])for(const o of m[k]||[])
+      names.set(o.id,o.name||o.text||o.title||names.get(o.anchor)||groups[k]);
+    return names
+  };
+  const left=names(a),right=names(b);
+  const describe=(o,k,map)=>{
+    const v=o[k];
+    if(k==='position')return [o.x,o.y].map(n=>Number.isFinite(n)?Math.round(n*100)/100:'–').join(', ');
+    if(v==null||v==='')return '–';
+    if(k==='body')return noteText(v,true);
+    if(k==='ends')return ({both:'↔ Beide',start:'← Anfang',end:'→ Ende',none:'— Ohne Spitze'})[v]||v;
+    if(k==='dash')return ({solid:'Durchgezogen',dash:'Gestrichelt',dot:'Gepunktet'})[v]||v;
+    if(k==='startPort'||k==='endPort'){
+      const side=({left:'Links',right:'Rechts',top:'Oben',bottom:'Unten'})[v.side];
+      if(side&&Number.isFinite(v.t))return side+' · '+Math.round(v.t*100)+' %'
+    }
+    if(k==='keys')return v.map(id=>map.get(id)||'…').join(', ');
+    if(['parent','anchor','a','b'].includes(k))return map.get(v)||'unbekannt';
+    if(typeof v==='boolean')return v?'Ja':'Nein';
+    if(typeof v==='object')return JSON.stringify(v);
+    return String(v)
+  };
+  function compare(type,id,l,r){
+    const name=type==='map'?'Karte':groups[type]+' · '+(right.get(id)||left.get(id)||'');
+    const changes=[];
+    if(!l||!r){
+      const o=l||r,caption=o.label||o.text||o.title||(o.body&&noteText(o.body))||o.name||left.get(id)||right.get(id)||'Vorhanden';
+      changes.push([l?'Nur links':'Nur rechts',l?caption:'–',r?caption:'–'])
+    }else{
+      const changed=[...unique(Object.keys(l),Object.keys(r))].filter(k=>!(type==='map'&&Object.hasOwn(groups,k))&&!equal(l[k],r[k]));
+      const keys=new Set(changed.map(k=>k==='x'||k==='y'?'position':k));
+      for(const k of keys){
+        const x=describe(l,k,left),y=describe(r,k,right);
+        if(k==='style'&&l.style&&r.style){
+          for(const prop of unique(Object.keys(l.style),Object.keys(r.style))){
+            if(equal(l.style[prop],r.style[prop]))continue;
+            const label=({bg:'Fläche',fg:'Schriftfarbe',border:'Linie',dash:'Strich',ends:'Pfeilrichtung',width:'Breite',size:'Schriftgröße',span:'Breite',bold:'Fett',italic:'Kursiv',align:'Ausrichtung'})[prop]||prop;
+            changes.push([label,describe(l.style,prop,left),describe(r.style,prop,right)])
+          }
+        }else changes.push([k==='position'?'Position':fields[k]||k,x===y?'Abweichend · '+x:x,y])
+      }
+    }
+    if(changes.length)rows.push({id:type==='notes'?(r||l).anchor:id,type,name,changes})
+  }
+  compare('map',a.id,a,b);
+  for(const k of Object.keys(groups)){
+    const index=m=>new Map((m[k]||[]).map((o,i)=>[o.id??'#'+i,o]));
+    const l=index(a),r=index(b);
+    for(const id of unique(l.keys(),r.keys()))compare(k,id,l.get(id),r.get(id));
+    const common=[...l.keys()].filter(id=>r.has(id));
+    if(!equal(common,[...r.keys()].filter(id=>l.has(id))))rows.push({type:k,name:groups[k]+' · Reihenfolge',
+      changes:[['Reihenfolge',common.map(id=>left.get(id)).join(', '),[...r.keys()].filter(id=>l.has(id)).map(id=>right.get(id)).join(', ')]]})
+  }
+  return rows
+}
+function diagram(map,{paths,styleFor,pinPos}){
+  const nodes=new Map(map.nodes.map(t=>[t.id,{x:t.x,y:t.y,w:styleFor(map,t).span,h:68}]));
+  const curves=paths(map,nodes);
+  const shapes=[];
+  for(const f of map.frames||[])if(f.area||f.bounds)shapes.push({id:f.id,...(f.area||f.bounds),frame:true});
+  for(const [id,r] of nodes)shapes.push({id,...r});
+  for(const t of map.pins||[]){
+    const p=pinPos(t,nodes,curves),w=styleFor(map,t).span;
+    shapes.push({id:t.id,x:p.x-w/2,y:p.y,w,h:60,pin:true})
+  }
+  return {shapes,curves}
+}
+function show(app,left,right,labels,api,action){
+  const {Modal,el,svg,btn,tipAngles}=api;
+  const modal=new Modal(app),root=modal.contentEl;
+  modal.setTitle('Karten vergleichen');root.classList.add('kk-compare');
+  const rows=differences(left,right,api),marks=new Set(rows.map(r=>r.id));
+  const pair=[diagram(left,api),diagram(right,api)];
+  // Use one world-to-screen scale so movement stays visible between versions.
+  let x=Infinity,y=Infinity,x2=-Infinity,y2=-Infinity;
+  for(const {shapes} of pair)for(const r of shapes){
+    x=Math.min(x,r.x);y=Math.min(y,r.y);x2=Math.max(x2,r.x+r.w);y2=Math.max(y2,r.y+r.h)
+  }
+  const header=el(root,'div','comparepair');
+  const figures=new Map();
+  for(const [i,{shapes,curves}] of pair.entries()){
+    const panel=el(header,'div','comparepanel');
+    el(panel,'strong',null,labels[i]);
+    if(!Number.isFinite(x))continue;
+    const scene=svg(panel,'svg',{viewBox:[x-28,y-28,x2-x+56,y2-y+56].join(' '),'aria-hidden':'true'});
+    const draw=(id,tag,attrs)=>{
+      const shape=svg(scene,tag,attrs);
+      if(marks.has(id))shape.classList.add('kk-different');
+      if(!figures.has(id))figures.set(id,[]);
+      figures.get(id).push(shape)
+    };
+    for(const [id,c] of curves){
+      draw(id,'path',{d:c.path,...(c.dashes?{'stroke-dasharray':'4 3'}:{})});
+      const tip=(p,side)=>draw(id,'polygon',{points:c.points,transform:'translate('+p.x+' '+p.y+') rotate('+tipAngles[side]+')'});
+      if(c.headA)tip(c.p,c.start);
+      if(c.headB)tip(c.q,c.end)
+    }
+    for(const r of shapes)draw(r.id,'rect',{x:r.x,y:r.y,width:r.w,height:r.h,rx:9,class:r.frame?'kk-footprint':r.pin?'kk-paperpin':'kk-block'})
+  }
+  el(root,'small','comparehint',rows.length?'Abweichungen sind farbig markiert. Bewege den Zeiger über einen Eintrag, um ihn zu finden.':'Beide Karten haben denselben Inhalt.');
+  const list=el(root,'div','comparelist');
+  let offset=0;
+  const more=btn(root,'Weitere Unterschiede',render);
+  function render(){
+    for(const row of rows.slice(offset,offset+50)){
+      const item=el(list,'div','comparediff');item.tabIndex=0;
+      el(item,'strong',null,row.name);
+      const mark=flag=>{for(const shape of figures.get(row.id)||[])shape.classList.toggle('kk-traced',flag)};
+      item.onpointerenter=item.onfocus=()=>mark(true);
+      item.onpointerleave=item.onblur=()=>mark(false);
+      for(const [label,l,r] of row.changes){
+        el(item,'small',null,label);
+        const cols=el(item,'div','comparepair');
+        for(const value of [l,r]){
+          const cell=el(cols,'span',null,value);
+          if(/^#[a-f0-9]{6}$/i.test(value)){
+            const sample=el(cell,'i','sample');sample.style.backgroundColor=value;cell.prepend(sample)
+          }
+        }
+      }
+    }
+    offset+=50;more.hidden=offset>=rows.length
+  }
+  render();
+  if(action){
+    el(root,'p',null,action.detail);
+    const status=el(root,'div','storageproblem');status.setAttribute('role','status');
+    const keep=btn(root,'Beide behalten',async()=>{
+      keep.disabled=true;
+      try{await action.run();modal.close()}
+      catch(e){status.textContent=e.message;keep.disabled=false}
+    });
+    keep.classList.add('mod-cta')
+  }
+  modal.open();return modal
+}
+module.exports={differences,show};
+
+return module.exports;})();
 __modules["actions"]=(()=>{const module={exports:{}};
 'use strict';
 // A model can describe a small allow-list of operations. It never submits
@@ -255,7 +481,7 @@ async function apply(v,s){
   v.openModel(false);
   const draft=v.model;
   if(!draft){s.info='Editor ist belegt.';refresh(v,s);return}
-  draft.input.value=job.source;draft.refresh();
+  draft.generated=true;draft.input.value=job.source;draft.refresh();
   if(!draft.valid||draft.result.removed.length||draft.result.create.length!==job.files||draft.apply.disabled){
     v.leaveModel(true);s.info='Änderung konnte nicht erneut bestätigt werden.';v.openLab('ai');return
   }
@@ -816,6 +1042,19 @@ module.exports=(Base,{Notice,id,title,items,defaults,clamp,pinPos,validateMap})=
         if(b.x>=r.x&&b.y>=r.y&&b.x+b.w<=r.x+r.w&&b.y+b.h<=r.y+r.h)keys.add(k)
     }
     if(!keys.size&&!frame)return;
+    // A folded branch is one visible unit. Its hidden captions stay inside
+    // this plugin, even when the user selects several branches at once.
+    const children=new Map(),branch=new Set();
+    for(const n of m.nodes){
+      if(n.fold&&keys.has(n.id))branch.add(n.id);
+      if(!n.parent)continue;
+      if(!children.has(n.parent))children.set(n.parent,[]);
+      children.get(n.parent).push(n.id)
+    }
+    const explicit=new Set(keys);
+    for(const parent of branch)for(const child of children.get(parent)||[]){
+      branch.add(child);keys.add(child)
+    }
     const nodes=m.nodes.filter(n=>keys.has(n.id));
     const edges=m.edges.filter(e=>keys.has(e.id)||(keys.has(e.a)&&keys.has(e.b)));
     for(const e of edges)keys.add(e.id);
@@ -827,7 +1066,11 @@ module.exports=(Base,{Notice,id,title,items,defaults,clamp,pinPos,validateMap})=
     const ends=m.nodes.filter(n=>needed.has(n.id)&&!keys.has(n.id));
     const positions=new Map(pins.map(p=>[p.id,pinPos(p,this.rect,this.curves)]));
     const only=this.target;
-    const captions=only?[only.path?title(only):only.a?only.label||'Verbindung':only.text]:frame?[frame.name]:[...nodes.map(title),...edges.map(e=>e.label||'Verbindung'),...pins.map(p=>p.text),...frames.map(g=>g.name)];
+    const captions=only?[only.path?title(only):only.a?only.label||'Verbindung':only.text]:frame?[frame.name]:[
+      ...nodes.filter(n=>explicit.has(n.id)).map(title),
+      ...edges.filter(e=>explicit.has(e.id)||explicit.has(e.a)&&explicit.has(e.b)).map(e=>e.label||'Verbindung'),
+      ...pins.filter(p=>explicit.has(p.id)||explicit.has(p.anchor)).map(p=>p.text),
+      ...frames.filter(g=>g.keys.every(k=>explicit.has(k))).map(g=>g.name)];
     return structuredClone({token:id(),source:m.id,nodes,edges,pins,notes,frames,ends,positions,text:captions.join('\n')})
   }
   writeClip(event,clip){
@@ -990,6 +1233,12 @@ return module.exports;})();
 'use strict';
 const {Plugin, ItemView, FuzzySuggestModal, Modal, Notice, TFile, setIcon, Scope} = require('obsidian');
 const gridMenu=__modules["grid"];
+const drafts=__modules["drafts"];
+const comparison=__modules["compare"];
+function showComparison(app,left,right,labels,action){
+  const api={Modal,el,svg,btn,paths,pinPos,styleFor,title,noteText,tipAngles};
+  return comparison.show(app,structuredClone(left),structuredClone(right),labels,api,action)
+}
 const {renderChat}=__modules["chat"];
 const TYPE = 'konzeptkarten-editor', W = 212, H = 68, DX = 390, DY = 154;
 const id = () => crypto.randomUUID().replaceAll('-','').slice(0,16);
@@ -2323,6 +2572,7 @@ class MapView extends ClipboardView {
       input.value=next.text;input.setSelectionRange(a,b);input.scrollTop=y;input.scrollLeft=x
     }
     Object.assign(s,next,{details,snapshot,draft:null,dirty:false,confirm:null,arrange:false,result:null,valid:true});
+    s.refreshDrafts?.();
     s.apply.disabled=true;s.apply.textContent='Speichern';s.cancel.textContent='Schließen';
     s.layoutButton.setAttribute('aria-pressed','false');s.layoutButton.disabled=false;s.mode.disabled=false;
     s.status(m.nodes.length+' Knoten · '+m.edges.length+' Verbindungen · lokal');
@@ -2356,12 +2606,16 @@ class MapView extends ClipboardView {
     if(line*h<s.input.scrollTop||line*h>s.input.scrollTop+s.input.clientHeight-32)s.input.scrollTop=Math.max(0,line*h-s.input.clientHeight/2)
   }
 
-  openModel(live=false){
+  keepDraft(){
+    try{drafts.remember(this)}
+    catch{new Notice('Textentwurf konnte auf diesem Gerät nicht gesichert werden.',9000)}
+  }
+  openModel(live=false,recovery=null){
     if(this.live){this.leaveModel();return}
     if(this.model||this.busy||this.tracking||this.editing||this.playback||this.naming)return;
     this.flushMapNotes();this.closeMenu();
     const base=this.m,prior=this.captureView(),win=this.area.ownerDocument.defaultView;
-    const session=modelSource(base);
+    const session=modelSource(base,recovery?new Map(recovery.names):undefined);
     this.spotlight=null;this.panel=null;this.connect=this.binding=null;this.pickSource=false;this.hand=true;this.sel=null;
     this.draw();
     const pane=el(this.stage,'aside','modelpane'),head=el(pane,'div','labhead');
@@ -2433,6 +2687,8 @@ class MapView extends ClipboardView {
     help.ontoggle=()=>guide.setAttribute('aria-expanded',String(help.open));
     actions.after(help);
     layoutButton.setAttribute('aria-pressed','false');
+    session.recoveryId=recovery?.id;
+    const saved=el(pane,'div','savedtext');
     const source=el(pane,'div','source');
     const gutter=el(source,'div','linenumbers');gutter.setAttribute('aria-hidden','true');
     const input=el(source,'textarea','modelinput');session.input=input;
@@ -2451,7 +2707,19 @@ class MapView extends ClipboardView {
     const foot=el(pane,'div','modelfoot');
     const cancel=btn(foot,'Abbrechen',()=>this.leaveModel());
     const apply=btn(foot,'Übernehmen',()=>this.applyModel(),'Übernehmen · ⌘ Enter');apply.classList.add('mod-cta');
-    const status=(s,error=false)=>{numbers();info.textContent=s;info.classList.toggle('kk-invalid',error)};
+    const status=(s,error=false)=>{
+      numbers();info.textContent=s;info.classList.toggle('kk-invalid',error);
+      const n=error&&Number(/^Zeile (\d+) ·/.exec(s)?.[1]);
+      input.setAttribute('aria-invalid',String(!!n));
+      if(n)btn(info,'Zur Zeile',()=>{
+        const rows=input.value.split('\n');
+        if(!rows[n-1]&&n>rows.length)return;
+        const start=rows.slice(0,n-1).reduce((sum,line)=>sum+line.length+1,0);
+        input.focus();input.setSelectionRange(start,start+rows[n-1].length);
+        const h=parseFloat(win.getComputedStyle(input).lineHeight)||21;
+        input.scrollTop=Math.max(0,(n-1)*h-input.clientHeight/2)
+      })
+    };
     const refresh=(details=false)=>{
       win.clearTimeout(session.timer);win.clearTimeout(session.autoTimer);
       if(this.model!==session||session.saving)return;
@@ -2494,7 +2762,8 @@ class MapView extends ClipboardView {
     Object.assign(session,{refresh,apply,cancel,status,layoutButton});
     input.onfocus=()=>{if(live&&!session.dirty)this.syncLive()};
     input.oninput=()=>{
-      numbers();win.clearTimeout(session.autoTimer);this.beginLive(session);
+      session.generated=false;
+      numbers();info.querySelector('button')?.remove();win.clearTimeout(session.autoTimer);this.beginLive(session);
       mode.disabled=true;session.valid=false;session.confirm=null;apply.disabled=true;win.clearTimeout(session.timer);
       if(!session.composing)session.timer=win.setTimeout(refresh,130)
     };
@@ -2505,15 +2774,22 @@ class MapView extends ClipboardView {
       if(e.key==='Escape'){e.preventDefault();this.leaveModel()}
       if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();if(!e.repeat)this.applyModel()}
     };
+    if(recovery){input.value=recovery.source;session.arrange=!!recovery.arrange;layoutButton.setAttribute('aria-pressed',String(session.arrange))}
     refresh();session.ready=true;
     session.openCamera=[this.z,this.ox,this.oy];
     if(live){this.hand=false;this.resumeLive(session)}
-    input.focus({preventScroll:true});input.setSelectionRange(0,0)
+    session.refreshDrafts=drafts.offer(this,session,saved,{el,btn,Notice});
+    const cursor=recovery?.cursor||0;
+    input.focus({preventScroll:true});input.setSelectionRange(cursor,cursor)
   }
   leaveModel(force=false,closing=false){
     const s=this.model||this.live;if(!s||s.saving&&!force)return;
     const win=this.area.ownerDocument.defaultView;
     win.clearTimeout(s.timer);win.clearTimeout(s.autoTimer);
+    if(!force&&s.confirm==='discard'&&s.recoveryId){
+      try{drafts.forget(this.app,s.base.id,s.recoveryId)}
+      catch{new Notice('Lokaler Entwurf konnte nicht entfernt werden.');return}
+    }
     if(!force&&s.live&&s.dirty&&s.confirm==='discard'){
       this.resumeLive(s);s.input.focus();return
     }
@@ -2557,7 +2833,7 @@ class MapView extends ClipboardView {
     try{
       await p.pending;check();
       const entry=p.storage.entries.get(s.base.id);
-      if(p.storageError||p.readWarnings.has(s.base.id)||!entry||entry.raw!==await p.storage.io.read(mapPath(s.base.id)))
+      if(p.storageError||p.readWarnings.has(mapPath(s.base.id))||!entry||entry.raw!==await p.storage.io.read(mapPath(s.base.id)))
         throw Error('Die Kartendatei wurde geändert oder ist nicht verfügbar. Entwurf kopieren und die Karte erneut prüfen.');
       check();
       if(s.live&&create.length)s.input.readOnly=true;
@@ -2578,6 +2854,10 @@ class MapView extends ClipboardView {
         this.resumeLive(s,!s.arrange&&!map.autoLayout);p.save()
       }else{this.leaveModel(true,true);this.sel=null;this.save();this.fit()}
       await p.pending;
+      if(!p.storageError&&s.recoveryId){
+        try{drafts.forget(this.app,s.base.id,s.recoveryId)}
+        catch{new Notice('Die Karte ist gespeichert. Der lokale Entwurf konnte nicht entfernt werden.')}
+      }
       if(s.live){
         if(this.live===s&&!s.dirty)s.status(p.storageError||'Live · Lokal gespeichert · '+map.nodes.length+' Knoten · '+map.edges.length+' Verbindungen',!!p.storageError)
       }else if(!p.storageError)new Notice('Textmodell übernommen · ⌘ Z zum Rückgängigmachen',2800)
@@ -2670,7 +2950,8 @@ class MapView extends ClipboardView {
       go('presets','Stile in allen Karten wiederverwenden');
       heading('Zeigen und sichern');
       go('tour','Ansichten und Reihenfolge festlegen');
-      go('versions','Stände sichern und wiederherstellen');return
+      go('versions','Stände vergleichen und wiederherstellen');
+      row('hard-drive','Kartenspeicher',()=>this.p.storageInfo(),'Dateien und mögliche Konflikte prüfen');return
     }
     if(section==='findAll'){
       const input=field('Alle Karten durchsuchen',this.findText||'');
@@ -2781,7 +3062,7 @@ class MapView extends ClipboardView {
     }
     if(section==='versions'){
       entry('Stand benennen','','Version sichern',s=>this.checkpoint(s));
-      help('Automatisch vor der ersten Änderung und frühestens nach zehn Minuten erneut. Die letzten zwölf automatischen Stände bleiben erhalten. Markdown-Dateien bleiben unverändert.');
+      help('Automatisch vor dem Ausschneiden und vor der ersten Änderung nach zehn Minuten. Die letzten zwölf automatischen Stände bleiben erhalten. Markdown-Dateien bleiben unverändert.');
       const snapshots=(data.versions||[]).filter(v=>v.map===m.id);
       if(!snapshots.length)heading('Noch keine Versionen');
       for(const v of snapshots){
@@ -2790,6 +3071,7 @@ class MapView extends ClipboardView {
         const state=v.state;
         el(line,'small',null,new Date(v.time).toLocaleString('de-DE')+' · '+state.nodes.length+' Knoten · '+state.edges.length+' Pfeile · '+(state.notes?.length||0)+' Notes');
         const actions=el(line,'div','labribbon');
+        icon(actions,'columns-2','Mit aktueller Karte vergleichen',()=>showComparison(this.app,state,m,['Gesicherte Version','Aktuelle Karte']));
         btn(actions,'Als Kopie',()=>this.loadCheckpoint(v,true));
         btn(actions,'Wiederherstellen',()=>confirm(actions,'Aktuellen Stand sichern und Version laden?',()=>this.loadCheckpoint(v,false)));
         icon(actions,'trash-2','Version löschen',()=>confirm(actions,'Diesen Stand löschen?',()=>{data.versions=data.versions.filter(x=>x!==v);this.save()}))
@@ -2894,6 +3176,7 @@ class MapView extends ClipboardView {
   removeBatch(keys=this.batch,cut=null){
     if(!keys)return;
     const m=this.m,removed=new Set(keys),orphans=new Set();
+    if(cut)this.checkpoint('Vor Ausschneiden',m,true,true);
     this.remember();
     m.edges=m.edges.filter(e=>{
       if(!keys.has(e.id)&&!keys.has(e.a)&&!keys.has(e.b))return true;
@@ -3218,6 +3501,7 @@ class MapView extends ClipboardView {
     }
 
     const win=c.ownerDocument.defaultView;
+    this.registerDomEvent?.(win,'pagehide',()=>this.keepDraft());
     const refresh=()=>{
       if(!this.area.isConnected||this.editing||this.tracking||this.naming||this.model)return;
       if(!this.playback){
@@ -3231,7 +3515,7 @@ class MapView extends ClipboardView {
     if(media?.addEventListener)this.registerDomEvent(media,'change',refresh);
     this.sel=null;this.draw();this.fit();this.fitted=this.area.clientWidth>150;this.focus();
   }
-  async onClose(){this.chat?.abort?.abort();this.chat=null;this.leaveModel(true,true);this.cancelFrame?.();this.appearanceObserver?.disconnect();if(this.playback)this.stopTour();this.exitAreaScope?.();this.exitNotesScope?.();this.flushMapNotes();this.cancelMini?.();this.area?.ownerDocument.defaultView.clearTimeout(this.mapIdle);this.cancelSelectionDrag?.();if(this.editing)this.endInline?.(true,false,true);await this.p.pending}
+  async onClose(){this.keepDraft();this.chat?.abort?.abort();this.chat=null;this.leaveModel(true,true);this.cancelFrame?.();this.appearanceObserver?.disconnect();if(this.playback)this.stopTour();this.exitAreaScope?.();this.exitNotesScope?.();this.flushMapNotes();this.cancelMini?.();this.area?.ownerDocument.defaultView.clearTimeout(this.mapIdle);this.cancelSelectionDrag?.();if(this.editing)this.endInline?.(true,false,true);await this.p.pending}
   focus(){this.area.focus({preventScroll:true})}
   remember(snapshot=structuredClone(this.m)){
     this.checkpoint('Automatisch',snapshot,true);
@@ -5309,10 +5593,10 @@ class MapStorage {
     return {active:data.active,payloads,settings:JSON.stringify(settingsOf(data))}
   }
   async write(snapshot){
-    const errors=[];
+    const errors=this.errors=new Map();
     for(const [key,payload] of snapshot.payloads){
       const old=this.entries.get(key);
-      if(old?.payload===payload)continue;
+      if(old?.payload===payload){this.recovered.delete(key);continue}
       const path=mapPath(key),revision=(old?.revision||0)+1;
       let next;
       try{
@@ -5327,9 +5611,9 @@ class MapStorage {
             const copy=await this.backup(next||payload,'lokal-'+key);
             this.recovered.set(key,recovery={payload,copy})
           }
-          errors.push(e.message+' Lokaler Stand gesichert unter '+recovery.copy)
+          errors.set(key,e.message+' Lokaler Stand gesichert unter '+recovery.copy)
         }catch(failure){
-          errors.push(e.message+' Keine Sicherung möglich. '+failure.message)
+          errors.set(key,e.message+' Keine Sicherung möglich. '+failure.message)
         }
       }
     }
@@ -5338,10 +5622,10 @@ class MapStorage {
       try{
         await this.replace(this.config,this.settingsRaw,next);
         this.settingsRaw=next;this.settings=snapshot.settings
-      }catch(e){errors.push('Einstellungen konnten nicht gespeichert werden. '+e.message)}
+      }catch(e){errors.set(null,'Einstellungen konnten nicht gespeichert werden. '+e.message)}
     }
     this.rememberDevice(snapshot.active,[...snapshot.payloads.keys()]);
-    if(errors.length)throw Error(errors.join('\n'))
+    if(errors.size)throw Error([...errors.values()].join('\n'))
   }
 }
 
@@ -5381,17 +5665,17 @@ class Karten extends Plugin {
     }})
   }
   onunload(){
-    this.stopped=true;for(const v of this.views())v.chat?.abort?.abort();clearTimeout(this.readTimer);this.incoming?.clear()
+    this.stopped=true;for(const v of this.views()){v.keepDraft();v.chat?.abort?.abort()}clearTimeout(this.readTimer);this.incoming?.clear()
   }
   views(){
     return (this.app.workspace.getLeavesOfType(TYPE)||[]).map(l=>l.view).filter(v=>v instanceof MapView&&v.area?.isConnected)
   }
   scheduleRead(delay=100){
-    if(this.stopped||this.readTimer||this.reading||!this.incoming.size)return;
+    if(this.stopped||this.readTimer||this.reading||this.resolving||!this.incoming.size)return;
     this.readTimer=setTimeout(()=>{this.readTimer=null;this.readChanges()},delay)
   }
   async readChanges(){
-    if(this.stopped||this.reading)return;
+    if(this.stopped||this.reading||this.resolving)return;
     this.reading=true;
     try{
       for(const path of [...this.incoming]){
@@ -5436,13 +5720,13 @@ class Karten extends Plugin {
       }
     }
   }
-  acceptMap(entry,path){
+  acceptMap(entry,path,reviewed=false){
     const {map,versions,revision,raw}=entry,key=map.id;
     const old=this.storage.entries.get(key);
     if(old?.raw===raw)return;
     const data=this.data,index=data.maps.findIndex(m=>m.id===key);
     if(index<0&&data.maps.some(m=>m.id.toLowerCase()===key.toLowerCase()))throw Error('Doppelte Karten-ID.');
-    if(index>=0){
+    if(index>=0&&!reviewed){
       const local=JSON.stringify({map:data.maps[index],versions:(data.versions||[]).filter(v=>v.map===key)});
       if(!old||local!==old.payload||this.storage.recovered.has(key))
         throw Error('Lokale Änderungen vorhanden. Beide Stände separat prüfen.');
@@ -5455,7 +5739,7 @@ class Karten extends Plugin {
     migrate(map);
     const payload=JSON.stringify({map,versions});
     const next={revision,raw,payload};
-    if(old?.payload===payload){this.storage.entries.set(key,next);return}
+    if(!reviewed&&old?.payload===payload){this.storage.entries.set(key,next);return}
     const previous=data.maps[index],prevVersions=data.versions;
     if(index<0)data.maps.push(map);else data.maps[index]=map;
     const history=[...(data.versions||[]).filter(v=>v.map!==key),...versions];
@@ -5482,6 +5766,61 @@ class Karten extends Plugin {
         }
       }
   }
+  localRecord(key){
+    if(this.stopped||this.writing||this.reading||this.views().some(v=>v.model||v.tracking||v.editing||
+      v.naming||v.busy||v.noteTimer||v.drawingFrame||v.playback||v.preview||v.binding||v.connect))
+      throw Error('Bitte die aktuelle Bearbeitung abschließen und den Vergleich erneut öffnen.');
+    const record=recordsOf(this.data).get(key);
+    if(!record)throw Error('Karte nicht mehr geöffnet.');
+    return JSON.stringify(record)
+  }
+  async previewConflict(key){
+    await this.pending;
+    const local=this.localRecord(key),entry=await this.storage.readOne(mapPath(key));
+    if(this.localRecord(key)!==local)throw Error('Die geöffnete Karte hat sich geändert. Bitte erneut vergleichen.');
+    if(this.storage.entries.get(key)?.raw===entry.raw)throw Error('Die Datei entspricht wieder dem letzten Stand. Bitte erneut speichern.');
+    return {key,local,entry}
+  }
+  async keepBoth({key,local,entry}){
+    if(this.resolving)throw Error('Eine Kopie wird bereits erstellt.');
+    this.resolving=true;
+    const path=mapPath(key),fork=id(),target=mapPath(fork);
+    const check=async()=>{
+      const disk=await this.storage.readOne(path);
+      if(disk.raw!==entry.raw||this.localRecord(key)!==local)
+        throw Error('Eine der Fassungen hat sich geändert. Bitte erneut vergleichen.');
+      return disk
+    };
+    let created=false;
+    try{
+      await check();
+      const record=JSON.parse(local);
+      function rekey(map){
+        map.id=fork;map.name+=' · lokale Kopie';
+        for(const n of map.nodes)if(n.linkedMap===key)n.linkedMap=fork
+      }
+      rekey(record.map);
+      for(const v of record.versions){v.map=fork;v.id=id();rekey(v.state)}
+      // Create and verify a separate file before retiring any local state.
+      const raw=encodeDocument(JSON.stringify(record),1);
+      await this.storage.create(target,raw);created=true;
+      const disk=await check();
+      this.acceptMap({...record,raw,revision:1},target);
+      this.acceptMap(disk,path,true);
+      this.storage.recovered.delete(key);this.readWarnings.delete(path);
+      if(this.storage.errors?.delete(key))this.storageStatus([...this.storage.errors.values()].join('\n')||null);
+      for(const v of this.views())v.updateStorageStatus();
+      new Notice('Die Vault-Datei ist geöffnet. „'+record.map.name+'“ findest du in der Kartenauswahl.')
+    }catch(error){
+      if(created){
+        this.incoming.add(target);
+        throw Error(error.message+' Die lokale Kopie liegt bereits unter '+target)
+      }
+      throw error
+    }finally{
+      this.resolving=false;this.scheduleRead()
+    }
+  }
   storageInfo(){
     const modal=new Modal(this.app),box=modal.contentEl;
     modal.setTitle('Kartenspeicher');
@@ -5493,7 +5832,17 @@ class Karten extends Plugin {
       const revision=this.storage.entries.get(m.id)?.revision;
       el(row,'strong',null,m.name+(active===m.id?' · geöffnet':''));
       el(row,'small',null,revision?'Stand '+revision:'Noch nicht gespeichert');
-      el(row,'code',null,mapPath(m.id))
+      el(row,'code',null,mapPath(m.id));
+      if(this.readWarnings.has(mapPath(m.id))||this.storage.recovered.has(m.id))btn(row,'Stände vergleichen',async()=>{
+        try{
+          const preview=await this.previewConflict(m.id),local=JSON.parse(preview.local),disk=preview.entry;
+          modal.close();
+          showComparison(this.app,local.map,disk.map,['Hier geöffnet','Datei im Vault'],{
+            detail:'Die Vault-Datei bleibt an ihrem Ort ('+disk.versions.length+' Versionen). Der geöffnete Stand wird als eigene Karte gesichert ('+local.versions.length+' Versionen). Beide verweisen auf dieselben Markdown-Seiten.',
+            run:()=>this.keepBoth(preview)
+          })
+        }catch(e){new Notice('Vergleich nicht möglich. '+e.message)}
+      })
     }
     el(box,'p',null,'Sicherungsordner im Vault');
     el(box,'code','storagepath',this.storage.base+'/recovery');

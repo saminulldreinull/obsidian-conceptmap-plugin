@@ -1,6 +1,12 @@
 'use strict';
 const {Plugin, ItemView, FuzzySuggestModal, Modal, Notice, TFile, setIcon, Scope} = require('obsidian');
 const gridMenu=require('./grid');
+const drafts=require('./drafts');
+const comparison=require('./compare');
+function showComparison(app,left,right,labels,action){
+  const api={Modal,el,svg,btn,paths,pinPos,styleFor,title,noteText,tipAngles};
+  return comparison.show(app,structuredClone(left),structuredClone(right),labels,api,action)
+}
 const {renderChat}=require('./chat');
 const TYPE = 'konzeptkarten-editor', W = 212, H = 68, DX = 390, DY = 154;
 const id = () => crypto.randomUUID().replaceAll('-','').slice(0,16);
@@ -1334,6 +1340,7 @@ class MapView extends ClipboardView {
       input.value=next.text;input.setSelectionRange(a,b);input.scrollTop=y;input.scrollLeft=x
     }
     Object.assign(s,next,{details,snapshot,draft:null,dirty:false,confirm:null,arrange:false,result:null,valid:true});
+    s.refreshDrafts?.();
     s.apply.disabled=true;s.apply.textContent='Speichern';s.cancel.textContent='Schließen';
     s.layoutButton.setAttribute('aria-pressed','false');s.layoutButton.disabled=false;s.mode.disabled=false;
     s.status(m.nodes.length+' Knoten · '+m.edges.length+' Verbindungen · lokal');
@@ -1367,12 +1374,16 @@ class MapView extends ClipboardView {
     if(line*h<s.input.scrollTop||line*h>s.input.scrollTop+s.input.clientHeight-32)s.input.scrollTop=Math.max(0,line*h-s.input.clientHeight/2)
   }
 
-  openModel(live=false){
+  keepDraft(){
+    try{drafts.remember(this)}
+    catch{new Notice('Textentwurf konnte auf diesem Gerät nicht gesichert werden.',9000)}
+  }
+  openModel(live=false,recovery=null){
     if(this.live){this.leaveModel();return}
     if(this.model||this.busy||this.tracking||this.editing||this.playback||this.naming)return;
     this.flushMapNotes();this.closeMenu();
     const base=this.m,prior=this.captureView(),win=this.area.ownerDocument.defaultView;
-    const session=modelSource(base);
+    const session=modelSource(base,recovery?new Map(recovery.names):undefined);
     this.spotlight=null;this.panel=null;this.connect=this.binding=null;this.pickSource=false;this.hand=true;this.sel=null;
     this.draw();
     const pane=el(this.stage,'aside','modelpane'),head=el(pane,'div','labhead');
@@ -1444,6 +1455,8 @@ class MapView extends ClipboardView {
     help.ontoggle=()=>guide.setAttribute('aria-expanded',String(help.open));
     actions.after(help);
     layoutButton.setAttribute('aria-pressed','false');
+    session.recoveryId=recovery?.id;
+    const saved=el(pane,'div','savedtext');
     const source=el(pane,'div','source');
     const gutter=el(source,'div','linenumbers');gutter.setAttribute('aria-hidden','true');
     const input=el(source,'textarea','modelinput');session.input=input;
@@ -1462,7 +1475,19 @@ class MapView extends ClipboardView {
     const foot=el(pane,'div','modelfoot');
     const cancel=btn(foot,'Abbrechen',()=>this.leaveModel());
     const apply=btn(foot,'Übernehmen',()=>this.applyModel(),'Übernehmen · ⌘ Enter');apply.classList.add('mod-cta');
-    const status=(s,error=false)=>{numbers();info.textContent=s;info.classList.toggle('kk-invalid',error)};
+    const status=(s,error=false)=>{
+      numbers();info.textContent=s;info.classList.toggle('kk-invalid',error);
+      const n=error&&Number(/^Zeile (\d+) ·/.exec(s)?.[1]);
+      input.setAttribute('aria-invalid',String(!!n));
+      if(n)btn(info,'Zur Zeile',()=>{
+        const rows=input.value.split('\n');
+        if(!rows[n-1]&&n>rows.length)return;
+        const start=rows.slice(0,n-1).reduce((sum,line)=>sum+line.length+1,0);
+        input.focus();input.setSelectionRange(start,start+rows[n-1].length);
+        const h=parseFloat(win.getComputedStyle(input).lineHeight)||21;
+        input.scrollTop=Math.max(0,(n-1)*h-input.clientHeight/2)
+      })
+    };
     const refresh=(details=false)=>{
       win.clearTimeout(session.timer);win.clearTimeout(session.autoTimer);
       if(this.model!==session||session.saving)return;
@@ -1505,7 +1530,8 @@ class MapView extends ClipboardView {
     Object.assign(session,{refresh,apply,cancel,status,layoutButton});
     input.onfocus=()=>{if(live&&!session.dirty)this.syncLive()};
     input.oninput=()=>{
-      numbers();win.clearTimeout(session.autoTimer);this.beginLive(session);
+      session.generated=false;
+      numbers();info.querySelector('button')?.remove();win.clearTimeout(session.autoTimer);this.beginLive(session);
       mode.disabled=true;session.valid=false;session.confirm=null;apply.disabled=true;win.clearTimeout(session.timer);
       if(!session.composing)session.timer=win.setTimeout(refresh,130)
     };
@@ -1516,15 +1542,22 @@ class MapView extends ClipboardView {
       if(e.key==='Escape'){e.preventDefault();this.leaveModel()}
       if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();if(!e.repeat)this.applyModel()}
     };
+    if(recovery){input.value=recovery.source;session.arrange=!!recovery.arrange;layoutButton.setAttribute('aria-pressed',String(session.arrange))}
     refresh();session.ready=true;
     session.openCamera=[this.z,this.ox,this.oy];
     if(live){this.hand=false;this.resumeLive(session)}
-    input.focus({preventScroll:true});input.setSelectionRange(0,0)
+    session.refreshDrafts=drafts.offer(this,session,saved,{el,btn,Notice});
+    const cursor=recovery?.cursor||0;
+    input.focus({preventScroll:true});input.setSelectionRange(cursor,cursor)
   }
   leaveModel(force=false,closing=false){
     const s=this.model||this.live;if(!s||s.saving&&!force)return;
     const win=this.area.ownerDocument.defaultView;
     win.clearTimeout(s.timer);win.clearTimeout(s.autoTimer);
+    if(!force&&s.confirm==='discard'&&s.recoveryId){
+      try{drafts.forget(this.app,s.base.id,s.recoveryId)}
+      catch{new Notice('Lokaler Entwurf konnte nicht entfernt werden.');return}
+    }
     if(!force&&s.live&&s.dirty&&s.confirm==='discard'){
       this.resumeLive(s);s.input.focus();return
     }
@@ -1568,7 +1601,7 @@ class MapView extends ClipboardView {
     try{
       await p.pending;check();
       const entry=p.storage.entries.get(s.base.id);
-      if(p.storageError||p.readWarnings.has(s.base.id)||!entry||entry.raw!==await p.storage.io.read(mapPath(s.base.id)))
+      if(p.storageError||p.readWarnings.has(mapPath(s.base.id))||!entry||entry.raw!==await p.storage.io.read(mapPath(s.base.id)))
         throw Error('Die Kartendatei wurde geändert oder ist nicht verfügbar. Entwurf kopieren und die Karte erneut prüfen.');
       check();
       if(s.live&&create.length)s.input.readOnly=true;
@@ -1589,6 +1622,10 @@ class MapView extends ClipboardView {
         this.resumeLive(s,!s.arrange&&!map.autoLayout);p.save()
       }else{this.leaveModel(true,true);this.sel=null;this.save();this.fit()}
       await p.pending;
+      if(!p.storageError&&s.recoveryId){
+        try{drafts.forget(this.app,s.base.id,s.recoveryId)}
+        catch{new Notice('Die Karte ist gespeichert. Der lokale Entwurf konnte nicht entfernt werden.')}
+      }
       if(s.live){
         if(this.live===s&&!s.dirty)s.status(p.storageError||'Live · Lokal gespeichert · '+map.nodes.length+' Knoten · '+map.edges.length+' Verbindungen',!!p.storageError)
       }else if(!p.storageError)new Notice('Textmodell übernommen · ⌘ Z zum Rückgängigmachen',2800)
@@ -1681,7 +1718,8 @@ class MapView extends ClipboardView {
       go('presets','Stile in allen Karten wiederverwenden');
       heading('Zeigen und sichern');
       go('tour','Ansichten und Reihenfolge festlegen');
-      go('versions','Stände sichern und wiederherstellen');return
+      go('versions','Stände vergleichen und wiederherstellen');
+      row('hard-drive','Kartenspeicher',()=>this.p.storageInfo(),'Dateien und mögliche Konflikte prüfen');return
     }
     if(section==='findAll'){
       const input=field('Alle Karten durchsuchen',this.findText||'');
@@ -1792,7 +1830,7 @@ class MapView extends ClipboardView {
     }
     if(section==='versions'){
       entry('Stand benennen','','Version sichern',s=>this.checkpoint(s));
-      help('Automatisch vor der ersten Änderung und frühestens nach zehn Minuten erneut. Die letzten zwölf automatischen Stände bleiben erhalten. Markdown-Dateien bleiben unverändert.');
+      help('Automatisch vor dem Ausschneiden und vor der ersten Änderung nach zehn Minuten. Die letzten zwölf automatischen Stände bleiben erhalten. Markdown-Dateien bleiben unverändert.');
       const snapshots=(data.versions||[]).filter(v=>v.map===m.id);
       if(!snapshots.length)heading('Noch keine Versionen');
       for(const v of snapshots){
@@ -1801,6 +1839,7 @@ class MapView extends ClipboardView {
         const state=v.state;
         el(line,'small',null,new Date(v.time).toLocaleString('de-DE')+' · '+state.nodes.length+' Knoten · '+state.edges.length+' Pfeile · '+(state.notes?.length||0)+' Notes');
         const actions=el(line,'div','labribbon');
+        icon(actions,'columns-2','Mit aktueller Karte vergleichen',()=>showComparison(this.app,state,m,['Gesicherte Version','Aktuelle Karte']));
         btn(actions,'Als Kopie',()=>this.loadCheckpoint(v,true));
         btn(actions,'Wiederherstellen',()=>confirm(actions,'Aktuellen Stand sichern und Version laden?',()=>this.loadCheckpoint(v,false)));
         icon(actions,'trash-2','Version löschen',()=>confirm(actions,'Diesen Stand löschen?',()=>{data.versions=data.versions.filter(x=>x!==v);this.save()}))
@@ -1905,6 +1944,7 @@ class MapView extends ClipboardView {
   removeBatch(keys=this.batch,cut=null){
     if(!keys)return;
     const m=this.m,removed=new Set(keys),orphans=new Set();
+    if(cut)this.checkpoint('Vor Ausschneiden',m,true,true);
     this.remember();
     m.edges=m.edges.filter(e=>{
       if(!keys.has(e.id)&&!keys.has(e.a)&&!keys.has(e.b))return true;
@@ -2229,6 +2269,7 @@ class MapView extends ClipboardView {
     }
 
     const win=c.ownerDocument.defaultView;
+    this.registerDomEvent?.(win,'pagehide',()=>this.keepDraft());
     const refresh=()=>{
       if(!this.area.isConnected||this.editing||this.tracking||this.naming||this.model)return;
       if(!this.playback){
@@ -2242,7 +2283,7 @@ class MapView extends ClipboardView {
     if(media?.addEventListener)this.registerDomEvent(media,'change',refresh);
     this.sel=null;this.draw();this.fit();this.fitted=this.area.clientWidth>150;this.focus();
   }
-  async onClose(){this.chat?.abort?.abort();this.chat=null;this.leaveModel(true,true);this.cancelFrame?.();this.appearanceObserver?.disconnect();if(this.playback)this.stopTour();this.exitAreaScope?.();this.exitNotesScope?.();this.flushMapNotes();this.cancelMini?.();this.area?.ownerDocument.defaultView.clearTimeout(this.mapIdle);this.cancelSelectionDrag?.();if(this.editing)this.endInline?.(true,false,true);await this.p.pending}
+  async onClose(){this.keepDraft();this.chat?.abort?.abort();this.chat=null;this.leaveModel(true,true);this.cancelFrame?.();this.appearanceObserver?.disconnect();if(this.playback)this.stopTour();this.exitAreaScope?.();this.exitNotesScope?.();this.flushMapNotes();this.cancelMini?.();this.area?.ownerDocument.defaultView.clearTimeout(this.mapIdle);this.cancelSelectionDrag?.();if(this.editing)this.endInline?.(true,false,true);await this.p.pending}
   focus(){this.area.focus({preventScroll:true})}
   remember(snapshot=structuredClone(this.m)){
     this.checkpoint('Automatisch',snapshot,true);
@@ -4320,10 +4361,10 @@ class MapStorage {
     return {active:data.active,payloads,settings:JSON.stringify(settingsOf(data))}
   }
   async write(snapshot){
-    const errors=[];
+    const errors=this.errors=new Map();
     for(const [key,payload] of snapshot.payloads){
       const old=this.entries.get(key);
-      if(old?.payload===payload)continue;
+      if(old?.payload===payload){this.recovered.delete(key);continue}
       const path=mapPath(key),revision=(old?.revision||0)+1;
       let next;
       try{
@@ -4338,9 +4379,9 @@ class MapStorage {
             const copy=await this.backup(next||payload,'lokal-'+key);
             this.recovered.set(key,recovery={payload,copy})
           }
-          errors.push(e.message+' Lokaler Stand gesichert unter '+recovery.copy)
+          errors.set(key,e.message+' Lokaler Stand gesichert unter '+recovery.copy)
         }catch(failure){
-          errors.push(e.message+' Keine Sicherung möglich. '+failure.message)
+          errors.set(key,e.message+' Keine Sicherung möglich. '+failure.message)
         }
       }
     }
@@ -4349,10 +4390,10 @@ class MapStorage {
       try{
         await this.replace(this.config,this.settingsRaw,next);
         this.settingsRaw=next;this.settings=snapshot.settings
-      }catch(e){errors.push('Einstellungen konnten nicht gespeichert werden. '+e.message)}
+      }catch(e){errors.set(null,'Einstellungen konnten nicht gespeichert werden. '+e.message)}
     }
     this.rememberDevice(snapshot.active,[...snapshot.payloads.keys()]);
-    if(errors.length)throw Error(errors.join('\n'))
+    if(errors.size)throw Error([...errors.values()].join('\n'))
   }
 }
 
@@ -4392,17 +4433,17 @@ class Karten extends Plugin {
     }})
   }
   onunload(){
-    this.stopped=true;for(const v of this.views())v.chat?.abort?.abort();clearTimeout(this.readTimer);this.incoming?.clear()
+    this.stopped=true;for(const v of this.views()){v.keepDraft();v.chat?.abort?.abort()}clearTimeout(this.readTimer);this.incoming?.clear()
   }
   views(){
     return (this.app.workspace.getLeavesOfType(TYPE)||[]).map(l=>l.view).filter(v=>v instanceof MapView&&v.area?.isConnected)
   }
   scheduleRead(delay=100){
-    if(this.stopped||this.readTimer||this.reading||!this.incoming.size)return;
+    if(this.stopped||this.readTimer||this.reading||this.resolving||!this.incoming.size)return;
     this.readTimer=setTimeout(()=>{this.readTimer=null;this.readChanges()},delay)
   }
   async readChanges(){
-    if(this.stopped||this.reading)return;
+    if(this.stopped||this.reading||this.resolving)return;
     this.reading=true;
     try{
       for(const path of [...this.incoming]){
@@ -4447,13 +4488,13 @@ class Karten extends Plugin {
       }
     }
   }
-  acceptMap(entry,path){
+  acceptMap(entry,path,reviewed=false){
     const {map,versions,revision,raw}=entry,key=map.id;
     const old=this.storage.entries.get(key);
     if(old?.raw===raw)return;
     const data=this.data,index=data.maps.findIndex(m=>m.id===key);
     if(index<0&&data.maps.some(m=>m.id.toLowerCase()===key.toLowerCase()))throw Error('Doppelte Karten-ID.');
-    if(index>=0){
+    if(index>=0&&!reviewed){
       const local=JSON.stringify({map:data.maps[index],versions:(data.versions||[]).filter(v=>v.map===key)});
       if(!old||local!==old.payload||this.storage.recovered.has(key))
         throw Error('Lokale Änderungen vorhanden. Beide Stände separat prüfen.');
@@ -4466,7 +4507,7 @@ class Karten extends Plugin {
     migrate(map);
     const payload=JSON.stringify({map,versions});
     const next={revision,raw,payload};
-    if(old?.payload===payload){this.storage.entries.set(key,next);return}
+    if(!reviewed&&old?.payload===payload){this.storage.entries.set(key,next);return}
     const previous=data.maps[index],prevVersions=data.versions;
     if(index<0)data.maps.push(map);else data.maps[index]=map;
     const history=[...(data.versions||[]).filter(v=>v.map!==key),...versions];
@@ -4493,6 +4534,61 @@ class Karten extends Plugin {
         }
       }
   }
+  localRecord(key){
+    if(this.stopped||this.writing||this.reading||this.views().some(v=>v.model||v.tracking||v.editing||
+      v.naming||v.busy||v.noteTimer||v.drawingFrame||v.playback||v.preview||v.binding||v.connect))
+      throw Error('Bitte die aktuelle Bearbeitung abschließen und den Vergleich erneut öffnen.');
+    const record=recordsOf(this.data).get(key);
+    if(!record)throw Error('Karte nicht mehr geöffnet.');
+    return JSON.stringify(record)
+  }
+  async previewConflict(key){
+    await this.pending;
+    const local=this.localRecord(key),entry=await this.storage.readOne(mapPath(key));
+    if(this.localRecord(key)!==local)throw Error('Die geöffnete Karte hat sich geändert. Bitte erneut vergleichen.');
+    if(this.storage.entries.get(key)?.raw===entry.raw)throw Error('Die Datei entspricht wieder dem letzten Stand. Bitte erneut speichern.');
+    return {key,local,entry}
+  }
+  async keepBoth({key,local,entry}){
+    if(this.resolving)throw Error('Eine Kopie wird bereits erstellt.');
+    this.resolving=true;
+    const path=mapPath(key),fork=id(),target=mapPath(fork);
+    const check=async()=>{
+      const disk=await this.storage.readOne(path);
+      if(disk.raw!==entry.raw||this.localRecord(key)!==local)
+        throw Error('Eine der Fassungen hat sich geändert. Bitte erneut vergleichen.');
+      return disk
+    };
+    let created=false;
+    try{
+      await check();
+      const record=JSON.parse(local);
+      function rekey(map){
+        map.id=fork;map.name+=' · lokale Kopie';
+        for(const n of map.nodes)if(n.linkedMap===key)n.linkedMap=fork
+      }
+      rekey(record.map);
+      for(const v of record.versions){v.map=fork;v.id=id();rekey(v.state)}
+      // Create and verify a separate file before retiring any local state.
+      const raw=encodeDocument(JSON.stringify(record),1);
+      await this.storage.create(target,raw);created=true;
+      const disk=await check();
+      this.acceptMap({...record,raw,revision:1},target);
+      this.acceptMap(disk,path,true);
+      this.storage.recovered.delete(key);this.readWarnings.delete(path);
+      if(this.storage.errors?.delete(key))this.storageStatus([...this.storage.errors.values()].join('\n')||null);
+      for(const v of this.views())v.updateStorageStatus();
+      new Notice('Die Vault-Datei ist geöffnet. „'+record.map.name+'“ findest du in der Kartenauswahl.')
+    }catch(error){
+      if(created){
+        this.incoming.add(target);
+        throw Error(error.message+' Die lokale Kopie liegt bereits unter '+target)
+      }
+      throw error
+    }finally{
+      this.resolving=false;this.scheduleRead()
+    }
+  }
   storageInfo(){
     const modal=new Modal(this.app),box=modal.contentEl;
     modal.setTitle('Kartenspeicher');
@@ -4504,7 +4600,17 @@ class Karten extends Plugin {
       const revision=this.storage.entries.get(m.id)?.revision;
       el(row,'strong',null,m.name+(active===m.id?' · geöffnet':''));
       el(row,'small',null,revision?'Stand '+revision:'Noch nicht gespeichert');
-      el(row,'code',null,mapPath(m.id))
+      el(row,'code',null,mapPath(m.id));
+      if(this.readWarnings.has(mapPath(m.id))||this.storage.recovered.has(m.id))btn(row,'Stände vergleichen',async()=>{
+        try{
+          const preview=await this.previewConflict(m.id),local=JSON.parse(preview.local),disk=preview.entry;
+          modal.close();
+          showComparison(this.app,local.map,disk.map,['Hier geöffnet','Datei im Vault'],{
+            detail:'Die Vault-Datei bleibt an ihrem Ort ('+disk.versions.length+' Versionen). Der geöffnete Stand wird als eigene Karte gesichert ('+local.versions.length+' Versionen). Beide verweisen auf dieselben Markdown-Seiten.',
+            run:()=>this.keepBoth(preview)
+          })
+        }catch(e){new Notice('Vergleich nicht möglich. '+e.message)}
+      })
     }
     el(box,'p',null,'Sicherungsordner im Vault');
     el(box,'code','storagepath',this.storage.base+'/recovery');

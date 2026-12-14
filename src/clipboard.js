@@ -14,6 +14,19 @@ module.exports=(Base,{Notice,id,title,items,defaults,clamp,pinPos,validateMap})=
         if(b.x>=r.x&&b.y>=r.y&&b.x+b.w<=r.x+r.w&&b.y+b.h<=r.y+r.h)keys.add(k)
     }
     if(!keys.size&&!frame)return;
+    // A folded branch is one visible unit. Its hidden captions stay inside
+    // this plugin, even when the user selects several branches at once.
+    const children=new Map(),branch=new Set();
+    for(const n of m.nodes){
+      if(n.fold&&keys.has(n.id))branch.add(n.id);
+      if(!n.parent)continue;
+      if(!children.has(n.parent))children.set(n.parent,[]);
+      children.get(n.parent).push(n.id)
+    }
+    const explicit=new Set(keys);
+    for(const parent of branch)for(const child of children.get(parent)||[]){
+      branch.add(child);keys.add(child)
+    }
     const nodes=m.nodes.filter(n=>keys.has(n.id));
     const edges=m.edges.filter(e=>keys.has(e.id)||(keys.has(e.a)&&keys.has(e.b)));
     for(const e of edges)keys.add(e.id);
@@ -25,7 +38,11 @@ module.exports=(Base,{Notice,id,title,items,defaults,clamp,pinPos,validateMap})=
     const ends=m.nodes.filter(n=>needed.has(n.id)&&!keys.has(n.id));
     const positions=new Map(pins.map(p=>[p.id,pinPos(p,this.rect,this.curves)]));
     const only=this.target;
-    const captions=only?[only.path?title(only):only.a?only.label||'Verbindung':only.text]:frame?[frame.name]:[...nodes.map(title),...edges.map(e=>e.label||'Verbindung'),...pins.map(p=>p.text),...frames.map(g=>g.name)];
+    const captions=only?[only.path?title(only):only.a?only.label||'Verbindung':only.text]:frame?[frame.name]:[
+      ...nodes.filter(n=>explicit.has(n.id)).map(title),
+      ...edges.filter(e=>explicit.has(e.id)||explicit.has(e.a)&&explicit.has(e.b)).map(e=>e.label||'Verbindung'),
+      ...pins.filter(p=>explicit.has(p.id)||explicit.has(p.anchor)).map(p=>p.text),
+      ...frames.filter(g=>g.keys.every(k=>explicit.has(k))).map(g=>g.name)];
     return structuredClone({token:id(),source:m.id,nodes,edges,pins,notes,frames,ends,positions,text:captions.join('\n')})
   }
   writeClip(event,clip){

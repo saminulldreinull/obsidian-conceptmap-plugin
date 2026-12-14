@@ -624,3 +624,32 @@
 .kk-root .kk-chatfooter .kk-context{justify-content:flex-start;min-width:0;overflow:hidden;flex-shrink:1;padding:4px 6px}
 .kk-root .kk-chatfooter .kk-btn.mod-cta{background:var(--ka);color:var(--kk-fg)}
 .kk-root .kk-privacy{padding:6px 14px 10px;font-size:11px}
+.kk-root .kk-savedtext:not([hidden]){flex:none;max-height:34%;overflow:auto;background:var(--ks);border-bottom:1px solid var(--kb);padding:6px 12px}
+.kk-root .kk-draftitem summary{cursor:pointer;color:var(--text-accent);padding:4px 0}
+.kk-root .kk-draftitem p{margin:4px 0;color:var(--km)}
+.kk-root textarea.kk-savedsource{width:100%;height:90px;font:12px/1.5 var(--font-monospace,monospace);user-select:text}
+.kk-root .kk-modelstatus .kk-btn{height:auto;padding:2px 6px;margin-left:6px;text-decoration:underline}
+.modal:has(.kk-compare){width:min(720px,94vw)}
+.kk-compare{display:flex;flex-direction:column;max-height:72vh;gap:10px;overflow:auto}
+.kk-compare .kk-comparepair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;overflow-wrap:anywhere}
+.kk-comparepanel svg{display:block;width:100%;height:clamp(62px,17vh,164px);margin-top:5px;border:1px solid var(--background-modifier-border);background:var(--background-secondary);border-radius:var(--radius-s,5px)}
+.kk-comparepanel svg :is(rect,path){stroke:var(--text-faint);stroke-width:1;vector-effect:non-scaling-stroke;fill:none}
+.kk-comparepanel svg .kk-block{fill:var(--background-primary)}
+.kk-comparepanel svg .kk-paperpin{fill:var(--text-muted)}
+.kk-comparepanel svg .kk-footprint{stroke-dasharray:3 3}
+.kk-comparepanel svg .kk-different{stroke:var(--interactive-accent);stroke-width:2}
+.kk-comparepanel svg .kk-traced{stroke:var(--text-normal);stroke-width:3}
+.kk-comparepanel svg rect.kk-traced{fill:var(--interactive-accent)}
+.kk-comparelist{flex:auto;min-height:60px;overflow:auto;overscroll-behavior:contain}
+.kk-comparediff{padding:9px 6px;border-bottom:1px solid var(--background-modifier-border);font-size:var(--font-ui-small);user-select:text;overflow-wrap:anywhere}
+.kk-comparediff:is(:hover,:focus-visible){background:var(--background-modifier-hover)}
+.kk-comparediff small,.kk-comparehint{display:block;color:var(--text-muted)}
+.kk-comparediff small{margin:5px 0 2px}
+.kk-comparediff span{white-space:pre-wrap}
+.kk-compare p{margin:0;font-size:var(--font-ui-small)}
+.kk-compare .kk-btn[hidden]{display:none}
+.kk-comparepanel polygon{fill:var(--text-faint)}
+.kk-comparepanel polygon.kk-different{fill:var(--interactive-accent)}
+.kk-comparepanel polygon.kk-traced{fill:var(--text-normal)}
+.kk-comparediff .kk-sample{display:inline-block;width:.92em;height:.92em;vertical-align:-.08em;border:1px solid var(--background-modifier-border);border-radius:3px;margin-right:6px}
+.kk-storageitem .kk-btn{justify-self:start}

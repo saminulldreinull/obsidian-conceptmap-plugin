@@ -1,4 +1,4 @@
-# Kartenspeicher in Konzeptkarten 0.18.0
+# Kartenspeicher in Konzeptkarten 0.19.0
 
 ## Was sich ändert
 
@@ -12,6 +12,7 @@ In der Befehlspalette öffnet **Konzeptkarten → Speicherstatus prüfen** eine 
 | Inhalte der Obsidian-Seiten und lokale Bilddateien | Bisherige Pfade im Vault |
 | Globale Vorlagen, Hilfslinien und Kennzeichnung des Speicherformats | .obsidian/plugins/konzeptkarten/data.json |
 | Zuletzt geöffnete Karte und lokale Reihenfolge | Gerätespeicher des Vaults in Obsidian |
+| Unterbrochene Textentwürfe | Lokaler Gerätespeicher des Vaults, ohne zusätzliche Verschlüsselung |
 | Original vor der Umstellung und lokale Notfallkopien | .obsidian/plugins/konzeptkarten/recovery/ |
 
 Bei einem eigenen Konfigurationsordner steht dessen Name anstelle von .obsidian. Eine Datensicherung muss den gesamten Vault mitsamt Medien, Karten und Konfiguration umfassen. Die automatische Sicherung der alten Sammeldatei enthält weder die eigentlichen Markdown-Seiten noch die Bilder.
@@ -33,7 +34,15 @@ Neu angelegte Karten erscheinen in der Auswahl. Bleibt ein Dateiereignis aus, ö
 
 **Speicher prüfen** zeigt den Fehler und gegebenenfalls den Sicherungspfad. Stimmt der lokale Dateistand vor dem Schreiben nicht mit dem eingelesenen Stand überein, bleibt die Datei auf dem Datenträger erhalten. Der Editor versucht, den eigenen Entwurf getrennt unter recovery/lokal-… zu sichern. Ist auch das nicht möglich, lass den Editor offen, stelle die Schreibbarkeit wieder her und wähle „Speichern erneut versuchen“.
 
-Bei einem Konflikt beide Fassungen vor einem Neustart außerhalb des Kartenordners sichern. Die zweite Fassung lässt sich in einer separaten Vault-Kopie unter dem ursprünglichen Dateinamen vergleichen. Keine der Fassungen ungeprüft über die andere kopieren. Eine fehlerhafte Einzeldatei wird mit Warnung übersprungen. Falls keine einzige Karte mehr lesbar ist, stoppt der Editor. Die Wiederherstellung aus einer Sicherung hat dann Vorrang.
+Bei zwei lesbaren Fassungen wähle vor einem Neustart **Stände vergleichen**. Links siehst du die geöffnete Karte, rechts den Stand der Vault-Datei. Die Skizzen vereinfachen Objektgrößen. Die Liste vergleicht den Karteninhalt, einschließlich Notes und Formatierungen. Sie vergleicht weder die Historien selbst noch Inhalte verknüpfter Dateien.
+
+**Beide behalten** legt die linke Fassung unter einer neuen Karten-ID samt eigenen Versionen ab. Die rechte Fassung bleibt unverändert im Vault und wird geöffnet. Eine laufende Bearbeitung oder eine weitere Änderung stoppt die Übernahme. Ist die Kopie schon erstellt, nennt die Meldung ihren Pfad. Kontrolliere die Kartenauswahl vor einem erneuten Versuch. Beide Karten verwenden weiter dieselben Markdown-Dateien und Medien. Eine automatische Zusammenführung findet nicht statt.
+
+Bei fehlenden oder unlesbaren Dateien zuerst alle verfügbaren Fassungen und Sicherungen separat sichern. Eine fehlerhafte Einzeldatei wird mit Warnung übersprungen. Falls keine einzige Karte mehr lesbar ist, stoppt der Editor. Die Wiederherstellung aus einer Sicherung hat dann Vorrang.
+
+## Lokale Textentwürfe
+
+Beim Schließen des Tabs, beim Entladen des Plugins und bei einem vom Fenster gemeldeten Seitenwechsel versucht das Plugin, geänderten Modelltext lokal zu sichern. Dieser Text kann die gesamte Karte einschließlich Notes enthalten. Er gehört weder zur Kartendatei noch zum regulären Vault-Backup. Entwürfe bleiben bis zur erfolgreichen Übernahme oder zum bewussten Verwerfen auf diesem Gerät. Es gibt keine garantierte Sicherung bei Absturz, Stromausfall oder vollem Gerätespeicher. Unbearbeitete KI-Vorschläge werden ausgelassen.
 
 ## Rückweg
 

@@ -103,6 +103,26 @@ async function run(){
   assert.equal(v.m.name,'Local');assert(b.readWarnings.has(file));await b.save();
   assert.equal(JSON.parse(s.files.get(file)).map.name,'Concurrent');
   assert.equal(JSON.parse(s.files.get(b.storage.recovered.get('politik').copy)).map.name,'Local');
+  const stale=await b.previewConflict('politik');
+  a.data.maps[0].name='Changed again';await a.save();
+  await assert.rejects(b.keepBoth(stale),/erneut vergleichen/);
+  const diskBefore=s.files.get(file);
+  const newer=await b.previewConflict('politik');
+  v.m.name='Local revision';await assert.rejects(b.keepBoth(newer),/erneut vergleichen/);
+  v.checkpoint('Eigene Version',v.m,true,true);
+  const created=b.storage.create.bind(b.storage);
+  b.storage.create=async()=>{throw Error('Disk full')};
+  await assert.rejects(b.keepBoth(await b.previewConflict('politik')),/Disk full/);
+  assert.equal(v.m.name,'Local revision');b.storage.create=created;
+  await b.keepBoth(await b.previewConflict('politik'));
+  assert.equal(v.m.name,'Changed again');assert.equal(v.undo.length,0);
+  assert(!b.storage.recovered.has('politik'));assert(!b.readWarnings.has(file));assert(!b.storageError);
+  const forkedMap=b.data.maps.find(m=>m.name==='Local revision · lokale Kopie');assert(forkedMap);
+  const version=b.data.versions.find(s=>s.map===forkedMap.id&&s.label==='Eigene Version');assert.equal(version.state.id,forkedMap.id);
+  await b.save();assert.equal(s.files.get(file),diskBefore);
+  const reopened=await device(s);
+  assert(reopened.data.maps.some(m=>m.id===forkedMap.id&&m.name===forkedMap.name));reopened.onunload();
+  console.log('PASS conflict: stale on disk, stale in editor, full disk, preserve both with history, unchanged original and restart');
   emit();b.onunload();a.onunload();assert.equal(b.incoming.size,0);
   await v.onClose();dom.window.close();
   console.log('PASS incoming: event during read, manual scan, divergent local edit, recovery and unload')

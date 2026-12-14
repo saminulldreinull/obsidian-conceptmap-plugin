@@ -26,7 +26,7 @@ async function apply(v,s){
   v.openModel(false);
   const draft=v.model;
   if(!draft){s.info='Editor ist belegt.';refresh(v,s);return}
-  draft.input.value=job.source;draft.refresh();
+  draft.generated=true;draft.input.value=job.source;draft.refresh();
   if(!draft.valid||draft.result.removed.length||draft.result.create.length!==job.files||draft.apply.disabled){
     v.leaveModel(true);s.info='Änderung konnte nicht erneut bestätigt werden.';v.openLab('ai');return
   }

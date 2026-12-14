@@ -1,6 +1,13 @@
-# Konzeptkarten 0.18.0
+# Konzeptkarten 0.19.0
 
 Obsidian-Plugin für Concept Maps mit Markdown-Knoten, frei formbaren Pfeilen, Notes, Haftnotizen und Präsentationen. Das Repository enthält den Plugin-Code, die Dokumentation und synthetische Testdaten. Die interaktiven Karten bleiben im jeweiligen Vault.
+
+## Neu in 0.19.0
+
+- **Versionshistorie** zeigt zwei Kartenstände nebeneinander. Wähle das Vergleichssymbol bei einer Version. Beim Überfahren oder Fokussieren eines Eintrags leuchtet das betroffene Objekt auf.
+- **Kartenspeicher** bietet bei abweichenden, lesbaren Fassungen einen Vergleich. **Beide behalten** erstellt eine eigene Karte mit dem lokalen Versionsverlauf und öffnet die Datei aus dem Vault.
+- **Texteditor** bietet unterbrochene Eingaben beim nächsten Öffnen auf demselben Gerät an. Die Wiederherstellung startet als Vorschau. Bei Fehlern springt **Zur Zeile** zur betroffenen Stelle.
+- **Ausschneiden** sichert vorab einen automatischen Stand. Eingeklappte Zweige behalten beim Ausschneiden, Kopieren und Duplizieren ihre Kinder.
 
 ## Neu in 0.18.0
 

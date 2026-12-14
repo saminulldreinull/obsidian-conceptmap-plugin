@@ -1,4 +1,4 @@
-# Konzeptlabor 0.18.0
+# Konzeptlabor 0.19.0
 
 Öffne über **⌘ P → Konzeptkarten: Karte öffnen** die interaktive Map. Du kannst auch links auf das Netzwerksymbol klicken. Die Datei *Beispiel.canvas* ist eine separate Momentaufnahme für den Standardeditor.
 
@@ -18,7 +18,7 @@ Mit **⌘ Enter** sendest du eine Nachricht. **Enter** erzeugt eine neue Zeile. 
 
 ## Ausschneiden, kopieren und einfügen
 
-Mit **⌘ X** schneidest du die Auswahl aus. Füge sie mit **⌘ V** oder per Rechtsklick und **Hier einfügen** wieder ein. Wenn du sie direkt auf derselben unveränderten Karte einfügst, bleiben auch Pfeile von und zu anderen Knoten erhalten. Auf einer anderen Karte oder nach Zwischenänderungen werden nur die ausgewählten Objekte und ihre internen Verbindungen eingefügt. Die Markdown-Seiten bleiben an ihrem Ort. Du kannst das Ausschneiden mit **⌘ Z** zurücknehmen. Füge die Auswahl vor dem Schließen des Vaults wieder ein.
+Mit **⌘ X** schneidest du die Auswahl aus. Füge sie mit **⌘ V** oder per Rechtsklick und **Hier einfügen** wieder ein. Wenn du sie direkt auf derselben unveränderten Karte einfügst, bleiben auch Pfeile von und zu anderen Knoten erhalten. Auf einer anderen Karte oder nach Zwischenänderungen werden nur die ausgewählten Objekte und ihre internen Verbindungen eingefügt. Die Markdown-Seiten bleiben an ihrem Ort. Du kannst das Ausschneiden mit **⌘ Z** zurücknehmen. Vor jedem erfolgreichen Ausschneiden entsteht eine Version **Vor Ausschneiden**. Die Versionshistorie behält die letzten zwölf automatischen Stände. Die Zwischenablage für vollständige Objekte endet mit dem Schließen des Vaults. Bei eingeklappten Eltern kommen die verborgenen Kinder samt internen Pfeilen und Notes mit.
 
 Klicke in die Karte. Mit **⌘ C** und **⌘ V** kopierst du die Auswahl auch zwischen Karten im geöffneten Vault. **⌘ D** dupliziert sie direkt. Unter Windows und Linux ersetzt Strg die Befehlstaste. Mit **⌘ Z** nimmst du den gesamten Einfügevorgang zurück.
 
@@ -58,9 +58,11 @@ sicht s = Einstieg | {"keys":["f"]}
 
 Eine gültige Texteingabe erscheint nach rund 130 ms als Vorschau. Nach weiteren 480 ms Ruhe speichert der Editor die Änderung. Bei neuen Markdown-Seiten wartet er rund 1,25 Sekunden. **⌘ Enter** speichert sofort. Während einer offenen Eingabe wartet die Mausbearbeitung. Entfernte Einträge brauchen eine Bestätigung. Bei Fehlern bleibt die letzte gültige Ansicht sichtbar. Zweimal **Esc** verwirft den ausstehenden Text. Bereits gespeicherte Änderungen kannst du in der Karte mit **⌘ Z** zurücknehmen.
 
-Für einen Versuch ohne automatische Speicherung klicke vor dem Tippen auf **Live**, um in den **Entwurf** zu wechseln. Dort schreibt erst **Übernehmen** oder **⌘ Enter**. Beim Schließen der Ansicht gehen ungespeicherte Eingaben verloren.
+Für einen Versuch ohne automatische Speicherung klicke vor dem Tippen auf **Live**, um in den **Entwurf** zu wechseln. Dort schreibt erst **Übernehmen** oder **⌘ Enter**. Bei einer fehlerhaften Eingabe markiert **Zur Zeile** die betreffende Zeile.
 
-Eingehende Kartendateien aktualisieren auch den geöffneten Live-Editor. Dafür muss ein externer Dienst die Dateien samt Markdown und Medien übertragen. Unfertige Texte bleiben lokal. Bei einem Konflikt den Text kopieren und beide Stände prüfen. Es gibt keine automatische Zusammenführung gleichzeitiger Änderungen.
+Beim Schließen eines Tabs versucht der Editor, offene Änderungen einschließlich ungültiger Eingaben lokal auf diesem Gerät zu sichern. Öffne **⇧ E**, klappe den datierten Entwurf auf und wähle **Als Vorschau öffnen**. Erst **Übernehmen** ändert die Karte. Hat sich die Ausgangskarte geändert, überträgst du passende Stellen mit **Text auswählen** manuell. **Verwerfen** erfordert zwei Klicks. Der lokale Speicher ist ohne zusätzliche Verschlüsselung. Bei einem Absturz oder vollem Speicher kann die Sicherung ausbleiben.
+
+Eingehende Kartendateien aktualisieren auch den geöffneten Live-Editor. Dafür muss ein externer Dienst die Dateien samt Markdown und Medien übertragen. Unfertige Texte bleiben lokal. Bei einem Konflikt den Text kopieren und beide Stände prüfen. Unter **Werkzeuge → Kartenspeicher → Stände vergleichen** kannst du zwei lesbare Kartenfassungen prüfen und **Beide behalten** wählen. Dabei bleiben verknüpfte Markdown-Dateien gemeinsam genutzt. Es gibt keine automatische Zusammenführung gleichzeitiger Änderungen.
 
 Neue Knoten verwenden vorhandene gleichnamige Seiten in Konzeptnotizen oder legen sie dort beim Übernehmen an. Die Dateien bleiben beim Entfernen von Knoten, beim Rückgängigmachen der Kartenänderung und bei einem späteren Speicherfehler im Vault. Das Textmodell wird beim Öffnen neu aus der Karte erzeugt.
 
@@ -124,7 +126,7 @@ Bei Knoten und Zetteln zeigt das Ausrichtungsmenü den Zeilenverlauf. Die Schrif
 | Fokusmodus | Markiere einen Knoten und drücke **Z**. Klicke oben auf **1 Ebene**, um auch Nachbarn zweiten Grades zu zeigen. Mit Esc kehrst du zur vorherigen Ansicht zurück. Verschieben und Löschen verändern auch im Fokus die eigentliche Karte. |
 | Referenzen | Markiere einen Knoten. **Werkzeuge → Referenzen** zeigt Vorkommen derselben Markdown-Seite und getrennt davon gleichnamige Knoten. Verknüpfe eine vorhandene Karte oder erstelle eine Detailkarte mit derselben Seite als Ausgangspunkt. Der kleine Pfeil am Knoten öffnet sie. Der Zurück-Pfeil oben stellt Auswahl und Ausschnitt wieder her. |
 | Formatvorlagen | Markiere einen gestalteten Knoten, Pfeil oder Zettel, benenne die Vorlage und drücke Enter. Wähle in einer beliebigen Karte ein oder mehrere Ziele aus und klicke die Vorlage an. Nur passende Objekttypen ändern sich. |
-| Versionshistorie | Benenne einen Stand und drücke Enter. **Als Kopie** öffnet eine eigene Karte. **Wiederherstellen** sichert den aktuellen Stand und lädt nach Bestätigung die gewählte Version. Vor der ersten Änderung und frühestens zehn Minuten später bei der nächsten Änderung entsteht eine automatische Version. Pro Karte bleiben zwölf automatische und alle manuell gesicherten Versionen erhalten. |
+| Versionshistorie | Benenne einen Stand und drücke Enter. **Mit aktueller Karte vergleichen** zeigt zwei schematische Ansichten im selben Maßstab. Gehe mit Tab oder der Maus durch die Unterschiede. **Als Kopie** öffnet eine eigene Karte. **Wiederherstellen** sichert den aktuellen Stand und lädt nach Bestätigung die gewählte Version. Vor der ersten Änderung und frühestens zehn Minuten später bei der nächsten Änderung entsteht eine automatische Version. Pro Karte bleiben zwölf automatische und alle manuell gesicherten Versionen erhalten. |
 | Präsentation | Öffne oben das Präsentationssymbol. Speichere eine Auswahl, die den Objekten folgt, oder einen festen Bildausschnitt. Sortiere die Ansichten mit ↑ und ↓ in der Liste. Mit F5 oder **Präsentation starten** geht es los. Für vorbereitete Ausschnitte wähle Kartentour. Für den automatischen Aufbau wähle Kino oder Kapitel. Mit ← und → wechselst du die Ansicht, mit Esc kehrst du zurück. |
 
 Kartenstände enthalten Layout, Verbindungen, Notes, Zettel, Frames, Kartenverweise und Präsentationsansichten. Sie sichern keine Markdown-Inhalte, anderen Karten oder globalen Vorlagen. Die Versionen liegen mit der jeweiligen Karte im Ordner **Konzeptkarten**. Sichere den Vault einschließlich dieser Datei zusätzlich separat. Der Export als .canvas bleibt eine Momentaufnahme. Freie Frames werden zu benannten Gruppen im Export. Die feste Gruppenzugehörigkeit, Kartenverweise, Präsentationen und Versionen bleiben im Konzeptkarten-Editor.

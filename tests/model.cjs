@@ -13,14 +13,14 @@ const mock=async({main,data})=>{
 const files=new Map();
 class TFile{constructor(path,body){this.path=path;this.body=body;this.extension=path.split('.').pop()}}
 class ItemView{registerDomEvent(t,k,f,c){t.addEventListener(k,f,c)} constructor(leaf){this.navigation=true;this.contentEl=document.querySelector('main');this.app=leaf.app}}
-class Modal{constructor(app){this.app=app;this.contentEl=document.createElement('div')}setTitle(){}open(){document.body.prepend(this.contentEl);this.onOpen()}close(){this.contentEl.remove();this.onClose()}}
+class Modal{constructor(app){this.app=app;this.contentEl=document.createElement('div')}setTitle(){}open(){document.body.prepend(this.contentEl);this.onOpen?.()}close(){this.contentEl.remove();this.onClose?.()}}
 class Plugin{constructor(){this.app=app}async loadData(){return data}async saveData(d){window.saved=d}registerView(k,f){this.factory=f}registerEvent(){}addRibbonIcon(){}addCommand(){}}
 const lib={TFile,ItemView,Modal,Plugin,FuzzySuggestModal:Modal,Notice:class{constructor(m){window.notice=m}}};
 const app={vault:{on(){},read:async f=>f.body,process:async(f,fn)=>f.body=fn(f.body),getAbstractFileByPath:p=>files.get(p),createFolder:async p=>files.set(p,{}),create:async(p,b)=>{if(files.has(p))throw Error('existing file');let f=new TFile(p,b);files.set(p,f);return f}},fileManager:{generateMarkdownLink:f=>'[['+f.path.split('/').pop().slice(0,-3)+']]'},workspace:{getLeaf:()=>({openFile:f=>window.last=f})}};
 for(const n of data.maps[0].nodes)files.set(n.path,new TFile(n.path,'# '+n.path));
 require('./vault.js').install(app,data,window);
 window.files=files;
-let module={};new Function('module','require',main)(module,()=>lib);
+let module={};new Function('module','require',main)(module,k=>k==='node:crypto'?require(k):lib);
 return (async()=>{const p=new module.exports();await p.onload();window.v=p.factory({app});await window.v.onOpen()})();
 
 };
@@ -201,7 +201,17 @@ assert.equal(v.m.nodes[0].id,'x');assert.equal(v.m.edges[0].id,'e');assert.equal
 assert.equal(v.m.pins[0].anchor,'e');assert.equal(v.m.notes[0].anchor,'e');assert.equal(v.m.frames.length,2);
 v.restore(v.undo,v.redo);assert.equal(v.m.nodes.length,1);
 v.restore(v.undo,v.redo);assert.equal(JSON.stringify(v.m),initialMap);
+v.m.nodes[0].fold=true;v.draw();v.select(v.m.nodes[0]);
+assert(event('cut').defaultPrevented);assert.equal(v.m.nodes.length,0);
+assert.equal(clipboard.get('text/plain'),'Eins');assert(!JSON.stringify([...clipboard]).includes('Merken'));
+assert(event('paste').defaultPrevented);assert.equal(v.m.nodes[1].parent,'x');
+assert.equal(v.m.pins[0].anchor,'e');assert.equal(v.m.notes[0].anchor,'e');
+v.restore(v.undo,v.redo);v.restore(v.undo,v.redo);delete v.m.nodes[0].fold;v.draw();
+assert.equal(JSON.stringify(v.m),initialMap);
+console.log('PASS folded branch: move hidden children with their notes and connections without exporting captions');
 v.visitFrame(v.m.frames[0]);assert(event('cut').defaultPrevented);
+assert.equal(v.p.data.versions[0].label,'Vor Ausschneiden');
+assert(v.p.data.versions[0].state.frames.length);
 for(const k of ['nodes','edges','pins','notes','frames'])assert.equal(v.m[k].length,0);
 v.pasteClip(v.p.clip,false,{x:200,y:220});
 assert.equal(v.m.frames[0].area.x,200);assert.equal(v.m.nodes[0].x,215);assert.equal(v.m.pins[0].x,12);
@@ -260,5 +270,43 @@ v.leaveModel();v.leaveModel();assert.equal(v.m.nodes.length,2);
 live.mode.click();assert(v.model&&!v.live);v.model.mode.click();assert(!v.model&&v.live);v.leaveModel();
 console.log('PASS live: keyboard open, automatic save, caret, real drag, inline rename, invalid input, explicit removal, preview switch');
 
+const interrupted=()=>{
+  v.openModel(true);
+  const x=v.live,invalid=x.text+'\nkaputt -> fehlt';
+  x.input.value=invalid;x.input.oninput();x.refresh();
+  x.pane.querySelector('.kk-modelstatus button').click();
+  assert.equal(x.input.value.slice(x.input.selectionStart,x.input.selectionEnd),'kaputt -> fehlt');
+  window.dispatchEvent(new window.Event('pagehide'));
+  window.dispatchEvent(new window.Event('pagehide'));
+  v.leaveModel(true,true);return invalid
+};
+const draftBtn=caption=>[...document.querySelectorAll('.kk-draftitem button')].find(b=>b.textContent===caption);
+const originalMap=JSON.stringify(v.m),invalidDraft=interrupted();
+v.openModel(true);assert.equal(document.querySelectorAll('.kk-draftitem').length,1);
+draftBtn('Als Vorschau öffnen').click();assert(v.model&&!v.live);
+assert.equal(v.model.input.value,invalidDraft);assert(!v.model.valid);
+assert.equal(JSON.stringify(v.model.base),originalMap);
+v.model.input.value=v.model.text.replace(' = Maus',' = Wieder da');v.model.input.oninput();
+await v.applyModel();assert.equal(v.m.nodes[0].alias,'Wieder da');
+v.openModel(true);assert(!draftBtn('Verwerfen'));v.leaveModel();
+interrupted();v.m.name+=' neu';v.save();await v.p.pending;
+v.openModel(true);assert(!draftBtn('Als Vorschau öffnen'));assert(draftBtn('Text auswählen'));
+draftBtn('Verwerfen').click();draftBtn('Wirklich verwerfen?').click();
+assert(!draftBtn('Verwerfen'));v.leaveModel();
+console.log('PASS draft recovery: line selection, interruption, deduplication, protected preview, save, stale text only and discard');
+const previous=structuredClone(v.m);
+previous.nodes[0].x-=50;previous.nodes[0].alias='Vorher';
+previous.edges=[{id:'p',a:previous.nodes[0].id,b:previous.nodes[1].id,label:'Zusammenhang'}];
+previous.pins=[{id:'sticky',anchor:'p',text:'Merken',x:0,y:42}];
+v.checkpoint('Vergleich',previous);v.openLab('versions');
+const present=JSON.stringify(v.p.data);
+document.querySelector('[aria-label="Mit aktueller Karte vergleichen"]').click();
+const dialog=document.querySelector('.kk-compare');
+assert.equal(dialog.querySelectorAll('svg').length,2);assert(dialog.querySelector('polygon'));
+assert(dialog.textContent.includes('Vorher')&&dialog.textContent.includes('Position')&&dialog.textContent.includes('Merken'));
+assert(!/NaN|undefined/.test(dialog.innerHTML));
+dialog.querySelector('.kk-comparediff').focus();assert(dialog.querySelector('.kk-traced'));
+assert.equal(JSON.stringify(v.p.data),present);dialog.remove();v.openLab(null);
+console.log('PASS compare: paired diagrams, object labels, position, connection, anchored sticky, keyboard highlight and no writes');
 assert.deepEqual(errors,[]);await v.onClose();dom.window.close();
 })().catch(err=>{console.error(err);process.exitCode=1})
