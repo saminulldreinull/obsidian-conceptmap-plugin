@@ -29,7 +29,8 @@ function run(bin,args,cwd,signal,input='',timeout=120000){
     child.stdin.on('error',()=>{});
     child.on('close',code=>{
       if(signal.aborted)return reject(Error('Abgebrochen.'));
-      if(code!==0||text.length>=200000)return reject(Error(/unknown feature|unexpected argument/i.test(error)?
+      if(code!==0||text.length>=200000)return reject(Error(/operation not permitted|permission denied/i.test(error)?
+        'Codex fehlen lokale Ausführungsrechte. Prüfe die App-Berechtigungen oder wähle den API-Modus.':/unknown feature|unexpected argument/i.test(error)?
         'Bitte Codex aktualisieren. Benötigte Schutzoptionen fehlen.':'Codex konnte die Anfrage nicht abschließen. Anmeldung, Verbindung und Nutzungslimit prüfen.'));
       resolve(args[0]==='login'?text+error:text.trim())
     });

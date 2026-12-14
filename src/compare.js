@@ -1,7 +1,7 @@
 'use strict';
 // Read-only comparison. Match persistent IDs, never titles or array positions.
-const groups={nodes:'Knoten',edges:'Verbindung',pins:'Haftnotiz',notes:'Note',frames:'Frame',shots:'Ansicht'};
-const fields={name:'Name',alias:'Titel',label:'Beschriftung',body:'Text',text:'Text',title:'Titel',path:'Seite',image:'Bild',
+const groups={comments:'Kommentar',reminders:'Erinnerung',nodes:'Knoten',edges:'Verbindung',pins:'Haftnotiz',notes:'Note',frames:'Frame',shots:'Ansicht'};
+const fields={author:'Name',done:'Erledigt',due:'Fällig',name:'Name',alias:'Titel',label:'Beschriftung',body:'Text',text:'Text',title:'Titel',path:'Seite',image:'Bild',
   style:'Stil',theme:'Design',parent:'Übergeordnet',tree:'Hierarchie',area:'Fläche',bounds:'Ausschnitt',keys:'Auswahl',
   anchor:'Anker',a:'Quelle',b:'Ziel',fold:'Eingeklappt',closed:'Eingeklappt',linkedMap:'Kartenverweis',at:'Textposition',
   c1:'Kurve',c2:'Kurve',startPort:'Startpunkt',endPort:'Endpunkt',autoLayout:'Automatisch anordnen',side:'Seite',
@@ -25,6 +25,7 @@ function differences(a,b,{title,noteText,styleFor}){
     const v=o[k];
     if(k==='position')return [o.x,o.y].map(n=>Number.isFinite(n)?Math.round(n*100)/100:'–').join(', ');
     if(v==null||v==='')return '–';
+    if(k==='due'||k==='at'&&typeof v==='number'&&v>1000000)return new Date(v).toLocaleString('de-DE');
     if(k==='body')return noteText(v,true);
     if(k==='ends')return ({both:'↔ Beide',start:'← Anfang',end:'→ Ende',none:'— Ohne Spitze'})[v]||v;
     if(k==='dash')return ({solid:'Durchgezogen',dash:'Gestrichelt',dot:'Gepunktet'})[v]||v;
@@ -55,7 +56,7 @@ function differences(a,b,{title,noteText,styleFor}){
             const label=({bg:'Fläche',fg:'Schriftfarbe',border:'Linie',dash:'Strich',ends:'Pfeilrichtung',width:'Breite',size:'Schriftgröße',span:'Breite',bold:'Fett',italic:'Kursiv',align:'Ausrichtung'})[prop]||prop;
             changes.push([label,describe(l.style,prop,left),describe(r.style,prop,right)])
           }
-        }else changes.push([k==='position'?'Position':fields[k]||k,x===y?'Abweichend · '+x:x,y])
+        }else changes.push([k==='position'?'Position':k==='at'&&type==='comments'?'Zeitpunkt':fields[k]||k,x===y?'Abweichend · '+x:x,y])
       }
     }
     if(changes.length)rows.push({id:type==='notes'?(r||l).anchor:id,type,name,changes})

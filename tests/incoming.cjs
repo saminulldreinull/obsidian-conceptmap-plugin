@@ -29,6 +29,22 @@ async function run(){
   const dom=new JSDOM('<main></main>');
   global.window=dom.window;global.document=window.document;
   Object.defineProperties(window.HTMLElement.prototype,{clientWidth:{get(){return 1180}},clientHeight:{get(){return 610}}});
+  // Real watcher path after two editors have saved independently from one baseline.
+  const source=disk(demo),left=await device(source),deviceB=await device(source);
+  const base=source.files.get(file);
+  left.data.maps[0].nodes[0].x+=49;
+  const x=left.data.maps[0].nodes[0].x;await left.save();
+  const remote=source.files.get(file);
+  source.files.set(file,base);
+  deviceB.data.maps[0].nodes[1].y+=33;
+  const y=deviceB.data.maps[0].nodes[1].y;await deviceB.save();
+  source.files.set(file,remote);deviceB.events.modify({path:file});await deviceB.readChanges();
+  const accepted=JSON.parse(source.files.get(file));
+  assert.equal(accepted.map.nodes[0].x,x);assert.equal(accepted.map.nodes[1].y,y);
+  assert(!deviceB.readWarnings.size);left.events.modify({path:file});await left.readChanges();
+  assert.equal(left.data.maps[0].nodes[1].y,y);assert(!left.readWarnings.size);
+  left.onunload();deviceB.onunload();
+  console.log('PASS watcher reconciliation: two independent sibling revisions, preserved positions, convergence');
   const s=disk(demo),a=await device(s),b=await device(s);
   const emit=(key='modify',p=file)=>b.events[key]({path:p});
   const flush=async()=>{clearTimeout(b.readTimer);b.readTimer=null;await b.readChanges()};

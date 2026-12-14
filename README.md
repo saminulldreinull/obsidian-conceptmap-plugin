@@ -1,6 +1,15 @@
-# Konzeptkarten 0.19.0
+# Konzeptkarten 0.20.0
 
 Obsidian-Plugin für Concept Maps mit Markdown-Knoten, frei formbaren Pfeilen, Notes, Haftnotizen und Präsentationen. Das Repository enthält den Plugin-Code, die Dokumentation und synthetische Testdaten. Die interaktiven Karten bleiben im jeweiligen Vault.
+
+## Neu in 0.20.0
+
+- **Import & Export** übernimmt MindMup v3 und erstellt native Canvas-Dateien, SVG, PNG und einseitige Bild-PDFs.
+- **⌘ K** öffnet die Befehlsauswahl. **⌘ Enter** schließt eine bearbeitete Note ab. **⇧ Ziehen** bewegt einen Elternknoten einzeln.
+- **Werkzeuge** bietet eine Präsentationsprüfung, Kommentare mit Namen und Zeitpunkt, Termine und eine abschaltbare Detailreduktion beim Zoomen. Das Layout gruppiert verbundene Bereiche.
+- **Kartenchat** arbeitet mit der Karte oder der Auswahl. Weitere Karten und native Canvas-Dateien liefern bei Bedarf schreibgeschützten Kontext.
+- **Feedback im Browser** exportiert eine verschlüsselte Offline-Kopie für Gäste. Antworten werden nach Prüfung als Gastkommentare importiert.
+- Der Editor kann Änderungen an getrennten Objekten mit gemeinsamer Basis zusammenführen. Der Dateitransport zwischen Geräten bleibt Aufgabe eines separaten Dienstes.
 
 ## Neu in 0.19.0
 
@@ -45,7 +54,7 @@ Die Oberfläche folgt dem Obsidian-Akzent. Das Punktraster passt sich dem Zoom a
 
 ## Neu in 0.12.0
 
-Offene Karten übernehmen neue Dateistände direkt im Editor. Während Eingaben, Ziehen und Präsentationen wartet die Aktualisierung. Bei widersprüchlichen Revisionen warnt der Editor und versucht, den bisherigen Stand separat zu sichern. **Kartendateien erneut prüfen** startet einen manuellen Abgleich. Transport zwischen Geräten und das Zusammenführen gleichzeitiger Änderungen sind weiterhin offen. Das Plugin ist für Obsidian Desktop freigegeben.
+Offene Karten übernehmen neue Dateistände direkt im Editor. Während Eingaben, Ziehen und Präsentationen wartet die Aktualisierung. Bei widersprüchlichen Revisionen warnt der Editor und versucht, den bisherigen Stand separat zu sichern. **Kartendateien erneut prüfen** startet einen manuellen Abgleich. Details zum aktuellen Abgleich stehen im Abschnitt Kartenspeicher. Das Plugin ist für Obsidian Desktop freigegeben.
 
 ## Installation und Aktualisierung
 

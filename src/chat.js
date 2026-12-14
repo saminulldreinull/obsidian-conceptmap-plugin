@@ -1,5 +1,6 @@
 'use strict';
 const actions=require('./actions');
+const contextOf=require('./context');
 const providers=require('./providers');
 function chatState(v){
   if(v.chat?.id!==v.m.id){
@@ -19,7 +20,7 @@ function canUse(v,s){
 }
 async function apply(v,s){
   const job=s.pending;
-  if(!job||!canUse(v,s)||job.before!==JSON.stringify(v.m)||s.mode==='read'){
+  if(!job||!canUse(v,s)||job.before!==JSON.stringify(v.m)||job.scope!==contextOf.scope(v,s)||s.mode==='read'){
     s.pending=null;s.info='Karte oder Modus geändert. Bitte neu anfragen.';refresh(v,s);return
   }
   s.pending=null;
@@ -40,21 +41,28 @@ async function apply(v,s){
 async function ask(v,s,{modelSource,compileModel},transport=providers){
   if(!canUse(v,s)||s.abort||!s.question.trim())return;
   const controller=s.abort=new AbortController(),mode=s.mode,before=JSON.stringify(v.m);
-  const session=modelSource(structuredClone(v.m)),question=s.question.trim();
-  const map=actions.context(session.base,session,v.pickedKeys(),s.include);
+  const question=s.question.trim(),scope=contextOf.scope(v,s);
   s.info='';s.pending=null;
   try{
+    const session=modelSource(structuredClone(v.m));
+    const map=contextOf.current(v,s,session);
+    if(s.extra?.length)map.references=await contextOf.extras(v,s,modelSource);
+    if(!canUse(v,s)||scope!==contextOf.scope(v,s)||controller.signal.aborted)throw Error('Kontext geändert. Bitte neu senden.');
+    if(scope!==s.lastScope){s.messages=[];s.lastScope=scope}
     const prompt=actions.prompt(map,s.messages,question,mode);
     s.question='';s.messages.push({role:'user',text:question});refresh(v,s);
     const raw=s.service==='api'?await transport.api(prompt,controller.signal,s.secret,s.model):await transport.codex(prompt,controller.signal);
     if(v.chat!==s||controller.signal.aborted)return;
+    if(scope!==contextOf.scope(v,s))throw Error('Auswahl geändert. Bitte erneut anfragen.');
     const {answer,changes}=actions.parse(raw,mode);
     s.messages.push({role:'assistant',text:answer});
     if(s.messages.length>40)s.messages.splice(0,s.messages.length-40);
     if(changes.length){
       if(mode!==s.mode||JSON.stringify(v.m)!==before)throw Error('Karte oder Modus geändert. Bitte neu anfragen.');
+      if(s.only&&v.m.autoLayout&&changes.some(a=>a?.op==='node'))throw Error('Neue Knoten würden die ganze Karte anordnen. Automatik ausschalten oder ganze Karte wählen.');
       if(!s.include&&changes.some(a=>session.index.get(a?.id)?.kind==='pins'))throw Error('Haftnotizen sind ausgeblendet.');
-      s.pending={...actions.plan(session,changes,compileModel,v.app.vault),before};
+      contextOf.validateTargets(map,changes);
+      s.pending={...actions.plan(session,changes,compileModel,v.app.vault),before,scope};
       if(mode==='edit'&&canUse(v,s))await apply(v,s)
     }
   }catch(e){
@@ -108,17 +116,26 @@ function renderChat(v,body,api){
     },'Lokale Codex-Anmeldung prüfen · keine Karte senden');
     check.disabled=busy
   }
+  contextOf.options(v,s,options,api,()=>{s.messages=[];s.pending=null;s.info='';refresh(v,s)});
   const include=el(options,'label','chatcheck'),box=el(include,'input');box.type='checkbox';box.checked=s.include;box.disabled=busy;
   el(include,'span',null,'Notes und Haftnotizen mitsenden');
   box.onchange=()=>{s.include=box.checked;s.messages=[];s.pending=null;s.info='';refresh(v,s)};
-  el(options,'small','chathelp','OpenAI erhält den Kartennamen, alle Knotentitel und Positionen, Beziehungen, Frame-Namen und die letzten Nachrichten. Seiteninhalte und Bilddateien bleiben lokal.');
+  el(options,'small','chathelp','OpenAI erhält Titel, Positionen, Beziehungen und den letzten Verlauf im gewählten Umfang. Zusatzkarten und Canvas-Texte sind nur zum Lesen. Markdown-Dateien und Bilder bleiben lokal.');
   const thread=el(body,'div','chatlog');thread.setAttribute('role','log');
+  if(s.only)el(thread,'small','chathelp','Bei einer neuen Auswahl beginnt ein neuer Verlauf.');
   if(s.mode==='edit')el(thread,'p','caution','Änderungen werden direkt gespeichert. Neue Knoten legen Markdown-Seiten an.');
   if(!s.messages.length){
     el(thread,'strong','chattitle',v.m.name);
     el(thread,'p','chathelp',s.mode==='read'?'Was möchtest du über diese Karte wissen?':s.mode==='review'?'Beschreibe deine Idee. Prüfe den Vorschlag vor dem Übernehmen.':'Was möchtest du ändern?')
   }
-  for(const entry of s.messages)el(thread,'div',entry.role==='user'?'fromme':'fromai',entry.text);
+  for(const entry of s.messages){
+    const row=el(thread,'div',entry.role==='user'?'fromme':'fromai',entry.text);
+    if(entry.role==='assistant')iconButton(row,'copy','Antwort kopieren',async e=>{
+      const button=e.currentTarget;
+      try{await row.ownerDocument.defaultView.navigator.clipboard.writeText(entry.text);button.setAttribute('aria-label','Kopiert');button.title='Kopiert'}
+      catch{s.info='Bitte Text markieren und kopieren.';refresh(v,s)}
+    },null,true)
+  }
   if(s.pending){
     const proposal=el(thread,'div','proposal');
     el(proposal,'strong',null,s.pending.files?'Vorschlag · '+s.pending.files+(s.pending.files===1?' neue Seite':' neue Seiten'):'Vorschlag');
@@ -134,7 +151,7 @@ function renderChat(v,body,api){
   input.value=s.question;input.rows=2;input.maxLength=5000;
   const bar=el(compose,'div','chatfooter');
   const label=s.service==='api'?'OpenAI API':'ChatGPT';
-  const context=btn(bar,label+' · Karte'+(s.include?' und Notes':''),()=>settings.click(),'Anbieter und gesendete Inhalte ansehen');
+  const context=btn(bar,label+(s.only?' · Auswahl ('+v.pickedKeys().size+')':' · Karte')+(s.include?' und Notes':'')+(s.comments?' und Kommentare':'')+(s.extra?.length?' +'+s.extra.length:''),()=>settings.click(),'Anbieter und gesendete Inhalte ansehen');
   context.classList.add('kk-context');
   el(bar,'div','spacer');
   iconButton(bar,'trash-2','Chat und API-Key leeren',()=>{v.chat=null;refresh(v,chatState(v))},null,true).disabled=busy;

@@ -1,4 +1,4 @@
-# Kartenspeicher in Konzeptkarten 0.19.0
+# Kartenspeicher in Konzeptkarten 0.20.0
 
 ## Was sich ändert
 
@@ -23,6 +23,12 @@ Wenn ein anderer Editor oder ein Sync-Dienst eine neuere Kartendatei in den Vaul
 
 Neu angelegte Karten erscheinen in der Auswahl. Bleibt ein Dateiereignis aus, öffne die Befehlspalette und wähle **Konzeptkarten → Kartendateien erneut prüfen**. Bei einer fehlenden oder beschädigten Datei, einer älteren Revision oder einer abweichenden Fassung mit gleicher Revision bleibt die bisherige Ansicht erhalten. Wenn möglich, legt das Plugin den zuvor eingelesenen Stand einmalig unter `recovery/vor-abweichung-…` ab. Beim nächsten Start zählt die Datei im Vault. Sichere deshalb vor dem Schließen beide Fassungen, wenn eine Warnung erscheint.
 
+## Abgleich getrennter Änderungen
+
+Neue Schreibvorgänge führen eine begrenzte Liste von SHA-256-Prüfsummen früherer Dateistände mit. Diese dient der Zuordnung, nicht der Authentifizierung. Der Editor vergleicht bei einem eingehenden Stand den gemeinsamen Ausgangszustand mit beiden Fassungen. Die unmittelbar vorherige eigene Fassung bleibt dafür während der Sitzung im Speicher. Bei zwei unabhängig bearbeiteten Objekten kann der Editor eine gemeinsame Revision erzeugen. Vor dem Schreiben prüft er den gelesenen Dateitext erneut.
+
+Das gilt für Kartendateien mit bekannten IDs, etwa für zwei verschiedene Knoten. Abweichungen am selben Objekt, konkurrierende Reihenfolgen, unklare Abstammung oder nicht auflösbare Verweise erfordern eine Prüfung. Nach dem Neustart kann die gemeinsame Basis fehlen. Der Mechanismus verarbeitet den regulären Dateipfad, keine beliebig benannten Konfliktkopien eines Sync-Anbieters. Er bietet keinen Buchstabenabgleich in Markdown-Dateien und ersetzt weder ein Backup noch einen Übertragungsdienst.
+
 ## Sichere Umstellung
 
 1. Obsidian ab Version 1.8.7 verwenden. Vor dem Update einen vollständigen, überprüften Vault-Stand sichern. Einen laufenden Abgleich während einer Migration pausieren. Die Umstellung zunächst auf einem Gerät durchführen.
@@ -36,7 +42,7 @@ Neu angelegte Karten erscheinen in der Auswahl. Bleibt ein Dateiereignis aus, ö
 
 Bei zwei lesbaren Fassungen wähle vor einem Neustart **Stände vergleichen**. Links siehst du die geöffnete Karte, rechts den Stand der Vault-Datei. Die Skizzen vereinfachen Objektgrößen. Die Liste vergleicht den Karteninhalt, einschließlich Notes und Formatierungen. Sie vergleicht weder die Historien selbst noch Inhalte verknüpfter Dateien.
 
-**Beide behalten** legt die linke Fassung unter einer neuen Karten-ID samt eigenen Versionen ab. Die rechte Fassung bleibt unverändert im Vault und wird geöffnet. Eine laufende Bearbeitung oder eine weitere Änderung stoppt die Übernahme. Ist die Kopie schon erstellt, nennt die Meldung ihren Pfad. Kontrolliere die Kartenauswahl vor einem erneuten Versuch. Beide Karten verwenden weiter dieselben Markdown-Dateien und Medien. Eine automatische Zusammenführung findet nicht statt.
+**Beide behalten** legt die linke Fassung unter einer neuen Karten-ID samt eigenen Versionen ab. Die rechte Fassung bleibt unverändert im Vault und wird geöffnet. Eine laufende Bearbeitung oder eine weitere Änderung stoppt die Übernahme. Ist die Kopie schon erstellt, nennt die Meldung ihren Pfad. Kontrolliere die Kartenauswahl vor einem erneuten Versuch. Beide Karten verwenden weiter dieselben Markdown-Dateien und Medien. Bei dieser manuellen Auswahl werden die Fassungen getrennt erhalten.
 
 Bei fehlenden oder unlesbaren Dateien zuerst alle verfügbaren Fassungen und Sicherungen separat sichern. Eine fehlerhafte Einzeldatei wird mit Warnung übersprungen. Falls keine einzige Karte mehr lesbar ist, stoppt der Editor. Die Wiederherstellung aus einer Sicherung hat dann Vorrang.
 

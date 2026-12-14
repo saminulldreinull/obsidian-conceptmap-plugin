@@ -3,6 +3,7 @@ const {Plugin, ItemView, FuzzySuggestModal, Modal, Notice, TFile, setIcon, Scope
 const gridMenu=require('./grid');
 const drafts=require('./drafts');
 const comparison=require('./compare');
+const reconciliation=require('./merge');
 function showComparison(app,left,right,labels,action){
   const api={Modal,el,svg,btn,paths,pinPos,styleFor,title,noteText,tipAngles};
   return comparison.show(app,structuredClone(left),structuredClone(right),labels,api,action)
@@ -127,28 +128,13 @@ function remove(m,t,rect,curves){
     Object.assign(p,pinPos(p,rect,curves));delete p.anchor;
   }
 }
-function layout(m){
-  const step=Math.max(DX,...m.nodes.map(n=>styleFor(m,n).span+170));
-  let base=0;
-  for(const root of m.nodes.filter(n=>!n.parent)){
-    const stacks=[[],[]];let y=base;
-    function put(n,level,side){
-      const kids=m.nodes.filter(o=>o.parent===n.id);
-      n.x=level*step*side;n.side=side;
-      if(kids.length){
-        for(const child of kids)put(child,level+1,side);
-        n.y=Math.round((kids[0].y+kids.at(-1).y)/2);
-      }else{n.y=y;y+=n.image?Math.max(260,styleFor(m,n).span*.68+110):190}
-    }
-    const ends=[];
-    for(const [i,side] of [-1,1].entries()){
-      y=base;stacks[i]=m.nodes.filter(o=>o.parent===root.id&&(o.side||1)===side);
-      for(const child of stacks[i])put(child,1,side);ends.push(y)
-    }
-    root.x=0;root.y=base+Math.max(0,Math.max(...ends)-base-190)/2;
-    base=Math.max(...ends,base+190)+70;
-  }
-}
+const planning=require('./layout');
+const output=require('./output');
+const guest=require('./guest');
+const discussion=require('./discussion');
+const mindmup=require('./mindmup');
+function layout(m,rect){planning.arrange(m,styleFor,title,rect)}
+function kit(){return {el,btn,id,iconButton,title,noteTitle,styleFor,surfaceFor,tipAngles,mediaPath,Modal,Notice,validateMap}}
 function add(m,path,parent,near,direction=1){
   const side=near?.side||direction;
   const n={id:id(),path,side,x:parent?parent.x+side*Math.max(DX,styleFor(m,parent).span+175):0,y:near?near.y+DY:parent?.y||0};
@@ -167,6 +153,8 @@ function nativeCanvas(m,live=new Map()){
   });
   for(const t of m.pins){
     const p=pinPos(t,rect,curves),s=styleFor(m,t);
+    for(const source of [t.anchor,...t.extraAnchors||[]])if(rect.has(source))
+      edges.push({id:id(),fromNode:source,toNode:t.id,fromEnd:'none',toEnd:'none',color:s.border});
     nodes.push({id:t.id,type:'text',color:s.bg,x:Math.round(p.x-s.span/2),y:Math.round(p.y),width:s.span,height:Math.max(88,t.text.split('\n').length*22+36),text:t.text})
   }
   const groups=(m.frames||[]).filter(g=>g.area).map(({id,name,area:r})=>({
@@ -276,6 +264,7 @@ function miniStyle(parent,s,k){
   parent.prepend(w);return w
 }
 const actionIcons={
+  'Kommentieren':['message-square-plus'],'Duplizieren · ⌘ D':['copy-plus','⌘ D'],'Beschriftung einfügen · ⇧ ⌘ V':['clipboard-type','⇧ ⌘ V'],
   'Text bearbeiten':['pencil','F2'],'Fokusmodus · Z':['focus','Z'],'Referenzen & Detailkarte':['waypoints'],
   'Obsidian-Seite öffnen · O':['file-text','O'],'Kind hinzufügen':['corner-down-right','Tab'],
   'Geschwister hinzufügen':['arrow-down-to-line','↵'],'Elternknoten einfügen':['corner-left-up','P'],
@@ -453,6 +442,7 @@ function noteTitle(m,t,names){
 
 const shortcutSections=[
   ['Orientierung',[
+    ['⌘ K','Befehlsmenü auf der Karte'],['⇧ Ziehen','Elternknoten einzeln bewegen'],['⌘ Enter','Note abschließen oder Kommentar speichern'],
     ['?','Tastenkürzel öffnen oder schließen'],['/','Globale Suche'],['↑ ↓ · Enter','Treffer wählen und öffnen'],
     ['⇧ K','Kartenchat öffnen'],['⌘ Enter','Nachricht im Kartenchat senden'],['⇧ E','Texteditor mit Live-Vorschau'],['V','Auswählen'],['H','Hand zum Verschieben'],
     ['← ↑ ↓ →','Benachbarten Knoten wählen · mit Hand die Ansicht bewegen'],
@@ -496,6 +486,7 @@ const shortcutSections=[
 
 const {modelSource,compileModel}=require('./model')({id,items,title,noteText,noteTitle,defaults,styleFor,mediaPath,TFile,originalBends,validateMap,DX,DY});
 const labSections={
+  discussion:['Kommentare & Termine','messages-square'],transfer:['Import & Export','arrow-right-left'],check:['Präsentationsprüfung','list-checks'],
   ai:['Kartenchat','sparkles'],shortcuts:["Tastenkürzel","keyboard"],
   lab:['Werkzeuge','layout-grid'],findAll:['Globale Suche','search'],groups:['Gruppen & Frames','group'],
   links:['Referenzen','waypoints'],presets:['Formatvorlagen','swatch-book'],versions:['Versionshistorie','history'],tour:['Präsentation','presentation']
@@ -1291,7 +1282,8 @@ class MapView extends ClipboardView {
     }
     if(this.connect||this.binding||this.pickSource)return false;
     let fn;
-    if(!mod&&k==='?')fn=()=>this.openLab(this.panel==='shortcuts'?null:'shortcuts');
+    if(mod&&!e.shiftKey&&k.toLowerCase()==='k')fn=()=>this.palette();
+    else if(!mod&&k==='?')fn=()=>this.openLab(this.panel==='shortcuts'?null:'shortcuts');
     else if(!mod&&e.shiftKey&&k.toLowerCase()==='k')fn=()=>this.openLab(this.panel==='ai'?null:'ai');
     else if(!mod&&e.shiftKey&&k.toLowerCase()==='e')fn=()=>this.openModel(true);
     else if(!mod&&k==='Escape'&&this.panel==='shortcuts')fn=()=>this.openLab(null);
@@ -1636,6 +1628,34 @@ class MapView extends ClipboardView {
     }
   }
 
+  palette(){
+    if(!this.clipAllowed()||this.playback)return;
+    const v=this,entries=new Map(),add=(label,fn)=>entries.set(label,fn);
+    for(const [key,[name]] of Object.entries(labSections))add(name,()=>v.openLab(key));
+    for(const root of [v.bar,v.foot,v.tools])if(!root.hidden)for(const b of root.querySelectorAll('button:not(:disabled)')){
+      const title=b.getAttribute('aria-label')||b.title;
+      if(title&&!b.hidden)add(title,()=>b.click())
+    }
+    for(const fmt of ['svg','pdf','png'])add('Als '+fmt.toUpperCase()+' exportieren',()=>output.exportFile(v,fmt,kit()));
+    add('MindMup importieren',()=>mindmup.choose(v,kit()));
+    add('Kartenfeedback im Browser',()=>guest.show(v,kit()));
+    add('Texteditor',()=>v.openModel(true));
+    add('Präsentation starten',()=>v.startTour());
+    add('Frame aufziehen',()=>v.startAreaFrame());
+    add('Freie Note schreiben',()=>v.showMapNotes(null,true));
+    add('Kartenspeicher',()=>v.p.storageInfo());
+    if(v.target){
+      add('Auswahl duplizieren',()=>v.duplicateSelection());
+      add('Text bearbeiten',()=>v.edit());
+      if(v.node){add('Kind rechts',()=>v.create('child',1));add('Kind links',()=>v.create('child',-1));add('Obsidian-Seite öffnen',()=>v.openNote(v.node))}
+    }
+    const picker=new class extends FuzzySuggestModal{
+      getItems(){return [...entries.keys()]}
+      getItemText(item){return item}
+      onChooseItem(item){v.focus();entries.get(item)?.()}
+    }(this.app);
+    picker.setPlaceholder('Kartenbefehl suchen …');picker.open()
+  }
   openLab(section){
     if(this.model)return;
     if(this.busy||this.editing||this.tracking)return;
@@ -1702,22 +1722,52 @@ class MapView extends ClipboardView {
       };
       help('⌘ steht unter Windows und Linux für Strg. Die Kürzel gelten bei Fokus auf der Karte.');filter();return
     }
+    if(section==='discussion'){discussion.render(this,body,kit());return}
+    if(section==='transfer'){
+      heading('Import');
+      row('file-input','MindMup importieren',()=>mindmup.choose(this,kit()),'Eine oder mehrere .mup-Dateien · Format 3');
+      heading('Export');
+      row('panels-top-left','Obsidian Canvas',()=>this.exportMap(),'Als native .canvas im Vault öffnen');
+      help('Die folgenden Formate zeigen die sichtbaren Objekte der gesamten Karte samt Zetteln und Bildern. Eingeklappte Inhalte, separate Notes und Kommentare bleiben außen vor.');
+      for(const [fmt,i,description] of [['svg','pen-tool','Skalierbare Grafik mit Text'],['png','image','Hochauflösendes Bild'],['pdf','file-text','Eine Seite als hochauflösendes Bild']])
+        row(i,fmt.toUpperCase(),()=>output.exportFile(this,fmt,kit()),description);
+      heading('Zusammenarbeit');
+      row('messages-square','Feedback im Browser',()=>guest.show(this,kit()),'Verschlüsselte Prüfdatei und Antwortimport');return
+    }
+    if(section==='check'){
+      const issues=planning.check(this,title);
+      heading(issues.length?issues.length+' Hinweise':'Keine Auffälligkeiten gefunden');
+      help('Prüft Seiten, Bilddateien, Kartenverweise und gespeicherte Bildausschnitte. Probiere den Ablauf zusätzlich im Präsentationsmodus aus.');
+      for(const issue of issues){
+        if(issue.node)row('locate',issue.name,()=>{this.ensureVisible(m,issue.node);this.select(issue.node)},issue.detail);
+        else help(issue.name+' · '+issue.detail)
+      }
+      row('play','Präsentation starten',()=>this.startTour());return
+    }
     if(section==='lab'){
       const go=(key,detail)=>row(labSections[key][1],labSections[key][0],()=>this.openLab(key),detail);
       go('findAll','Karten, Knoten, Pfeile, Zettel und Notes · /');
       row('sparkles','Kartenchat',()=>this.openLab('ai'),'Fragen, Vorschläge und Änderungen · ⇧ K');
       row('code-xml','Texteditor',()=>this.openModel(true),'Text und Karte gleichzeitig bearbeiten · ⇧ E');
+      go('discussion','Kommentare, Gastfeedback und Erinnerungen');
+      row('command','Befehlsmenü',()=>this.palette(),'Kartenaktionen suchen · ⌘ K');
       go('shortcuts','Nach Aktion oder Taste suchen · ?');
       go('links','Vorkommen und verknüpfte Detailkarten');
       const focus=row('focus',this.spotlight?'Fokus beenden':'Fokusmodus',()=>this.spotlight?this.leaveFocus():this.focusAround(),this.spotlight?'Gesamte Karte wieder anzeigen':this.node?'Nachbarn dieses Knotens · Z':'Zuerst einen Knoten auswählen');
       focus.disabled=!this.node&&!this.spotlight;
       heading('Gestalten');
+      const zoom=data.semanticZoom!==false;
+      row('scan-eye','Details beim Herauszoomen reduzieren',()=>{data.semanticZoom=!zoom;this.save()},zoom?'Aktiv · Auswahl bleibt sichtbar':'Aus').setAttribute('aria-pressed',String(zoom));
+      const branch=data.moveChildren!==false;
+      row('git-branch','Unterknoten mitbewegen',()=>{data.moveChildren=!branch;this.save()},branch?'Aktiv · ⇧ ziehen bewegt nur den Elternknoten':'Aus · ⇧ ziehen bewegt den ganzen Zweig').setAttribute('aria-pressed',String(branch));
       const active=data.guides!==false;
       row(active?'magnet':'move','Smart Guides',()=>{data.guides=!active;this.save()},active?'Aktiv · Mit ⌥ vorübergehend frei ziehen':'Aus · Zum Einrasten aktivieren').setAttribute('aria-pressed',String(active));
       go('groups','Frame aufziehen · ⇧ F   /   Gruppieren · ⌘ G');
       go('presets','Stile in allen Karten wiederverwenden');
       heading('Zeigen und sichern');
       go('tour','Ansichten und Reihenfolge festlegen');
+      go('check','Fehlende Dateien und Bildausschnitte prüfen');
+      go('transfer','MindMup, Canvas, SVG, PNG, PDF und Gastfeedback');
       go('versions','Stände vergleichen und wiederherstellen');
       row('hard-drive','Kartenspeicher',()=>this.p.storageInfo(),'Dateien und mögliche Konflikte prüfen');return
     }
@@ -1848,6 +1898,7 @@ class MapView extends ClipboardView {
     }
     if(section==='tour'){
       const shots=m.shots||[];
+      row('list-checks','Präsentationsprüfung',()=>this.openLab('check'),'Dateien, Verweise und Ausschnitte');
       const start=row('play','Präsentation starten',()=>this.startTour(),shots.length>1?shots.length+' eigene Ansichten · F5':'Kino aus der Karte · F5');
       start.classList.add('kk-tourstart');
       heading('Modus wählen');
@@ -2187,7 +2238,7 @@ class MapView extends ClipboardView {
         if(e.defaultPrevented)return false
       };
       own.register([],'Escape',handle);own.register([],'F5',handle);
-      own.register(['Mod'],'g',handle);own.register(['Mod','Shift'],'g',handle)
+      own.register(['Mod'],'k',handle);own.register(['Mod'],'g',handle);own.register(['Mod','Shift'],'g',handle)
     }
     // Keep host-level shortcuts inside the notes editor only while it has focus.
     if(Scope&&this.app.keymap?.pushScope){
@@ -2208,6 +2259,7 @@ class MapView extends ClipboardView {
         if(this.panel!=='notes'&&e.key!=='Escape')return;
         e.preventDefault();e.stopPropagation();
         if(e.key==='Escape'&&target.matches('input')&&target.onkeydown)target.onkeydown(e);
+        else if(e.key==='Enter'&&target.matches('.kk-noteeditor,.kk-freetitle'))this.finishNote();
         else if(e.key==='Escape'||e.key==='Enter'){this.flushMapNotes();this.focus()}
         else target.onkeydown?.(e);
         return false
@@ -2218,8 +2270,14 @@ class MapView extends ClipboardView {
     // Handle editing shortcuts before the host's document-level focus commands.
     this.registerDomEvent?.(c.ownerDocument.defaultView,'keydown',e=>{
       if(!e.isComposing&&(e.metaKey||e.ctrlKey)&&!e.altKey&&!e.shiftKey){
+        if(e.target===this.area&&e.key.toLowerCase()==='k'&&this.clipAllowed()){
+          e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)this.palette();return
+        }
         if(e.target===this.area&&e.key.toLowerCase()==='x'&&this.clipAllowed()){
           e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)this.cutClip();return
+        }
+        if(this.panel==='notes'&&e.key==='Enter'&&this.side.contains(e.target)&&e.target.matches?.('.kk-noteeditor,.kk-freetitle')){
+          e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)this.finishNote();return
         }
         if(this.panel==='ai'&&e.key==='Enter'&&e.target.matches?.('.kk-question')&&this.side.contains(e.target)){
           e.stopImmediatePropagation();e.target.onkeydown(e);return
@@ -2322,6 +2380,9 @@ class MapView extends ClipboardView {
   }
   transform(){
     this.placeMapGrips();this.updateOverview();
+    const simplify=this.p.data.semanticZoom!==false&&!this.playback&&!this.editing;
+    this.world.classList.toggle('kk-far',simplify&&this.z<.46);
+    this.world.classList.toggle('kk-distant',simplify&&this.z<.24);
     this.world.style.setProperty('--kk-grip-scale',String(1/this.z));
     this.world.style.transform='translate('+this.ox+'px,'+this.oy+'px) scale('+this.z+')';
     this.updateGrid();
@@ -2761,6 +2822,10 @@ class MapView extends ClipboardView {
   drop(){
     if(!this.target)return;this.remember();const t=this.target;this.sel=t.anchor||t.parent||t.a;remove(this.m,t,this.rect,this.curves);this.cleanGroups();this.connect=this.binding=null;this.sel??=this.m.nodes[0]?.id;this.save()
   }
+  finishNote(){
+    this.flushMapNotes();this.freeNoteKey=this.freeNoteDraft=null;this.noteOverview=false;
+    this.panel=null;this.draw();this.focus()
+  }
   flushMapNotes(){
     if(!this.noteTimer)return;
     this.area.ownerDocument.defaultView.clearTimeout(this.noteTimer);
@@ -2771,6 +2836,7 @@ class MapView extends ClipboardView {
     if(!n||!m.notes?.includes(n))return;
     this.flushMapNotes();this.remember();
     m.notes=m.notes.filter(a=>a!==n);
+    if(m.reminders)m.reminders=m.reminders.filter(r=>r.anchor!==n.id);
     if(this.freeNoteKey===n.id)this.freeNoteKey=this.freeNoteDraft=null;
     if(this.panel==='notes'){this.noteOverview=true;this.noteSearch=''}
     this.save();new Notice('Note gelöscht · ⌘ Z zum Rückgängigmachen',3500)
@@ -2895,7 +2961,8 @@ class MapView extends ClipboardView {
     ed.ondrop=e=>e.preventDefault();
     ed.onkeydown=e=>{
       e.stopPropagation();if(e.isComposing)return;
-      if(e.key==='Escape'||((e.ctrlKey||e.metaKey)&&e.key==='Enter')){e.preventDefault();this.focus();return}
+      if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();this.finishNote();return}
+      if(e.key==='Escape'){e.preventDefault();this.focus();return}
       if(!e.metaKey&&!e.ctrlKey)return;
       const k=e.key.toLowerCase(),name=({b:'bold',i:'italic',u:'underline'})[k];
       if(k==='k'){e.preventDefault();link.click()}
@@ -3002,6 +3069,8 @@ class MapView extends ClipboardView {
         if(open)extras.scrollIntoView?.({block:'nearest'})
       });
       moreNote.setAttribute('aria-expanded','false');moreNote.title='Aktionen für '+name;
+      const remind=btn(extras,'Erinnerung setzen',()=>{this.flushMapNotes();discussion.remind(this,n.id,kit())});
+      remind.hidden=n===draft;
       if(!hot)btn(extras,'Note bearbeiten',()=>activate(n,t));
       if(t?.path)btn(extras,'Obsidian-Seite öffnen',()=>{extras.hidden=true;this.openNote(t)});
       if(t)btn(extras,'Auf Karte zeigen',()=>activate(n,t));
@@ -3009,6 +3078,7 @@ class MapView extends ClipboardView {
       const caption=el(del,'span');
       // Keep the draft and saved actions in sync without replacing the editor.
       const refreshDelete=saved=>{
+        remind.hidden=!saved;
         const label=saved?'Note löschen':'Entwurf verwerfen';
         erase.setAttribute('aria-label',label);erase.title=label+' · '+(n.title||name);
         caption.textContent=label;del.title=label;del.setAttribute('aria-label',label)
@@ -3052,7 +3122,9 @@ class MapView extends ClipboardView {
           (m.notes??=[]).unshift(n);refreshDelete(true);deleteActive.hidden=false;
           this.freeNoteDraft=null;this.noteAnchors.add(n.anchor);this.paint();this.quick()
         }
+        const contentChanged=!!noteText(n.body).trim()!==!!noteText(body).trim();
         n.body=body;n.title=label;
+        if(t&&contentChanged)this.quick();
         if(n===draft&&draftPending){draftPending=false;filter()}
         if(free)erase.title='Note löschen · '+(label.trim()||'Freie Note');
         win.clearTimeout(this.noteTimer);
@@ -3338,7 +3410,8 @@ class MapView extends ClipboardView {
     const c=t?.a?this.curves.get(t.id):null;
     const grip=c&&this.mapGrips?.controls.find(g=>g.mode===mode);
     if(grip)this.mapGripDrag={mode,ratio:grip.ratio||1,start:grip.start||point(0,0)};
-    const group=t?.path?(e.shiftKey?new Set([t.id]):descendants(this.m,t)):new Set();
+    const alone=!!e.shiftKey!==(this.p.data.moveChildren===false);
+    const group=t?.path?(alone?new Set([t.id]):descendants(this.m,t)):new Set();
     const guide=t&&!c?this.guidePlan(t.path?group:new Set([t.id])):null;
     const starts=this.m.nodes.filter(n=>group.has(n.id)).map(n=>[n,n.x,n.y]);
     const initial=t&&structuredClone(t),initialSel=this.sel;
@@ -3414,6 +3487,7 @@ class MapView extends ClipboardView {
     const p=this.m.pins.find(x=>x.id===this.binding);
     if(!p)return;
     this.remember();this.binding=null;
+    delete p.extraAnchors;
     if(target){p.anchor=target.id;p.x=0;p.y=target.a?54:43}
     else{Object.assign(p,pinPos(p,this.rect,this.curves));delete p.anchor}
     this.sel=p.id;this.save()
@@ -3437,7 +3511,8 @@ class MapView extends ClipboardView {
       return q<=1?c:plus(c,mul(d,1/q))
     };
     const boxes=new Map([...this.world.querySelectorAll('[data-key]')].map(e=>[e.dataset.key,e]));
-    for(const pin of this.m.pins){
+    for(const original of this.m.pins)for(const anchor of [original.anchor,...original.extraAnchors||[]]){
+      const pin={id:original.id,anchor};
       if(!pin.anchor||!this.pinRects.has(pin.id))continue;
       const pt=this.curves.get(pin.anchor)?.label;
       const a=bounds(boxes.get(pin.anchor),this.rect.get(pin.anchor)||(pt&&{x:pt.x-1,y:pt.y-1,w:2,h:2}));
@@ -3844,7 +3919,11 @@ class MapView extends ClipboardView {
     graphicMenu('align','Textausrichtung','align-'+s.align);
     tool('list','Zeilen als Liste',()=>toggle('list'),s.list);
     divide();
-    if(t.path||t.a)tool('notebook-pen','Notes · T',()=>this.showMapNotes(t),this.panel==='notes');
+    if(t.path||t.a){
+      const exists=!!m.notes?.some(n=>n.anchor===t.id&&(noteText(n.body).trim()||n.body?.some(o=>o?.tag==='a')));
+      const note=tool('notebook-pen','Notes · T',()=>this.showMapNotes(t),exists);
+      note.setAttribute('aria-pressed',String(exists));note.title=exists?'Note öffnen · T':'Note hinzufügen · T'
+    }
     if(t.path){
       const lit=!!this.spotlight?.dim&&this.spotlight.key===t.id;
       const focus=tool('focus',lit?'Hervorhebung beenden · Esc':'Umfeld hervorheben · ⇧ Z',()=>this.highlight(t),lit);
@@ -3857,6 +3936,7 @@ class MapView extends ClipboardView {
     tool('sliders-horizontal','Stil · S',()=>this.togglePanel('object'),this.panel==='object');
     menu('ellipsis','Weitere Aktionen',item=>{
       item('Text bearbeiten',()=>this.edit());
+      item('Kommentieren',()=>this.openLab('discussion'));
       item('Duplizieren · ⌘ D',()=>this.duplicateSelection());
       if(this.p.clip?.text)item('Beschriftung einfügen · ⇧ ⌘ V',()=>this.pasteLabel());
       if(t.path){
@@ -3907,6 +3987,7 @@ class MapView extends ClipboardView {
       const box=el(w,'div','node'),s=styleFor(m,n);
       box.style.left=n.x+'px';box.style.top=n.y+'px';
       box.classList.toggle('kk-chosen',n.id===this.sel);box.classList.toggle('kk-source',n.id===this.connect);
+      box.classList.toggle('kk-childnode',!!n.parent);
       box.title=n.path;box.dataset.key=n.id;fade(box,n.id);
       if(n.image){box.classList.add('kk-media');this.renderImage(box,n);box.classList.toggle('kk-onlyimage',!!n.hideCaption)}
       rich(box,title(n),s,'node');this.markNote(box,n);this.showPortal(box,n);
@@ -4036,12 +4117,12 @@ class MapView extends ClipboardView {
     top('square-plus','Knoten',()=>this.create('root'),'Freier Knoten · ⇧ Tab');
     top('file-plus-2','Seite einfügen',()=>this.pick(),'Vorhandene Obsidian-Seite einfügen · I',true);
     top('image-plus','Bild einfügen',()=>this.chooseImage(),'Bild einfügen · Datei oder Vault',true);
-    top('notebook-pen','Notes',()=>this.panel==='notes'&&this.noteOverview&&!this.noteSearch?this.togglePanel('notes'):this.allMapNotes(),'Notes · T').classList.toggle('kk-active',this.panel==='notes');
+    top('notebook-tabs','Notes',()=>this.panel==='notes'&&this.noteOverview&&!this.noteSearch?this.togglePanel('notes'):this.allMapNotes(),'Notes · T').classList.toggle('kk-active',this.panel==='notes'&&!!this.noteOverview);
     top('sticky-note','Haftnotiz',()=>this.addPin(null),'Frei platzierbare Haftnotiz');
-    top('network','Anordnen',()=>{this.remember();layout(m);this.save();this.fit()});
+    top('workflow','Anordnen',()=>{this.remember();layout(m,this.rect);this.save();this.fit()});
     el(b,'span','spacer');this.labBar(b);
     top('git-fork','Graph-Links',()=>new Publish(this).open(),'Links prüfen und in Markdown schreiben');
-    top('download','Canvas',()=>this.exportMap(),'Als .canvas exportieren');
+    top('arrow-right-left','Import & Export',()=>this.openLab('transfer'),'MindMup, Canvas, SVG, PNG und PDF');
     top('palette','Design',()=>this.togglePanel('theme'),'Karte gestalten').classList.toggle('kk-active',this.panel==='theme');
     this.renderMapDock();
     if(this.chat&&this.chat.id!==this.m.id){this.chat.abort?.abort();this.chat=null}
@@ -4169,7 +4250,7 @@ function mapPath(key){
 function validateMap(m){
   if(!m||typeof m.name!=='string'||!Array.isArray(m.nodes)||!Array.isArray(m.edges))throw Error('Unvollständige Kartendaten.');
   mapPath(m.id);
-  for(const key of ['pins','frames','notes','shots'])if(m[key]!=null&&!Array.isArray(m[key]))throw Error('Ungültiges Feld '+key);
+  for(const key of ['pins','frames','notes','shots','comments','reminders'])if(m[key]!=null&&!Array.isArray(m[key]))throw Error('Ungültiges Feld '+key);
   const known=new Set();
   for(const t of [...m.nodes,...m.edges,...(m.pins||[])]){
     if(!t||typeof t.id!=='string'||!t.id||known.has(t.id))throw Error('Ungültige oder doppelte Objekt-ID in '+m.name);
@@ -4184,6 +4265,9 @@ function validateMap(m){
   for(const e of m.edges)if(e.bendSpan&&![e.bendSpan.x,e.bendSpan.y].every(Number.isFinite))throw Error('Ungültige Kurve in '+m.name);
   for(const n of m.notes||[])if(!Array.isArray(n?.body))throw Error('Ungültige Note in '+m.name);
   for(const shot of m.shots||[])if(!Array.isArray(shot?.keys))throw Error('Ungültige Präsentationsansicht in '+m.name);
+  for(const c of m.comments||[])if(!c||typeof c.id!=='string'||typeof c.text!=='string'||typeof c.author!=='string'||!Number.isFinite(c.at))throw Error('Ungültiger Kommentar.');
+  for(const r of m.reminders||[])if(!r||typeof r.id!=='string'||typeof r.anchor!=='string'||!Number.isFinite(r.due))throw Error('Ungültige Erinnerung.');
+  for(const t of m.pins||[])if(t.extraAnchors&&!Array.isArray(t.extraAnchors))throw Error('Ungültige Anker.');
   const parents=new Map(m.nodes.map(n=>[n.id,n.parent])),seen=new Set();
   for(const node of m.nodes){
     const chain=new Set();
@@ -4224,8 +4308,8 @@ function recordsOf(data){
   }
   return docs
 }
-function encodeDocument(payload,revision){
-  const doc={format:FORMAT,revision,...JSON.parse(payload)};
+function encodeDocument(payload,revision,ancestors=[]){
+  const doc={format:FORMAT,revision,...(ancestors.length?{ancestors}:{}),...JSON.parse(payload)};
   validateDocument(doc,mapPath(doc.map.id));
   return JSON.stringify(doc,null,2)+'\n'
 }
@@ -4368,16 +4452,19 @@ class MapStorage {
       const path=mapPath(key),revision=(old?.revision||0)+1;
       let next;
       try{
-        next=encodeDocument(payload,revision);
+        next=encodeDocument(payload,revision,await reconciliation.ancestry(old));
         if(old)await this.replace(path,old.raw,next);
         else await this.create(path,next);
-        this.entries.set(key,{revision,raw:next,payload});this.recovered.delete(key)
+        this.entries.set(key,{revision,raw:next,payload,parent:old&&{raw:old.raw,payload:old.payload}});this.recovered.delete(key)
       }catch(e){
         let recovery=this.recovered.get(key);
         try{
           if(recovery?.payload!==payload){
             const copy=await this.backup(next||payload,'lokal-'+key);
             this.recovered.set(key,recovery={payload,copy})
+          }
+          if(old&&this.plugin.incoming&&e.message.startsWith('Extern geändert.')){
+            this.plugin.incoming.add(path);this.plugin.scheduleRead()
           }
           errors.set(key,e.message+' Lokaler Stand gesichert unter '+recovery.copy)
         }catch(failure){
@@ -4409,7 +4496,7 @@ class Karten extends Plugin {
     this.registerView(TYPE,leaf=>new MapView(leaf,this));
     this.addRibbonIcon('network','Konzeptkarten öffnen',()=>this.show());
     this.addCommand({id:'open',name:'Karte öffnen',callback:()=>this.show()});
-    this.watchMaps()
+    this.watchMaps();discussion.init(this,Notice)
   }
   // Only watch our canonical documents. A sync engine may emit several events
   // (including delete/create or a temporary file rename) for a single change.
@@ -4459,7 +4546,7 @@ class Karten extends Plugin {
           if(this.writing||baseline!==this.storage.entries.get(key)||this.views().some(v=>v.deferRefresh())){
             this.incoming.add(path);break
           }
-          this.acceptMap(entry,path);
+          if(!await this.mergeIncoming(key,path,baseline,entry))this.acceptMap(entry,path);
           this.readWarnings.delete(path);
           this.storage.warnings=this.storage.warnings.filter(w=>!w.startsWith(path+' · ')&&w!=='Karte fehlt auf diesem Gerät. '+key)
         }catch(e){
@@ -4487,6 +4574,39 @@ class Karten extends Plugin {
         this.scheduleRead(300)
       }
     }
+  }
+  async mergeIncoming(key,path,old,entry){
+    if(!old||old.raw===entry.raw)return false;
+    const current=()=>JSON.stringify(recordsOf(this.data).get(key));
+    const local=current(),base=await reconciliation.common(old,entry,local);
+    const changed=()=>this.stopped||this.writing||this.incoming.has(path)||this.storage.entries.get(key)!==old||
+      this.views().some(v=>v.deferRefresh())||current()!==local;
+    if(changed()){this.incoming.add(path);throw Error('Stand erneut prüfen.')}
+    if(!base){
+      const remote=JSON.parse(entry.raw);
+      if(Array.isArray(remote.ancestors)&&entry.revision>old.revision&&
+         !remote.ancestors.includes(await reconciliation.hash(old.raw))&&entry.revision-old.revision<=remote.ancestors.length)
+        throw Error('Abweichender Verlauf. Beide Stände separat prüfen.');
+      if(changed()){this.incoming.add(path);throw Error('Stand erneut prüfen.')}
+      return false
+    }
+    const result=reconciliation.merge(JSON.parse(base),JSON.parse(local),entry);
+    const revision=Math.max(old.revision,entry.revision)+1;
+    const parents=await reconciliation.ancestry(entry);
+    const other=await reconciliation.hash(old.raw);
+    if(!parents.includes(other))parents.splice(1,0,other);
+    const raw=encodeDocument(JSON.stringify(result),revision,parents);
+    if(changed()){this.incoming.add(path);throw Error('Stand erneut prüfen.')}
+    // Compare and replace only the exact remote file that we inspected.
+    await this.storage.replace(path,entry.raw,raw);
+    if(this.stopped||this.writing||this.storage.entries.get(key)!==old||current()!==local||this.views().some(v=>v.deferRefresh())){
+      this.incoming.add(path);throw Error('Stand erneut prüfen.')
+    }
+    this.acceptMap({...result,revision,raw},path,true);
+    this.storage.recovered.delete(key);
+    if(this.storage.errors?.delete(key))this.storageStatus([...this.storage.errors.values()].join('\n')||null);
+    new Notice('Getrennte Änderungen zusammengeführt · '+result.map.name);
+    return true
   }
   acceptMap(entry,path,reviewed=false){
     const {map,versions,revision,raw}=entry,key=map.id;

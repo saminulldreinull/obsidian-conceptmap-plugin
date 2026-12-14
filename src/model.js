@@ -67,7 +67,7 @@ function compileModel(session,source,vault){
       if(!value||named||item[3]||Object.keys(options).length)fail(line,'Einen eindeutigen Kartentitel angeben.');
       named=true;m.name=value;continue
     }
-    if(!edge&&type!=='note'&&!value)fail(line,'Ein Titel oder Text fehlt.');
+    if(!edge&&type!=='note'&&!value&&!(type==='pin'&&index.get(name)?.kind==='pins'&&!index.get(name).obj.text))fail(line,'Ein Titel oder Text fehlt.');
     if(item?.[3]&&!['note','pin'].includes(type))fail(line,'Nur Notes und Zettel haben einen Anker.');
     if(byName.has(name))fail(line,'„'+name+'“ ist bereits vergeben.');
     const old=index.get(name);
@@ -187,6 +187,7 @@ function compileModel(session,source,vault){
       const a=r.anchor?target(r,r.anchor,['nodes','edges']):null;
       if(a)x.anchor=a.id;else if(!old||session.names.has(old.anchor))delete x.anchor;
       if(type==='pin'){
+        if(x.anchor!==old?.anchor)delete x.extraAnchors;
         x.text=value;x.x??=a?0:300;x.y??=a?46:50;
       }else{
         if(a&&notes.has(a.id))fail(line,'Pro Objekt ist eine Note möglich.');

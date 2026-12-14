@@ -1,0 +1,77 @@
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const {JSDOM}=require('jsdom');
+const {convert,install}=require('../src/mindmup');
+const {merge}=require('../src/merge');
+const {calendar,due}=require('../src/discussion');
+const {crypt,page,verify,project}=require('../src/guest');
+const {art,pdf,encode}=require('../src/output');
+const {check,arrange}=require('../src/layout');
+const code=fs.readFileSync('../main.js','utf8'),kit={};
+class Stub{}
+new Function('require','module','exportsForTest',code+'\nObject.assign(exportsForTest,{styleFor,title,validateMap,modelSource,compileModel,paths,pinPos,tipAngles,surfaceFor,mediaPath,nativeCanvas})')(()=>({Modal:Stub,ItemView:Stub,Plugin:Stub,FuzzySuggestModal:Stub}),{},kit);
+const uid=()=>crypto.randomUUID().replaceAll('-','').slice(0,16);
+async function run(){
+ const mdata={formatVersion:3,ideas:{1:{id:'a',title:'../Test & <script>',attr:{position:[0,0],note:{text:'Privat',html:'<script>'}},ideas:{1:{id:'b',title:'B',attr:{position:[300,40],parentConnector:{label:'Kind'}}}}},2:{id:'z',title:'Zettel',attr:{kind:'sticky',position:[450,270]}}},
+  links:[{ideaIdFrom:'a',ideaIdTo:'b',attr:{style:{arrowDirection:'updown',label:'Test',style:'dashed'}}},{ideaIdFrom:'b',ideaIdTo:'z'},{ideaIdFrom:'a',ideaIdTo:'z'}]};
+ const plan=convert(JSON.stringify(mdata),'Example.mup',uid),m=plan.map;
+ kit.validateMap(m);assert.equal(m.nodes.length,2);assert.equal(m.notes.length,1);assert.equal(m.edges[0].label,'Kind');
+ assert.equal(m.edges[1].style.ends,'both');assert(!plan.pages[0].path.includes('..'));assert.equal(m.pins[0].extraAnchors.length,1);
+ assert.throws(()=>convert('{}','x',uid));assert.throws(()=>convert(JSON.stringify({...mdata,ideas:{1:{id:'a'},2:{id:'a'}}}),'x',uid));
+ const saved=new Map(),api={app:{vault:{getAbstractFileByPath:p=>saved.has(p),createFolder:p=>saved.set(p,true),create:(p,s)=>saved.set(p,s)}},data:{maps:[]},save:async()=>{}};
+ await install(plan,api);assert.equal(saved.size,4);await assert.rejects(install(plan,api));assert.equal(saved.size,4);
+ const empty=structuredClone(m);empty.pins[0].text='';
+ const session=kit.modelSource(empty);assert.equal(kit.compileModel(session,session.text,{}).map.pins[0].text,'');
+ assert.throws(()=>kit.compileModel(session,session.text+'\\npin blank = ',{}));
+ console.log('PASS MUP 3: tree, sticky with three objects, edges, plain notes, duplicate IDs and independent Markdown targets');
+ const base={map:m,versions:[]},l=structuredClone(base),r=structuredClone(base);
+ l.map.nodes[0].x=71;r.map.nodes[1].y=213;
+ const both=merge(base,l,r);assert.equal(both.map.nodes[0].x,71);assert.equal(both.map.nodes[1].y,213);
+ r.map.nodes[0].y=70;assert.throws(()=>merge(base,l,r));r.map.nodes[0].y=m.nodes[0].y;
+ l.map.nodes.pop();assert.throws(()=>merge(base,l,r));
+ console.log('PASS merge: disjoint objects, incompatible edits and delete-vs-edit');
+ const n=(id,x,y)=>({id,x,y,path:id+'.md'}),edge=(a,b)=>({id:a+b,a,b});
+ const graph={nodes:[n('a',0,0),n('b',0,0),n('c',0,0),n('d',0,0)],edges:[edge('a','d'),edge('b','c'),edge('a','b'),edge('d','c')]};
+ arrange(graph,kit.styleFor,kit.title);const pos=JSON.stringify(graph);arrange(graph,kit.styleFor,kit.title);assert.equal(JSON.stringify(graph),pos);
+ for(const a of graph.nodes)for(const b of graph.nodes)if(a!==b)assert(Math.abs(a.x-b.x)>250||Math.abs(a.y-b.y)>90);
+ const islands={nodes:Array.from({length:25},(_,i)=>n(String(i),0,0)),edges:[]};
+ arrange(islands,kit.styleFor,kit.title);assert(new Set(islands.nodes.map(t=>t.x)).size>1);
+ assert.equal(new Set(islands.nodes.map(t=>t.x+','+t.y)).size,25);
+ const doc=new JSDOM('<main/>').window.document;
+ const v={m,app:api.app,p:{data:{maps:[m]}},area:doc.querySelector('main'),frameBoxes:new Map(),edgeBoxes:new Map(),
+  rect:new Map(m.nodes.map(t=>[t.id,{x:t.x,y:t.y,w:212,h:68}])),pinRects:new Map(),pickedKeys:()=>new Set([m.nodes[0].id])};
+ v.curves=kit.paths(m,v.rect);v.pinRects.set(m.pins[0].id,{x:380,y:240,w:180,h:92});
+ assert(!check(v,kit.title).length);m.shots=[{keys:['gone'],name:'Lost'}];v.shotBox=()=>null;assert(check(v,kit.title).length);delete m.shots;
+ console.log('PASS layout and preflight: cycles, graph spacing, determinism and missing shot targets');
+ const create=doc.createElement.bind(doc);
+ doc.createElement=(tag,...args)=>tag==='canvas'?{getContext:()=>({measureText:s=>({width:s.length*8})})}:create(tag,...args);
+ const svg=await art(v,kit);assert(!svg.source.includes('Privat')&&!svg.source.includes('<script>'));assert(svg.source.includes('Zettel'));
+ const xml=new doc.defaultView.DOMParser().parseFromString(svg.source,'image/svg+xml');assert(!xml.querySelector('parsererror'));
+ assert(xml.querySelectorAll('polygon').length>=2);assert(!/NaN|undefined/.test(svg.source));
+ assert.equal(await (await encode(doc,svg,'svg')).text(),svg.source);
+ const stream=Buffer.from(await pdf(new Uint8Array([0xff,0xd8,0xff,0xd9]),10,20).arrayBuffer()).toString('latin1');
+ const start=Number(stream.match(/startxref\n(\d+)/)[1]);assert.equal(stream.slice(start,start+4),'xref');
+ for(const [i,t] of [...stream.matchAll(/^(\d{10}) 00000 n/gm)].entries())assert(stream.slice(+t[1]).startsWith((i+1)+' 0 obj'));
+ console.log('PASS output: valid XML, escaped text, arrowheads, no Notes and exact binary PDF offsets');
+ const pub=project(v,false,kit);assert.equal(pub.nodes.length,1);assert(!pub.edges.length);assert(!JSON.stringify(pub).includes('Privat'));
+ const key=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))));
+ const sealed=await crypt(key,'map',pub),html=page(sealed);
+ assert(!html.includes(m.nodes[0].alias));assert.deepEqual(await crypt(key,'map',sealed,true),pub);
+ await assert.rejects(crypt(key,'comments',sealed,true));await assert.rejects(crypt(key,'map',sealed.slice(0,5)+'XX'+sealed.slice(7),true));
+ const browser=new JSDOM(html,{runScripts:'outside-only'}),w=browser.window;
+ Object.defineProperty(w,'crypto',{value:crypto});Object.assign(w,{TextDecoder,TextEncoder});
+ w.eval(w.document.querySelector('script').textContent);const get=id=>w.document.getElementById(id);
+ get('code').value=key;await get('unlock').onclick();assert(!get('page').hidden);assert.equal(get('list').children.length,1);
+ get('text').value='Bitte erläutern';get('author').value='Gast';get('add').click();assert(!get('reply').disabled);
+ const msg={map:m.id,comments:[{anchor:m.nodes[0].id,id:crypto.randomUUID(),author:'Gast',text:'Antwort',at:Date.now()}]};
+ const reply=await crypt(key,'comments',msg),clear=await crypt(key,'comments',reply,true);
+ m.comments=verify(m,clear);assert(m.comments[0].guest);assert(!verify(m,clear).length);
+ assert.throws(()=>verify(m,{...clear,map:'anderes'}));w.close();
+ console.log('PASS offline review: restricted projection, encrypted browser page, comment, tamper rejection, wrong purpose, reply deduplication');
+ const reminder={id:uid(),due:Date.UTC(2025,0,1,1),anchor:m.comments[0].id};m.reminders=[reminder];
+ let hits=0;for(let i=0;i<2;i++)due(v.p,()=>hits++);assert.equal(hits,1);
+ reminder.due++;due(v.p,()=>hits++);assert.equal(hits,2);reminder.done=true;reminder.due++;due(v.p,()=>hits++);assert.equal(hits,2);
+ const ics=calendar(reminder);assert(ics.includes('BEGIN:VALARM\r\n'));assert(ics.includes('DTSTART:20250101T010000Z'));assert(!ics.includes('Antwort'));
+ console.log('PASS reminders: missed deadline, session deduplication, reschedule, done, calendar alarm in UTC and neutral title')
+}
+run().catch(e=>{console.error(e);process.exit(1)});

@@ -653,3 +653,23 @@
 .kk-comparepanel polygon.kk-traced{fill:var(--text-normal)}
 .kk-comparediff .kk-sample{display:inline-block;width:.92em;height:.92em;vertical-align:-.08em;border:1px solid var(--background-modifier-border);border-radius:3px;margin-right:6px}
 .kk-storageitem .kk-btn{justify-self:start}
+/* Far zoom keeps geometry and hit boxes stable; a selection always reveals text. */
+.kk-root .kk-world.kk-far :is(.kk-node,.kk-edge,.kk-pin):not(.kk-chosen,.kk-multi,.kk-writing,.kk-currenttopic) :is(.kk-hasnote,.kk-portal,.kk-missing){visibility:hidden}
+.kk-root .kk-world.kk-far :is(.kk-edge,.kk-pin):not(.kk-chosen,.kk-multi,.kk-writing,.kk-currenttopic):not(:hover){opacity:.42}
+.kk-root .kk-world.kk-distant :is(.kk-childnode,.kk-edge,.kk-pin):not(.kk-chosen,.kk-multi,.kk-writing,.kk-currenttopic):not(:hover)>.kk-text{visibility:hidden}
+.kk-root .kk-world.kk-distant .kk-edge:not(.kk-chosen,.kk-multi,.kk-writing):not(:hover){opacity:0}
+.kk-root .kk-world.kk-far .kk-tether{opacity:.42}
+.kk-root :is(.kk-tools,.kk-bar,.kk-lab,.kk-foot) .kk-icon svg{stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.kk-root .kk-tools .kk-btn.kk-selected{color:var(--text-accent);background:var(--kk-halo)}
+.kk-root .kk-extras{font-size:var(--font-ui-small);padding:4px 0}
+.kk-root .kk-extras summary{cursor:pointer}
+.kk-root .kk-extras label{margin:8px 0;overflow-wrap:anywhere}
+.kk-root .kk-fromai .kk-btn{display:inline-flex;margin-left:5px;color:var(--text-faint);vertical-align:middle}
+.kk-root .kk-fromai .kk-btn:hover{color:var(--text-accent)}
+.kk-root .kk-commenttext{width:100%;min-height:88px;resize:vertical;padding:10px;font:inherit;line-height:1.5;border:1px solid var(--kb);background:var(--kp);color:var(--kt);border-radius:var(--radius-m,8px)}
+.kk-root .kk-commentbody,.kk-guestlist p{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+.kk-root .kk-overdue{color:var(--text-error)}
+.kk-root .kk-excerpt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.modal .kk-guestkey,.modal .kk-when{display:block;width:100%;margin:12px 0}
+.modal .kk-guestlist{max-height:40vh;overflow:auto}
+.modal .kk-guestlist p{padding:6px 0;border-bottom:1px solid var(--background-modifier-border)}

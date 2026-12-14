@@ -308,5 +308,33 @@ assert(!/NaN|undefined/.test(dialog.innerHTML));
 dialog.querySelector('.kk-comparediff').focus();assert(dialog.querySelector('.kk-traced'));
 assert.equal(JSON.stringify(v.p.data),present);dialog.remove();v.openLab(null);
 console.log('PASS compare: paired diagrams, object labels, position, connection, anchored sticky, keyboard highlight and no writes');
+const noteTarget=v.m.nodes[0];v.select(noteTarget);v.showMapNotes(noteTarget);
+const noteTool=()=>v.tools.querySelector('[aria-label="Notes · T"]');
+assert(!noteTool()?.classList.contains('kk-selected'));
+const editable=v.side.querySelector('.kk-currentnote .kk-noteeditor');
+editable.textContent='Meine Note';editable.oninput();
+const keyEvent=new window.KeyboardEvent('keydown',{bubbles:true,cancelable:true,metaKey:true,key:'Enter'});
+editable.dispatchEvent(keyEvent);await v.p.pending;
+assert(keyEvent.defaultPrevented);assert.equal(v.panel,null);assert.equal(document.activeElement,v.area);
+assert(v.m.notes.some(n=>n.anchor===noteTarget.id&&n.body.includes('Meine Note')));
+assert(noteTool().classList.contains('kk-selected'));v.select(v.m.nodes[1]);assert(!noteTool().classList.contains('kk-selected'));
+console.log('PASS Note: Mod+Enter flushes to disk, closes the editor, returns focus and highlights only attached Notes');
+v.openLab('discussion');const author=v.side.querySelector('.kk-labfield'),comment=v.side.querySelector('.kk-commenttext');
+author.value='Max';comment.value='Noch prüfen';comment.oninput();
+comment.dispatchEvent(new window.KeyboardEvent('keydown',{bubbles:true,cancelable:true,ctrlKey:true,key:'Enter'}));
+assert.equal(v.m.comments[0].text,'Noch prüfen');assert.equal(v.m.comments[0].anchor,v.m.nodes[1].id);
+assert(!v.side.querySelector('.kk-commenttext').value);
+v.openLab('check');v.openLab('transfer');assert(v.side.textContent.includes('MindMup'));
+v.openLab(null);v.z=.2;v.transform();assert(v.world.classList.contains('kk-distant'));
+v.z=1;v.transform();assert(!v.world.classList.contains('kk-far'));
+const [parent,child]=v.m.nodes;child.parent=parent.id;const x=child.x;
+const moveParent=shift=>{
+ const box=v.world.querySelector('.kk-node');
+ box.onpointerdown({target:box,type:'pointerdown',pointerId:1,button:0,shiftKey:shift,clientX:0,clientY:0,preventDefault(){},stopPropagation(){}});
+ fire(v.area,'pointermove',140,44);fire(v.area,'pointerup',140,44)
+};
+moveParent(true);assert.equal(child.x,x);v.p.data.moveChildren=false;moveParent(false);assert.equal(child.x,x);
+moveParent(true);assert.notEqual(child.x,x);
+console.log('PASS UI: comments, shortcuts, export and preflight panels, semantic zoom, modifier-only movement and inverted preference');
 assert.deepEqual(errors,[]);await v.onClose();dom.window.close();
 })().catch(err=>{console.error(err);process.exitCode=1})

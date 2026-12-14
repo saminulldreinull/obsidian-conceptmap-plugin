@@ -1,0 +1,137 @@
+'use strict';
+const {download}=require('./output');
+const stamp=ms=>new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g,'');
+const fmt=ms=>new Date(ms).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'});
+function calendar(r){
+  // Generic by design: no map text, file paths or guest names in the calendar.
+  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Konzeptlabor//Reminder//DE','BEGIN:VEVENT',
+    'UID:'+r.id.replace(/[^a-zA-Z0-9-]/g,'').slice(0,40)+'@konzeptlabor.local','DTSTAMP:'+stamp(Date.now()),
+    'DTSTART:'+stamp(r.due),'DTEND:'+stamp(r.due+900000),'SUMMARY:Konzeptkarten prüfen',
+    'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Konzeptkarten prüfen','TRIGGER:PT0S',
+    'END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n')
+}
+function due(plugin,notify){
+  if(plugin.stopped||!plugin.data)return;
+  const seen=plugin.seenReminders??=new Set();
+  for(const m of plugin.data.maps)for(const r of m.reminders||[]){
+    const key=m.id+'/'+r.id+'/'+r.due;
+    if(r.done||r.due>Date.now()||seen.has(key))continue;
+    seen.add(key);notify(m,r)
+  }
+}
+function init(plugin,Notice){
+  if(!plugin.registerInterval)return;
+  const tick=()=>due(plugin,()=>{
+    new Notice('Konzeptkarten · Erinnerung fällig. Öffne Werkzeuge → Kommentare & Termine.',15000);
+    try{
+      if(plugin.app.loadLocalStorage('konzeptkarten:alerts')===true&&window.Notification?.permission==='granted')
+        new window.Notification('Konzeptkarten',{body:'Eine Erinnerung ist fällig.'})
+    }catch{}
+  });
+  tick();plugin.registerInterval(window.setInterval(tick,20000))
+}
+function remind(v,anchor,api,existing){
+  const {Modal,el,btn,id}=api,modal=new Modal(v.app),root=modal.contentEl,m=v.m;
+  modal.setTitle('Erinnerung');
+  const label=el(root,'label',null,'Datum und Uhrzeit auf diesem Gerät');
+  const input=el(label,'input','when');input.type='datetime-local';
+  const date=new Date(existing?.due||Date.now()+3600000);
+  input.value=new Date(+date-date.getTimezoneOffset()*60000).toISOString().slice(0,16);
+  const info=el(root,'p',null,'Für Hinweise bei geschlossenem Obsidian die Kalenderdatei in einen synchronisierten Kalender importieren und den Alarm prüfen. Die Datei enthält nur einen neutralen Titel.');
+  const save=ics=>{
+    const time=new Date(input.value).getTime();
+    if(!(time>Date.now())){info.textContent='Wähle einen Zeitpunkt in der Zukunft.';return}
+    if(v.m!==m||v.model||![...m.notes||[],...m.comments||[]].some(n=>n.id===anchor)){
+      info.textContent='Bitte zuerst die Note speichern oder das Objekt erneut öffnen.';return
+    }
+    v.remember();
+    const r=existing||{id:id(),anchor};
+    if(!existing)(m.reminders??=[]).push(r);
+    r.due=time;r.done=false;
+    if(ics)send(root.ownerDocument,r);
+    modal.close();v.openLab('discussion');v.p.save()
+  };
+  btn(root,'Speichern',()=>save(false)).classList.add('mod-cta');
+  btn(root,'Speichern und .ics laden',()=>save(true));
+  modal.open()
+}
+function send(doc,r){
+  download(doc,new Blob([calendar(r)],{type:'text/calendar;charset=utf-8'}),'Erinnerung-'+r.id+'.ics')
+}
+function render(v,body,api){
+  const {el,btn,id,iconButton,title,noteTitle}=api,m=v.m;
+  const icon=(p,i,n,f)=>iconButton(p,i,n,f,n,true);
+  const bar=el(body,'div','labribbon');
+  const selected=v.target||m.frames?.find(g=>g.id===v.activeFrame);
+  const name=t=>t?.path?title(t):t?.a?noteTitle(m,t):t?.name||t?.text||t?.title||'Karte';
+  const targets=new Map([...m.nodes,...m.edges,...m.pins,...m.frames||[],...m.notes||[],...m.comments||[]].map(n=>[n.id,n]));
+  const show=n=>{
+    const target=targets.get(n.anchor);
+    if(m.notes?.includes(n)){
+      if(target)v.showMapNotes(target);
+      else{v.freeNoteKey=n.id;v.noteOverview=false;v.panel='notes';v.draw();v.focusNoteEditor()}
+    }else if(target?.path||target?.a||m.pins.includes(target)){
+      v.ensureVisible(m,target);v.select(target);
+      const c=v.curves.get(target.id);if(c)v.reveal({...c.label,w:100,h:40})
+    }else if(m.frames?.includes(target))v.visitFrame(target)
+  };
+  const draft=v.commentDraft?.map===m.id?v.commentDraft:(v.commentDraft={map:m.id,text:'',author:v.app.loadLocalStorage('konzeptkarten:author')||''});
+  el(bar,'strong',null,selected?'Zu '+name(selected):'Zur Karte');
+  const author=el(body,'input','labfield');author.placeholder='Dein Anzeigename';author.value=draft.author;author.maxLength=80;
+  author.oninput=()=>draft.author=author.value;
+  const text=el(body,'textarea','commenttext');text.placeholder='Kommentar schreiben …';text.value=draft.text;text.maxLength=4000;
+  text.oninput=()=>draft.text=text.value;
+  const submit=()=>{
+    if(!author.value.trim()){author.focus();return}
+    if(!text.value.trim()){text.focus();return}
+    try{v.app.saveLocalStorage('konzeptkarten:author',author.value.trim())}catch{}
+    v.remember();(m.comments??=[]).unshift({id:id(),anchor:selected?.id,author:author.value.trim(),at:Date.now(),text:text.value.trim()});
+    draft.text='';v.save()
+  };
+  text.onkeydown=e=>{if(!e.isComposing&&(e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();submit()}};
+  btn(body,'Kommentieren',submit,'Kommentieren · ⌘ Enter').classList.add('mod-cta');
+  const now=Date.now();
+  const dueList=v.p.data.maps.flatMap(map=>(map.reminders||[]).filter(r=>!r.done).map(r=>({map,r}))).sort((a,b)=>a.r.due-b.r.due);
+  el(body,'strong','labsub','Termine · alle Karten ('+dueList.length+')');
+  const N=body.ownerDocument.defaultView.Notification;
+  if(N){
+    const key='konzeptkarten:alerts',on=v.app.loadLocalStorage(key)===true;
+    btn(body,on?'Systemhinweise ausschalten':'Systemhinweise bei geöffnetem Vault aktivieren',async()=>{
+      if(!on&&await N.requestPermission()!=='granted'){new api.Notice('Systemhinweise nicht erlaubt.');return}
+      v.app.saveLocalStorage(key,!on);v.inspector()
+    })
+  }
+  for(const {map,r} of dueList){
+    const card=el(body,'div','versionitem');
+    el(card,'strong',r.due<=now?'overdue':null,fmt(r.due)+' · '+map.name);
+    if(map!==m){btn(card,'Karte öffnen',()=>{v.switchTo(map);v.openLab('discussion')});continue}
+    const t=targets.get(r.anchor);
+    el(card,'div','excerpt',t?name(t):'Ursprünglicher Eintrag entfernt');
+    const actions=el(card,'div','labribbon');
+    if(t)icon(actions,'locate','Anzeigen',()=>show(t));
+    if(t)icon(actions,'calendar-clock','Termin ändern',()=>remind(v,r.anchor,api,r));
+    icon(actions,'calendar-plus','Kalenderdatei laden',()=>send(body.ownerDocument,r));
+    icon(actions,'check','Erledigen',()=>{v.remember();r.done=true;v.save()})
+  }
+  const all=m.comments||[];
+  const filters=el(body,'div','labribbon');
+  btn(filters,v.onlyThreads?'Alle Kommentare':'Nur Auswahl',()=>{v.onlyThreads=!v.onlyThreads;v.inspector()}).disabled=!selected&&!v.onlyThreads;
+  btn(filters,v.completed?'Offene':'Erledigte',()=>{v.completed=!v.completed;v.inspector()});
+  const filtered=all.filter(c=>!!c.done===!!v.completed&&(!selected||!v.onlyThreads||c.anchor===selected.id));
+  if(!filtered.length)el(body,'p','labhelp','Keine passenden Kommentare.');
+  for(const c of filtered){
+    const card=el(body,'div','versionitem'),target=targets.get(c.anchor);
+    el(card,'strong',null,(c.guest?'Gast · ':'')+c.author);
+    el(card,'small',null,fmt(c.at)+' · '+(c.anchor&&!target?'Objekt entfernt':name(target)));
+    el(card,'div','commentbody',c.text);
+    const actions=el(card,'div','labribbon');
+    if(target)icon(actions,'locate','Auf Karte zeigen',()=>show(c));
+    icon(actions,'bell','Erinnerung setzen',()=>remind(v,c.id,api));
+    icon(actions,c.done?'rotate-ccw':'check',c.done?'Wieder öffnen':'Kommentar erledigen',()=>{v.remember();c.done=!c.done;v.save()});
+    icon(actions,'trash-2','Kommentar löschen',()=>{
+      v.remember();m.comments=all.filter(n=>n!==c);
+      if(m.reminders)m.reminders=m.reminders.filter(n=>n.anchor!==c.id);v.save()
+    })
+  }
+}
+module.exports={calendar,due,init,render,remind};

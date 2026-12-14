@@ -149,6 +149,7 @@ module.exports=(Base,{Notice,id,title,items,defaults,clamp,pinPos,validateMap})=
     }
     for(const old of clip.pins){
       const p=copy('pins',old);selected.add(p.id);
+      if(old.extraAnchors)p.extraAnchors=old.extraAnchors.map(k=>ids.get(k)).filter(Boolean);
       if(ids.has(old.anchor))p.anchor=ids.get(old.anchor);
       else if(old.anchor&&m.id===clip.source&&items(m).some(o=>o.id===old.anchor))p.anchor=old.anchor;
       else if(old.anchor){Object.assign(p,clip.positions.get(old.id));delete p.anchor}

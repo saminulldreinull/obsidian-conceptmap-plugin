@@ -1,4 +1,4 @@
-# Konzeptlabor 0.19.0
+# Konzeptlabor 0.20.0
 
 Öffne über **⌘ P → Konzeptkarten: Karte öffnen** die interaktive Map. Du kannst auch links auf das Netzwerksymbol klicken. Die Datei *Beispiel.canvas* ist eine separate Momentaufnahme für den Standardeditor.
 
@@ -12,9 +12,40 @@ Pfeile treffen die gerade Kante des Knotens im rechten Winkel. Das gilt auch fü
 
 Rechtsklick auf das freie Punktraster öffnet das Kontextmenü. Erstelle einen Hauptknoten, einen Zettel oder füge die letzte kopierte Auswahl an dieser Stelle ein. Die automatische Anordnung wirkt beim Anlegen neuer Knoten. **Jetzt anordnen** berechnet die Positionen einmalig. Du kannst alle Äste ein- oder ausklappen, die sichtbaren Objekte auswählen und individuelle Stile nach Rückfrage zurücksetzen.
 
-**Werkzeuge → Kartenchat** oder **⇧ K** öffnet die KI-Seitenleiste. Sie startet mit **Lesen**. Wähle **Vorschlagen** für eine Liste der Änderungen zur Freigabe oder **Bearbeiten** für direkte Änderungen. Vor dem Senden den Datenumfang prüfen. Kartentitel, alle Knotentitel, Verbindungen, Frames und Chatkontext gehen an OpenAI. Die ChatGPT-Anmeldung nutzt Codex. Mit eigenem API-Key fallen separate API-Kosten an. Die vollständige Anleitung und die MCP-Konfiguration stehen im Quellcode unter docs/KI.md.
+**Werkzeuge → Kartenchat** oder **⇧ K** öffnet die KI-Seitenleiste. Sie startet mit **Lesen**. Wähle **Vorschlagen** für eine Liste der Änderungen zur Freigabe oder **Bearbeiten** für direkte Änderungen. Vor dem Senden den Datenumfang prüfen. Standard ist die gesamte aktuelle Karte. Über die Einstellungen kannst du die Übermittlung auf die Auswahl begrenzen, Notes und Kommentare freigeben oder weitere Karten sowie native Canvas-Dateien als Lesekontext hinzufügen. Die ChatGPT-Anmeldung nutzt Codex. Mit eigenem API-Key fallen separate API-Kosten an. Die vollständige Anleitung und die MCP-Konfiguration stehen im Quellcode unter docs/KI.md.
 
 Mit **⌘ Enter** sendest du eine Nachricht. **Enter** erzeugt eine neue Zeile. Mit dem Reglersymbol öffnest du die Einstellungen für Anmeldung, Anbieter und Notes.
+
+## Schnellzugriff und Darstellung
+
+**⌘ K** öffnet auf der Karte die Befehlsauswahl. Im Notes-Text bleibt das Kürzel für Links reserviert. **⌘ Enter** schließt die Note ab und bringt den Fokus zurück zur Karte. Der Notes-Knopf in der Objektleiste zeigt an, ob Text vorhanden ist.
+
+**⇧ Ziehen** bewegt einen Elternknoten alleine. **Werkzeuge → Unterknoten mitbewegen** kehrt die Voreinstellung um. Unter **Details beim Herauszoomen reduzieren** kannst du den vereinfachten Überblick abschalten. Unter 46 % treten Zettel und Verbindungsbeschriftungen zurück, unter 24 % werden zusätzlich Detailtexte ausgeblendet. Zeige auf ein Objekt oder wähle es aus, um Details zu lesen.
+
+**Anordnen** berücksichtigt Knotengrößen und gruppiert getrennte Bereiche. Es schätzt eine günstige Reihenfolge für die Verbindungen. Positionen freier Frames und Zettel musst du gegebenenfalls anpassen. **⌘ Z** nimmt die Anordnung zurück. Vor einem Vortrag prüft **Werkzeuge → Präsentationsprüfung** fehlende Dateien, Verweise und auffällige Ansichten.
+
+## Import und Export
+
+Unter **Import & Export → MindMup importieren** kannst du mehrere .mup-Dateien im Format 3 auswählen. Vor der Übernahme siehst du die Anzahl der Elemente. Jede Datei bekommt einen eigenen Ordner für neue Markdown-Seiten. Bei einem zweiten Import entsteht eine weitere Kopie. Bestehende Seiten werden nicht ersetzt. Mit **Graph-Links** kannst du die Verbindungen danach in die erzeugten Seiten eintragen.
+
+Die Übernahme liest den Klartext von Notes, unterstützt Baumbeziehungen, Querverbindungen, Zettel und einen Teil der Stile. Bei mehr als einem Anker folgt der Zettel dem ersten Knoten. Die Geometrie kann abweichen. Bewahre die Originale für Formatierungen, Anhänge, Sonderformen und frühere Zustände auf.
+
+**SVG** erhält Texte und Vektoren. **PNG** und **PDF** verwenden bis zu doppelte Auflösung bei maximal 12.000 Pixeln Kantenlänge und 32 Megapixeln. Das PDF enthält eine einzelne Bildseite. Exportiert werden die sichtbaren Objekte über die Fenstergrenzen hinaus. Die Dateien können sensible Titel, Bilder und Haftnotizen enthalten. Prüfe sie vor einer Weitergabe.
+
+## Kommentare und Erinnerungen
+
+Wähle ein Objekt und dann **Weitere Aktionen → Kommentieren**. Ohne Auswahl gilt der Kommentar für die Karte. Deinen Anzeigenamen merkt sich Obsidian auf diesem Gerät. Die Einträge in der Karte enthalten den angegebenen Namen und die Erstellungszeit. Über **Werkzeuge → Kommentare & Termine** findest du offene und erledigte Kommentare sowie Termine über alle Karten.
+
+Wähle die Glocke unter einem Kommentar oder in den drei Punkten einer gespeicherten Note **Erinnerung setzen**. Im geöffneten Vault erfolgt alle 20 Sekunden eine Prüfung. Überfällige Einträge erscheinen bei einem Neustart erneut, bis du sie erledigst. Systemhinweise sind optional und benötigen die Freigabe des Betriebssystems.
+
+Für Handy und Mac wähle **Speichern und .ics laden** und importiere die Datei einmal in einen Kalender, der auf beiden Geräten aktiv ist. Prüfe die Mitteilung am Termin und teste beide Geräte. Der Kalendereintrag enthält einen neutralen Titel. Ändern oder Erledigen in Obsidian passt einen schon importierten Termin nicht automatisch an. Die App selbst bietet keinen Push-Dienst.
+
+## Feedback von Gästen
+
+1. Wähle die gewünschten Knoten und dann **Import & Export → Feedback im Browser**. Die Option für die ganze Karte umfasst auch eingeklappte Knoten. Die Prüfdatei enthält Titel, Positionen, interne Beziehungen und technische IDs. Notes, Zettel, Markdown-Inhalte, Bilder, Kommentare und Versionsstände bleiben im Vault.
+2. Erzeuge eine HTML-Datei. Bewahre den angezeigten zufälligen Schlüssel sicher auf. Übermittle ihn getrennt von der Datei. Er wird beim Import der Antwort wieder benötigt. Der Dialog speichert ihn nicht dauerhaft.
+3. Der Gast öffnet die lokale HTML-Datei in einem Browser mit Web Crypto, gibt den Schlüssel ein und speichert Kommentare in einer verschlüsselten Antwortdatei. Prüfe vor dem Eingeben des Schlüssels, dass die HTML-Datei aus einer vertrauenswürdigen Quelle kommt. Die HTML-Anwendung selbst ist nicht signiert.
+4. Öffne in der ursprünglichen Karte erneut den Feedbackdialog. Gib den Schlüssel ein, wähle **Antwort prüfen** und bestätige die angezeigten Kommentare. Gastnamen und Zeitangaben sind Selbstauskünfte. Wer den Schlüssel besitzt, kann eine Antwort erstellen. Änderungen am Original erfolgen erst nach Übernahme. Eine weitergegebene Offline-Kopie lässt sich nicht widerrufen oder live aktualisieren.
 
 ## Ausschneiden, kopieren und einfügen
 
@@ -62,7 +93,7 @@ Für einen Versuch ohne automatische Speicherung klicke vor dem Tippen auf **Liv
 
 Beim Schließen eines Tabs versucht der Editor, offene Änderungen einschließlich ungültiger Eingaben lokal auf diesem Gerät zu sichern. Öffne **⇧ E**, klappe den datierten Entwurf auf und wähle **Als Vorschau öffnen**. Erst **Übernehmen** ändert die Karte. Hat sich die Ausgangskarte geändert, überträgst du passende Stellen mit **Text auswählen** manuell. **Verwerfen** erfordert zwei Klicks. Der lokale Speicher ist ohne zusätzliche Verschlüsselung. Bei einem Absturz oder vollem Speicher kann die Sicherung ausbleiben.
 
-Eingehende Kartendateien aktualisieren auch den geöffneten Live-Editor. Dafür muss ein externer Dienst die Dateien samt Markdown und Medien übertragen. Unfertige Texte bleiben lokal. Bei einem Konflikt den Text kopieren und beide Stände prüfen. Unter **Werkzeuge → Kartenspeicher → Stände vergleichen** kannst du zwei lesbare Kartenfassungen prüfen und **Beide behalten** wählen. Dabei bleiben verknüpfte Markdown-Dateien gemeinsam genutzt. Es gibt keine automatische Zusammenführung gleichzeitiger Änderungen.
+Eingehende Kartendateien aktualisieren auch den geöffneten Live-Editor. Dafür muss ein externer Dienst die Dateien samt Markdown und Medien übertragen. Unfertige Texte bleiben lokal. Bei einem Konflikt den Text kopieren und beide Stände prüfen. Unter **Werkzeuge → Kartenspeicher → Stände vergleichen** kannst du zwei lesbare Kartenfassungen prüfen und **Beide behalten** wählen. Dabei bleiben verknüpfte Markdown-Dateien gemeinsam genutzt. Getrennte Objektänderungen mit bekannter gemeinsamer Basis kann der Editor automatisch übernehmen. Konflikte am selben Objekt bleiben zur Prüfung erhalten.
 
 Neue Knoten verwenden vorhandene gleichnamige Seiten in Konzeptnotizen oder legen sie dort beim Übernehmen an. Die Dateien bleiben beim Entfernen von Knoten, beim Rückgängigmachen der Kartenänderung und bei einem späteren Speicherfehler im Vault. Das Textmodell wird beim Öffnen neu aus der Karte erzeugt.
 
@@ -237,7 +268,7 @@ Wähle einen Knoten aus und klicke in seiner Leiste auf den schrägen Pfeil oder
 - **Graph-Links** zeigt die Änderungen vorab. Nach Bestätigung werden interne Links in den jeweiligen Ausgangsnotizen ergänzt. Eine umgedrehte Pfeilrichtung vertauscht Quelle und Ziel, Doppelpfeile erzeugen zwei Links. Eine Linie ohne Spitze erzeugt einen Link vom ursprünglichen Start zum Ziel. Die Beispielnotizen enthalten bereits Verweise. Im Standardgraphen erscheinen die Links als Linien. Ihre Beschriftung ist in der Map und im Text der Notiz lesbar.
 - Die Vorschau ergänzt nur neue Zeilen. Alte Verweise bleiben beim Ändern oder Entfernen einer Beziehung erhalten. Rückgängig in der Map löscht weder neue Dateien noch bereits geschriebene Links. Prüfe deshalb die Vorschau. Die Aktualisierung mehrerer Dateien ist kein gemeinsamer atomarer Vorgang.
 - Die interaktiven Karten mit Positionen, Hierarchie, Beschriftungen, Stilen und Haftnotizen liegen einzeln unter `Konzeptkarten/map-ID.kmap.json`. Der Befehl **Speicherstatus prüfen** zeigt die Dateinamen und Revisionen an. Sichere diesen Ordner zusammen mit den Notizen. Geänderte Kartendateien werden nach einer Eingabe oder Präsentation automatisch geladen. Dabei wird der lokale Rückgängig-Verlauf der betroffenen Karte zurückgesetzt. Mit **Kartendateien erneut prüfen** kannst du die Prüfung manuell starten. Für den Geräteabgleich ist ein separater Sync-Dienst nötig. Bearbeite dieselbe Karte immer nur auf einem Gerät gleichzeitig. Externe Umbenennungen bei deaktiviertem Plugin können Pfade veralten lassen.
-- **Canvas** exportiert eine eigenständig bearbeitbare Momentaufnahme mit Dateikarten. Die Markdown-Inhalte bleiben geteilt. Layout, Pfeile und Textkarten werden nicht zurücksynchronisiert. Obsidian Canvas kann die individuellen Kurven, Strichmuster, Typografie und Anheftungen dieser Ansicht nicht vollständig abbilden.
+- **Import & Export → Obsidian Canvas** exportiert eine eigenständig bearbeitbare Momentaufnahme mit Dateikarten. Die Markdown-Inhalte bleiben geteilt. Layout, Pfeile und Textkarten werden nicht zurücksynchronisiert. Obsidian Canvas kann die individuellen Kurven, Strichmuster, Typografie und Anheftungen dieser Ansicht nicht vollständig abbilden.
 
 ## Installation und Aktualisierung
 
