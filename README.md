@@ -1,6 +1,12 @@
-# Konzeptkarten 0.17.0
+# Konzeptkarten 0.18.0
 
 Obsidian-Plugin für Concept Maps mit Markdown-Knoten, frei formbaren Pfeilen, Notes, Haftnotizen und Präsentationen. Das Repository enthält den Plugin-Code, die Dokumentation und synthetische Testdaten. Die interaktiven Karten bleiben im jeweiligen Vault.
+
+## Neu in 0.18.0
+
+**⌘ X** schneidet die Auswahl aus. Die erste direkte Rückkehr per **⌘ V** auf dieselbe, unveränderte Karte behält auch externe Beziehungen. Die Seiten bleiben im Vault. Bei engen Pfeilen bekommen beide Kurven Platz. Gestrichelte Linien beginnen und enden mit einem ganzen Strich.
+
+Im Kartenchat sendet **⌘ Enter** die Frage, **Enter** fügt einen Absatz ein. Die Einstellungen erreichst du über das Reglersymbol. Der Texteditor zeigt Zeilennummern. Hinter dem Fragezeichen findest du die Schreibhilfe und das Beispiel.
 
 ## Neu in 0.17.0
 

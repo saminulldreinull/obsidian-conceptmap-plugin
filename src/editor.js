@@ -448,7 +448,7 @@ function noteTitle(m,t,names){
 const shortcutSections=[
   ['Orientierung',[
     ['?','Tastenkürzel öffnen oder schließen'],['/','Globale Suche'],['↑ ↓ · Enter','Treffer wählen und öffnen'],
-    ['⇧ K','Kartenchat öffnen'],['⇧ E','Texteditor mit Live-Vorschau'],['V','Auswählen'],['H','Hand zum Verschieben'],
+    ['⇧ K','Kartenchat öffnen'],['⌘ Enter','Nachricht im Kartenchat senden'],['⇧ E','Texteditor mit Live-Vorschau'],['V','Auswählen'],['H','Hand zum Verschieben'],
     ['← ↑ ↓ →','Benachbarten Knoten wählen · mit Hand die Ansicht bewegen'],
     ['0','Alles einpassen'],['+ / −','Vergrößern oder verkleinern'],['⌘ + Scrollen','Am Mauszeiger zoomen'],
     ['M','Minimap umschalten'],['Z','Nur das Umfeld zeigen'],['⇧ Z','Umfeld hervorheben'],['Esc','Fokus beenden oder Aktion abbrechen']
@@ -462,6 +462,7 @@ const shortcutSections=[
     ['B','Verbindungen durchgehen'],['T','Notes öffnen'],['N','Haftnotiz anheften oder bearbeiten'],['⌘ V','Bild aus Zwischenablage einfügen']
   ]],
   ['Auswahl und Frames',[
+    ['⌘ X','Auswahl ausschneiden · Markdown-Seiten bleiben erhalten'],
     ['⌘ C / ⌘ V','Auswahl oder aktiven Frame kopieren und einfügen · auch zwischen Karten'],
     ['⌘ D','Auswahl oder Frame duplizieren'],['⌘ ⇧ V','Nur die kopierte Beschriftung auf die Auswahl übertragen'],
     ['⌘ A','Alles Sichtbare auswählen'],['⇧ / ⌘ + Klick oder Ziehen','Auswahl erweitern'],
@@ -1335,7 +1336,7 @@ class MapView extends ClipboardView {
     Object.assign(s,next,{details,snapshot,draft:null,dirty:false,confirm:null,arrange:false,result:null,valid:true});
     s.apply.disabled=true;s.apply.textContent='Speichern';s.cancel.textContent='Schließen';
     s.layoutButton.setAttribute('aria-pressed','false');s.layoutButton.disabled=false;s.mode.disabled=false;
-    s.status('Live · '+m.nodes.length+' Knoten · '+m.edges.length+' Verbindungen · Änderungen werden lokal gespeichert.')
+    s.status(m.nodes.length+' Knoten · '+m.edges.length+' Verbindungen · lokal');
   }
   beginLive(s){
     if(!s.live||this.model===s)return;
@@ -1402,7 +1403,7 @@ class MapView extends ClipboardView {
     el(help,'p',null,'Die Kürzel bestehender Zeilen beibehalten. Veränderte Note-Texte werden als Klartext übernommen. Kommentare gelten für diese Sitzung.');
     el(help,'p',null,'Live speichert gültige Änderungen nach einer kurzen Pause, auch neue Markdown-Seiten. Für einen Versuch ohne Schreibzugriff zuerst auf „Live“ klicken und zum Entwurf wechseln.');
     const actions=el(pane,'div','modelactions');
-    const insert=btn(actions,'Beispiel einfügen',()=>{
+    const insert=btn(help,'Beispiel einfügen',()=>{
       let i=1;
       while(new RegExp('\\b(?:idee|ziel|weg|merker)'+i+'\\b').test(input.value))i++;
       const sample=example.replace(/\b(idee|ziel|weg|merker)\b/g,'$1'+i).replace('= Idee','= Idee '+i).replace('= Ziel','= Ziel '+i);
@@ -1438,15 +1439,30 @@ class MapView extends ClipboardView {
       this.beginLive(session);session.arrange=!session.arrange;
       layoutButton.setAttribute('aria-pressed',String(session.arrange));refresh()
     },'Positionen für die gesamte Vorschau automatisch berechnen');
+    el(actions,'div','spacer');
+    const guide=icon(actions,'circle-help','Schreibhilfe',()=>{help.open=!help.open});
+    help.ontoggle=()=>guide.setAttribute('aria-expanded',String(help.open));
+    actions.after(help);
     layoutButton.setAttribute('aria-pressed','false');
-    const input=el(pane,'textarea','modelinput');session.input=input;
+    const source=el(pane,'div','source');
+    const gutter=el(source,'div','linenumbers');gutter.setAttribute('aria-hidden','true');
+    const input=el(source,'textarea','modelinput');session.input=input;
+    let lines=0;
+    const numbers=()=>{
+      const count=input.value.split('\n').length;
+      if(lines!==count){
+        gutter.textContent=Array.from({length:count},(_,i)=>i+1).join('\n');lines=count
+      }
+      gutter.scrollTop=input.scrollTop
+    };
+    input.onscroll=()=>{gutter.scrollTop=input.scrollTop};
     input.value=session.text;input.setAttribute('aria-label','Karte als Text');input.spellcheck=false;
     input.setAttribute('autocorrect','off');input.setAttribute('autocapitalize','off');input.wrap='off';
     const info=el(pane,'div','modelstatus');info.setAttribute('role','status');
     const foot=el(pane,'div','modelfoot');
     const cancel=btn(foot,'Abbrechen',()=>this.leaveModel());
     const apply=btn(foot,'Übernehmen',()=>this.applyModel(),'Übernehmen · ⌘ Enter');apply.classList.add('mod-cta');
-    const status=(s,error=false)=>{info.textContent=s;info.classList.toggle('kk-invalid',error)};
+    const status=(s,error=false)=>{numbers();info.textContent=s;info.classList.toggle('kk-invalid',error)};
     const refresh=(details=false)=>{
       win.clearTimeout(session.timer);win.clearTimeout(session.autoTimer);
       if(this.model!==session||session.saving)return;
@@ -1489,7 +1505,7 @@ class MapView extends ClipboardView {
     Object.assign(session,{refresh,apply,cancel,status,layoutButton});
     input.onfocus=()=>{if(live&&!session.dirty)this.syncLive()};
     input.oninput=()=>{
-      win.clearTimeout(session.autoTimer);this.beginLive(session);
+      numbers();win.clearTimeout(session.autoTimer);this.beginLive(session);
       mode.disabled=true;session.valid=false;session.confirm=null;apply.disabled=true;win.clearTimeout(session.timer);
       if(!session.composing)session.timer=win.setTimeout(refresh,130)
     };
@@ -1501,6 +1517,7 @@ class MapView extends ClipboardView {
       if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();if(!e.repeat)this.applyModel()}
     };
     refresh();session.ready=true;
+    session.openCamera=[this.z,this.ox,this.oy];
     if(live){this.hand=false;this.resumeLive(session)}
     input.focus({preventScroll:true});input.setSelectionRange(0,0)
   }
@@ -1519,7 +1536,16 @@ class MapView extends ClipboardView {
     this.model=this.live=null;s.pane.remove();this.contentEl.classList.remove('kk-modeling','kk-livetext','kk-pendingtext');
     this.side.inert=this.tools.inert=false;
     this.bar.inert=this.foot.inert=this.world.inert=false;this.hand=false;
-    if(!closing){if(s.live){this.draw();this.focus()}else this.applyView(s.prior)}
+    if(!closing){
+      if(!s.live)this.applyView(s.prior);
+      else{
+        const [z,x,y]=s.openCamera||[];
+        if(this.z===z&&this.ox===x&&this.oy===y&&s.prior.map===this.m.id){
+          this.z=s.prior.z;this.ox=s.prior.ox;this.oy=s.prior.oy
+        }
+        this.draw();this.focus()
+      }
+    }
   }
   async applyModel(){
     const s=this.model;if(!s||s.saving||s.composing)return;
@@ -1876,9 +1902,9 @@ class MapView extends ClipboardView {
     const pad=10/this.z,f=el(this.world,'div','groupbox');
     Object.assign(f.style,{left:(x-pad)+'px',top:(y-pad)+'px',width:(x2-x+pad*2)+'px',height:(y2-y+pad*2)+'px',borderWidth:1.5/this.z+'px'});
   }
-  removeBatch(){
-    if(!this.batch)return;
-    const m=this.m,keys=this.batch,removed=new Set(keys),orphans=new Set();
+  removeBatch(keys=this.batch,cut=null){
+    if(!keys)return;
+    const m=this.m,removed=new Set(keys),orphans=new Set();
     this.remember();
     m.edges=m.edges.filter(e=>{
       if(!keys.has(e.id)&&!keys.has(e.a)&&!keys.has(e.b))return true;
@@ -1889,6 +1915,12 @@ class MapView extends ClipboardView {
     m.pins=m.pins.filter(p=>!keys.has(p.id));
     for(const p of m.pins)if(removed.has(p.anchor)){
       Object.assign(p,pinPos(p,this.rect,this.curves));delete p.anchor
+    }
+    if(cut){
+      const notes=new Set(cut.notes.map(n=>n.id)),frames=new Set(cut.frames.map(g=>g.id));
+      if(notes.size)m.notes=m.notes.filter(n=>!notes.has(n.id));
+      if(frames.size)m.frames=m.frames.filter(g=>!frames.has(g.id));
+      this.spotlight=null;this.binding=this.connect=null
     }
     this.cleanGroups();this.sel=null;this.edgeOrigin=null;this.lastTap=null;this.save()
   }
@@ -2070,6 +2102,7 @@ class MapView extends ClipboardView {
     this.area.addEventListener('copy',e=>{
       if(e.target===this.area)this.copyClip(e)
     });
+    this.area.addEventListener('cut',e=>{if(e.target===this.area)this.cutClip(e)});
     this.area.addEventListener('paste',e=>{
       if(!canImport()||e.target!==this.area)return;
       const data=e.clipboardData,clip=this.p.clip;
@@ -2144,6 +2177,14 @@ class MapView extends ClipboardView {
     }
     // Handle editing shortcuts before the host's document-level focus commands.
     this.registerDomEvent?.(c.ownerDocument.defaultView,'keydown',e=>{
+      if(!e.isComposing&&(e.metaKey||e.ctrlKey)&&!e.altKey&&!e.shiftKey){
+        if(e.target===this.area&&e.key.toLowerCase()==='x'&&this.clipAllowed()){
+          e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)this.cutClip();return
+        }
+        if(this.panel==='ai'&&e.key==='Enter'&&e.target.matches?.('.kk-question')&&this.side.contains(e.target)){
+          e.stopImmediatePropagation();e.target.onkeydown(e);return
+        }
+      }
       const session=this.model||this.live;
       if(session&&session.input===e.target&&!e.isComposing){
         if(e.key==='Escape'||((e.metaKey||e.ctrlKey)&&e.key==='Enter')){
@@ -3850,7 +3891,8 @@ class MapView extends ClipboardView {
       fade(layer,t.id);
       const line=(color,width,dash='none',d=c.shaft)=>svg(layer,'path',{d,fill:'none',stroke:color,'stroke-width':width,'stroke-dasharray':dash,'stroke-linecap':c.length<width*1.6?'butt':'round'});
       if(chosen||bright?.has(t.id))line('var(--kk-halo)',s.width+(chosen?9:5));
-      line(s.border,s.width,s.dash==='dash'?'9 7':s.dash==='dot'?'1 6':'none');
+      const shaft=line(s.border,s.width,c.dashes?.pattern);
+      if(c.dashes)shaft.setAttribute('pathLength',c.dashes.length);
       const hit=line('transparent',Math.max(17,s.width+8),'none',c.path);hit.setAttribute('class','kk-hit');hit.dataset.lineKey=t.id;
       hit.onpointerdown=e=>this.drag(e,t,'bend');
       hit.oncontextmenu=e=>{if(this.editing||this.hand||this.connect||this.pickSource)return;e.preventDefault();this.sel=t.id;this.panel='object';this.draw()};

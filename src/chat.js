@@ -66,28 +66,40 @@ function renderChat(v,body,api){
   const {el,btn,iconButton}=api,s=chatState(v),busy=!!s.abort;
   body.classList.add('kk-chat');
   const top=el(body,'div','chatopts');
-  const picker=(label,choices,field)=>{
-    const box=el(top,'select','choice');box.setAttribute('aria-label',label);
-    for(const [key,name] of choices){const option=el(box,'option',null,name);option.value=key}
-    box.value=s[field];box.disabled=busy;
-    box.onchange=()=>{
-      if(field==='service'&&s.service!==box.value){s.messages=[];s.secret=''}
-      s[field]=box.value;s.pending=null;s.info='';refresh(v,s)
-    }
+  const modes=[['read','Lesen','Nur Fragen beantworten'],['review','Vorschlagen','Änderungen vor dem Speichern prüfen'],['edit','Bearbeiten','Änderungen direkt in der Karte speichern']];
+  top.setAttribute('role','group');top.setAttribute('aria-label','Modus');
+  for(const [key,name,hint] of modes){
+    const option=btn(top,name,()=>{
+      if(s.mode===key)return;
+      s.mode=key;s.pending=null;s.info='';refresh(v,s)
+    },hint);
+    option.disabled=busy;option.setAttribute('aria-pressed',String(s.mode===key))
+  }
+  el(top,'div','spacer');
+  const settings=iconButton(top,'settings-2','Chat-Einstellungen',()=>{
+    s.settings=!s.settings;refresh(v,s);
+    if(s.settings)v.side.querySelector('.kk-chatsettings select')?.focus()
+  },null,true);
+  settings.setAttribute('aria-expanded',String(!!s.settings));
+  const options=el(body,'div','chatsettings');options.hidden=!s.settings;
+  const provider=el(options,'select','choice');provider.setAttribute('aria-label','Anbieter');
+  for(const [key,name] of [['codex','ChatGPT über Codex'],['api','OpenAI API']]){
+    el(provider,'option',null,name).value=key
+  }
+  provider.value=s.service;provider.disabled=busy;
+  provider.onchange=()=>{
+    if(s.service===provider.value)return;
+    s.messages=[];s.secret='';s.service=provider.value;s.pending=null;s.info='';refresh(v,s)
   };
-  picker('Anbieter',[['codex','ChatGPT · Codex'],['api','OpenAI API']],'service');
-  picker('Modus',[['read','Lesen'],['review','Vorschlagen'],['edit','Bearbeiten']],'mode');
-  const help=el(body,'p','chathelp',({read:'Nur Fragen und Antworten.',review:'Änderungen erst nach deiner Freigabe.',edit:'Gültige Änderungen werden direkt gespeichert. Neue Knoten erzeugen Markdown-Seiten.'})[s.mode]);
-  help.classList.toggle('kk-caution',s.mode==='edit');
   if(s.service==='api'){
     for(const [label,k] of [['Modell-ID','model'],['API-Key · nur diese Sitzung','secret']]){
-      const input=el(body,'input','labfield');input.type=k==='secret'?'password':'text';
+      const input=el(options,'input','labfield');input.type=k==='secret'?'password':'text';
       input.autocomplete='off';input.disabled=busy;input.placeholder=label;input.setAttribute('aria-label',label);
       input.value=s[k];input.oninput=()=>{s[k]=input.value}
     }
-    el(body,'small','chathelp','Separate API-Abrechnung. Der Schlüssel bleibt im Arbeitsspeicher.')
+    el(options,'small','chathelp','Separate API-Abrechnung. Der Schlüssel bleibt im Arbeitsspeicher.')
   }else{
-    const check=btn(body,s.loginNeeded?'Mit ChatGPT anmelden':'ChatGPT-Anmeldung prüfen',async()=>{
+    const check=btn(options,s.loginNeeded?'Mit ChatGPT anmelden':'ChatGPT-Anmeldung prüfen',async()=>{
       const login=!!s.loginNeeded,ctl=s.abort=new AbortController();
       check.disabled=true;check.textContent=login?'Im Browser anmelden …':'Prüfe Anmeldung …';
       try{s.info=await providers.codex(null,ctl.signal,login);s.loginNeeded=false}
@@ -96,33 +108,54 @@ function renderChat(v,body,api){
     },'Lokale Codex-Anmeldung prüfen · keine Karte senden');
     check.disabled=busy
   }
-  const include=el(body,'label','chatcheck'),box=el(include,'input');box.type='checkbox';box.checked=s.include;box.disabled=busy;
+  const include=el(options,'label','chatcheck'),box=el(include,'input');box.type='checkbox';box.checked=s.include;box.disabled=busy;
   el(include,'span',null,'Notes und Haftnotizen mitsenden');
   box.onchange=()=>{s.include=box.checked;s.messages=[];s.pending=null;s.info='';refresh(v,s)};
-  el(body,'small','chathelp','Beim Senden gehen Kartenname, Knoten, Verbindungen, Frames und Chatkontext an OpenAI. Seiteninhalte und Bilddateien bleiben lokal.');
+  el(options,'small','chathelp','OpenAI erhält den Kartennamen, alle Knotentitel und Positionen, Beziehungen, Frame-Namen und die letzten Nachrichten. Seiteninhalte und Bilddateien bleiben lokal.');
   const thread=el(body,'div','chatlog');thread.setAttribute('role','log');
-  if(!s.messages.length)el(thread,'p','chathelp','Frage zum Beispiel, welche Zusammenhänge in deiner Karte fehlen.');
+  if(s.mode==='edit')el(thread,'p','caution','Änderungen werden direkt gespeichert. Neue Knoten legen Markdown-Seiten an.');
+  if(!s.messages.length){
+    el(thread,'strong','chattitle',v.m.name);
+    el(thread,'p','chathelp',s.mode==='read'?'Was möchtest du über diese Karte wissen?':s.mode==='review'?'Beschreibe deine Idee. Prüfe den Vorschlag vor dem Übernehmen.':'Was möchtest du ändern?')
+  }
   for(const entry of s.messages)el(thread,'div',entry.role==='user'?'fromme':'fromai',entry.text);
   if(s.pending){
     const proposal=el(thread,'div','proposal');
-    el(proposal,'strong',null,'Vorschlag · '+s.pending.files+' neue Markdown-Datei(en)');
+    el(proposal,'strong',null,s.pending.files?'Vorschlag · '+s.pending.files+(s.pending.files===1?' neue Seite':' neue Seiten'):'Vorschlag');
     for(const line of s.pending.summary)el(proposal,'p',null,line);
     btn(proposal,'Übernehmen',()=>apply(v,s)).classList.add('mod-cta');
     btn(proposal,'Verwerfen',()=>{s.pending=null;refresh(v,s)})
   }
   if(busy||s.info)el(thread,'div','chatinfo',busy?'Antwort wird erstellt …':s.info).setAttribute('role','status');
-  thread.scrollTop=thread.scrollHeight;
-  const input=el(body,'textarea','question');input.placeholder='Frage oder Auftrag …';input.setAttribute('aria-label','Nachricht an die KI');
-  input.value=s.question;input.rows=3;input.maxLength=5000;
-  input.oninput=()=>{s.question=input.value};
+  const compose=el(body,'div','composer');
+  const input=el(compose,'textarea','question');
+  input.placeholder=s.mode==='read'?'Frage zur Karte …':'Änderung beschreiben …';
+  input.setAttribute('aria-label','Nachricht an die KI');
+  input.value=s.question;input.rows=2;input.maxLength=5000;
+  const bar=el(compose,'div','chatfooter');
+  const label=s.service==='api'?'OpenAI API':'ChatGPT';
+  const context=btn(bar,label+' · Karte'+(s.include?' und Notes':''),()=>settings.click(),'Anbieter und gesendete Inhalte ansehen');
+  context.classList.add('kk-context');
+  el(bar,'div','spacer');
+  iconButton(bar,'trash-2','Chat und API-Key leeren',()=>{v.chat=null;refresh(v,chatState(v))},null,true).disabled=busy;
+  const submit=()=>{
+    s.question=input.value;
+    if(!s.question.trim()){s.info='Gib zuerst eine Frage oder einen Auftrag ein.';refresh(v,s);return}
+    return ask(v,s,api)
+  };
+  if(busy)iconButton(bar,'square','Stoppen',()=>s.abort?.abort(),null,true);
+  else iconButton(bar,'arrow-up','Senden · ⌘ Enter',submit,null,true).classList.add('mod-cta');
+  input.oninput=()=>{s.question=input.value;input.style.height='auto';input.style.height=Math.max(48,input.scrollHeight+2)+'px'};
+  if(s.question)input.oninput();
   input.onkeydown=e=>{
     e.stopPropagation();
-    if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!e.isComposing){e.preventDefault();ask(v,s,api)}
+    if(e.isComposing)return;
+    if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey){
+      e.preventDefault();if(!busy&&!e.repeat)submit()
+    }
     if(e.key==='Escape'){e.preventDefault();v.focus()}
   };
-  const bar=el(body,'div','chatopts');
-  iconButton(bar,'trash-2','Chat und API-Key leeren',()=>{s.abort?.abort();v.chat=null;refresh(v,chatState(v))},null,true).disabled=busy;
-  if(busy)btn(bar,'Stoppen',()=>s.abort?.abort());
-  else btn(bar,'Senden · ⌘ ↵',()=>ask(v,s,api)).classList.add('mod-cta')
+  el(body,'small','privacy','An OpenAI · '+(s.include?'inklusive Notes und Haftnotizen':'ohne Notes und Seiteninhalte'));
+  thread.scrollTop=thread.scrollHeight;
 }
 module.exports={renderChat,ask,apply,chatState};

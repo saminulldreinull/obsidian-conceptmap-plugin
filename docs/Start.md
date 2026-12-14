@@ -1,4 +1,4 @@
-# Konzeptlabor 0.17.0
+# Konzeptlabor 0.18.0
 
 Öffne über **⌘ P → Konzeptkarten: Karte öffnen** die interaktive Map. Du kannst auch links auf das Netzwerksymbol klicken. Die Datei *Beispiel.canvas* ist eine separate Momentaufnahme für den Standardeditor.
 
@@ -14,7 +14,11 @@ Rechtsklick auf das freie Punktraster öffnet das Kontextmenü. Erstelle einen H
 
 **Werkzeuge → Kartenchat** oder **⇧ K** öffnet die KI-Seitenleiste. Sie startet mit **Lesen**. Wähle **Vorschlagen** für eine Liste der Änderungen zur Freigabe oder **Bearbeiten** für direkte Änderungen. Vor dem Senden den Datenumfang prüfen. Kartentitel, alle Knotentitel, Verbindungen, Frames und Chatkontext gehen an OpenAI. Die ChatGPT-Anmeldung nutzt Codex. Mit eigenem API-Key fallen separate API-Kosten an. Die vollständige Anleitung und die MCP-Konfiguration stehen im Quellcode unter docs/KI.md.
 
-## Kopieren und Einfügen
+Mit **⌘ Enter** sendest du eine Nachricht. **Enter** erzeugt eine neue Zeile. Mit dem Reglersymbol öffnest du die Einstellungen für Anmeldung, Anbieter und Notes.
+
+## Ausschneiden, kopieren und einfügen
+
+Mit **⌘ X** schneidest du die Auswahl aus. Füge sie mit **⌘ V** oder per Rechtsklick und **Hier einfügen** wieder ein. Wenn du sie direkt auf derselben unveränderten Karte einfügst, bleiben auch Pfeile von und zu anderen Knoten erhalten. Auf einer anderen Karte oder nach Zwischenänderungen werden nur die ausgewählten Objekte und ihre internen Verbindungen eingefügt. Die Markdown-Seiten bleiben an ihrem Ort. Du kannst das Ausschneiden mit **⌘ Z** zurücknehmen. Füge die Auswahl vor dem Schließen des Vaults wieder ein.
 
 Klicke in die Karte. Mit **⌘ C** und **⌘ V** kopierst du die Auswahl auch zwischen Karten im geöffneten Vault. **⌘ D** dupliziert sie direkt. Unter Windows und Linux ersetzt Strg die Befehlstaste. Mit **⌘ Z** nimmst du den gesamten Einfügevorgang zurück.
 
@@ -25,7 +29,7 @@ Klicke in die Karte. Mit **⌘ C** und **⌘ V** kopierst du die Auswahl auch zw
 
 ## Karte als Text bearbeiten
 
-**Werkzeuge → Texteditor** oder **⇧ E** öffnet die aktuelle Karte. Ergänze eine Zeile pro Objekt. Mit **Beispiel einfügen** kannst du die Vorschau ausprobieren. Behalte beim Umbenennen das Kürzel vor dem Gleichheitszeichen bei, damit bestehende Verknüpfungen und Stile erhalten bleiben.
+**Werkzeuge → Texteditor** oder **⇧ E** öffnet die aktuelle Karte. Ergänze eine Zeile pro Objekt. Über das Fragezeichen öffnest du die Schreibhilfe. **Beispiel einfügen** legt im Live-Modus neue Seiten an. Wähle vorher **Entwurf**, wenn du nur die Vorschau ausprobieren möchtest. Behalte beim Umbenennen das Kürzel vor dem Gleichheitszeichen bei, damit bestehende Verknüpfungen und Stile erhalten bleiben.
 
 ~~~text
 karte = Politik und Macht

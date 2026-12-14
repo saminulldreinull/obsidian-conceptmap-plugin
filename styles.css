@@ -566,42 +566,61 @@
 .kk-root .kk-keyrow kbd {padding:3px 6px;border:1px solid var(--kb);border-bottom-width:2px;background:var(--ks);border-radius:5px;font:550 11px/1.35 var(--font-interface,system-ui);min-width:max-content;color:var(--kt);text-align:center}
 .kk-root.kk-modeling :is(.kk-bar,.kk-foot,.kk-shelf,.kk-tools,.kk-modehint,.kk-flyout){display:none!important}
 .kk-root.kk-modeling .kk-world *{pointer-events:none!important}
-.kk-root .kk-modelpane{display:flex;flex-direction:column;flex:0 0 clamp(340px,36%,565px);min-width:0;max-width:62%;min-height:0;overflow:auto;background:var(--kp);color:var(--kt);border-left:1px solid var(--kb);font-size:13px}
-.kk-root .kk-modelpane .kk-labhead{flex-shrink:0}
-.kk-root .kk-modelhelp{flex-shrink:0;margin:12px 14px 4px;padding:9px 11px;background:var(--ks);border-radius:8px;font-size:12px;line-height:1.5;max-height:34%;overflow:auto}
+/* Side panes use Obsidian's surface, text and border variables. */
+.kk-root .kk-modelpane,.kk-root .kk-panel.kk-lab:has(.kk-chat){
+ display:flex;flex-direction:column;flex:0 0 clamp(320px,32%,480px);min-width:0;max-width:62%;min-height:0;
+ overflow:auto;background:var(--kp);color:var(--kt);border-left:1px solid var(--kb);font-size:var(--font-ui-small,13px)
+}
+.kk-root .kk-modelpane{flex-basis:clamp(340px,36%,565px)}
+.kk-root .kk-panel.kk-lab[hidden]{display:none}
+.kk-root :is(.kk-modelpane,.kk-panel:has(.kk-chat)) .kk-labhead{flex-shrink:0;background:var(--ks);padding:6px 9px}
+.kk-root :is(.kk-modelpane,.kk-panel:has(.kk-chat)) .kk-labhead strong{font-size:var(--font-ui-small,13px);font-weight:var(--font-semibold,600)}
+.kk-root :is(.kk-chat,.kk-modelpane) .kk-btn:not(.mod-cta){color:var(--km);border-radius:var(--radius-s,4px)}
+.kk-root :is(.kk-chat,.kk-modelpane) .kk-btn:not(:disabled):hover{background:var(--background-modifier-hover,var(--ks));color:var(--kt)}
+.kk-root :is(.kk-chatopts,.kk-modelactions,.kk-chatfooter,.kk-modelfoot){display:flex;align-items:center;gap:3px;flex-shrink:0}
+.kk-root :is(.kk-chatopts,.kk-modelactions){border-bottom:1px solid var(--kb);padding:3px 8px;flex-wrap:wrap}
+.kk-root :is(.kk-modelactions,.kk-chatopts) .kk-btn{font-size:var(--font-ui-smaller,12px);padding:4px 7px}
+.kk-root :is(.kk-chatopts,.kk-modelactions) .kk-btn[aria-pressed=true]{color:var(--kt);box-shadow:inset 0 -2px var(--ka);border-radius:0;font-weight:600}
+.kk-root .kk-livemode{font-size:12px;padding:4px 7px}
+.kk-root .kk-livemode[aria-pressed=true]::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--ka)}
+.kk-root .kk-modelhelp{flex-shrink:0;padding:10px 14px;background:var(--ks);font-size:12px;line-height:1.55;max-height:38%;overflow:auto}
+.kk-root .kk-modelhelp:not([open]){display:none}
 .kk-root .kk-modelhelp summary{font-weight:550;cursor:pointer}
 .kk-root .kk-modelhelp pre{white-space:pre-wrap;color:var(--kt);font:12px/1.55 var(--font-monospace,monospace);user-select:text}
 .kk-root .kk-modelhelp p{margin:8px 0}
-.kk-root :is(.kk-modelactions,.kk-modelfoot){display:flex;align-items:center;justify-content:space-between;gap:5px;padding:6px 12px;flex-shrink:0;flex-wrap:wrap}
-.kk-root .kk-modelactions .kk-btn{font-size:12px;color:var(--km);padding:4px 6px}
-.kk-root .kk-modelactions .kk-btn[aria-pressed=true]{color:var(--kt);background:var(--kk-wash);box-shadow:inset 0 0 0 1px var(--ka)}
-.kk-root textarea.kk-modelinput{width:calc(100% - 28px);max-width:none;flex:1 0 110px;resize:none;margin:0 14px;padding:12px;white-space:pre;overflow:auto;tab-size:2;background:var(--kp);color:var(--kt);border:1px solid var(--kb);border-radius:9px;font:13px/1.7 var(--font-monospace,monospace);caret-color:var(--ka)}
-.kk-root textarea.kk-modelinput:focus{box-shadow:0 0 0 2px var(--kk-wash);border-color:var(--ka)}
-.kk-root .kk-modelstatus{padding:10px 16px;line-height:1.5;min-height:55px;flex-shrink:0;color:var(--km);font-size:12px;overflow-wrap:anywhere}
+.kk-root .kk-source{flex:1 0 96px;display:flex;min-height:0;overflow:hidden}
+.kk-root .kk-linenumbers,.kk-root textarea.kk-modelinput{font:13px/21px var(--font-monospace,monospace);white-space:pre;padding:12px 10px;margin:0;height:100%;border:0;letter-spacing:normal}
+.kk-root .kk-linenumbers{flex:none;min-width:34px;text-align:right;overflow:hidden;padding-bottom:38px;user-select:none;color:var(--text-faint,var(--km));background:var(--ks)}
+.kk-root textarea.kk-modelinput,.kk-root textarea.kk-modelinput:focus{flex:1;min-width:0;max-width:none;resize:none;overflow:auto;tab-size:2;background:var(--kp);color:var(--kt);box-shadow:none;border-radius:0;caret-color:var(--ka)}
+.kk-root .kk-source:focus-within .kk-linenumbers{box-shadow:inset -1px var(--ka)}
+.kk-root .kk-modelinput::selection{background:var(--kk-halo)}
+.kk-root .kk-modelstatus{padding:8px 14px;line-height:1.5;border-top:1px solid var(--kb);background:var(--ks);flex-shrink:0;color:var(--km);font-size:var(--font-ui-smaller,12px);overflow-wrap:anywhere}
 .kk-root .kk-modelstatus.kk-invalid{color:var(--text-error,#c94837)}
-.kk-root .kk-modelfoot{border-top:1px solid var(--kb);padding:12px 14px}
-.kk-root .kk-modelfoot .kk-btn{font-weight:550;min-height:32px}
-@container(max-width:690px){.kk-root.kk-modeling .kk-stage{flex-direction:column}.kk-root .kk-modelpane{flex:0 0 55%;width:100%;max-width:none;border-left:0;border-top:1px solid var(--kb)}.kk-root.kk-modeling .kk-mini{display:none}}
-.kk-root .kk-livemode{border-radius:16px;background:var(--ks);font-size:12px;padding:4px 10px}
-.kk-root .kk-livemode[aria-pressed=true]{color:var(--kt);background:var(--kk-wash);box-shadow:inset 0 0 0 1px var(--ka)}
-.kk-root .kk-livemode[aria-pressed=true]::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--ka)}
+.kk-root .kk-modelfoot{justify-content:flex-end;padding:6px 12px}
+.kk-root.kk-livetext:not(.kk-pendingtext) .kk-modelfoot{display:none}
 .kk-root.kk-pendingtext :is(.kk-tools,.kk-flyout,.kk-mini,.kk-modehint){visibility:hidden}
 .kk-root.kk-pendingtext .kk-area{cursor:default}
-.kk-root.kk-livetext .kk-modelinput{line-height:1.55;tab-size:2}
-.kk-root.kk-livetext .kk-modelinput::selection{background:var(--kk-halo)}
-.kk-root.kk-livetext .kk-modelstatus{min-height:44px}
-@container(max-width:940px){.kk-root.kk-livetext .kk-stage{flex-direction:column}.kk-root.kk-livetext .kk-modelpane{flex:0 0 46%;width:100%;max-width:none;border-left:0;border-top:1px solid var(--kb)}.kk-root.kk-livetext .kk-mini{display:none}}
-.kk-root .kk-panel.kk-lab:has(.kk-chat){display:flex;flex-direction:column;flex-basis:clamp(312px,31%,460px)}
-.kk-root .kk-panel.kk-lab[hidden]{display:none}
-.kk-root .kk-chat{display:flex;flex:1;min-height:435px;flex-direction:column;gap:8px;padding:12px}
-.kk-root .kk-chatopts,.kk-root .kk-chatcheck{display:flex;align-items:center;gap:7px;justify-content:space-between}
-.kk-root .kk-chatcheck{justify-content:flex-start;cursor:pointer;font-size:12px}
-.kk-root .kk-chatopts .kk-choice{width:auto;min-width:0;flex:1;padding:4px 6px}
-.kk-root .kk-chathelp,.kk-root .kk-chatinfo{font-size:12px;color:var(--km);line-height:1.45;margin:0}
-.kk-root .kk-caution{color:var(--text-warning,var(--kt));font-weight:550}
-.kk-root .kk-chatlog{flex:1;min-height:110px;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:10px;padding:12px 3px;border-top:1px solid var(--kb);user-select:text;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;font-size:13px}
-.kk-root .kk-fromme{align-self:flex-end;background:var(--kk-wash);border-radius:14px 14px 3px 14px;padding:8px 12px;max-width:92%}
-.kk-root .kk-proposal{border:1px solid var(--kb);border-radius:12px;padding:10px;background:var(--ks)}
+@container(max-width:940px){
+ .kk-root:is(.kk-livetext,.kk-modeling) .kk-stage{flex-direction:column}
+ .kk-root .kk-modelpane{flex:0 0 48%;width:100%;max-width:none;border-left:0;border-top:1px solid var(--kb)}
+ .kk-root:is(.kk-livetext,.kk-modeling) .kk-mini{display:none}
+}
+.kk-root .kk-chat{display:flex;flex:1;min-height:230px;flex-direction:column;padding:0}
+.kk-root .kk-chatsettings:not([hidden]){display:flex;flex-direction:column;gap:8px;flex:0 1 auto;max-height:45%;overflow:auto;padding:12px;background:var(--ks);border-bottom:1px solid var(--kb)}
+.kk-root .kk-chatsettings .kk-choice{width:100%;max-width:none;background-color:var(--kp);border:1px solid var(--kb)}
+.kk-root .kk-chatcheck{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px}
+.kk-root .kk-chathelp,.kk-root .kk-chatinfo,.kk-root .kk-privacy{font-size:var(--font-ui-smaller,12px);color:var(--km);line-height:1.5;margin:0}
+.kk-root .kk-caution{color:var(--text-warning,var(--kt));font-size:12px;margin:0}
+.kk-root .kk-chatlog{flex:1;min-height:54px;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:12px;padding:16px;user-select:text;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;font-size:var(--font-ui-small,13px)}
+.kk-root .kk-chatlog>*{flex-shrink:0}
+.kk-root .kk-chattitle{margin-bottom:-8px;font-size:var(--font-ui-medium,14px)}
+.kk-root .kk-fromme{color:var(--km);padding-left:10px;border-left:2px solid var(--ka)}
+.kk-root .kk-fromai+.kk-fromme{margin-top:8px}
+.kk-root .kk-proposal{padding:10px 12px;background:var(--ks);border-left:2px solid var(--ka)}
 .kk-root .kk-proposal p{margin:6px 0}
-.kk-root .kk-question{width:100%;resize:vertical;min-height:64px;max-height:210px;border-radius:10px;font:13px/1.5 var(--font-interface);padding:10px}
-.kk-root .kk-chat .mod-cta{background:var(--ka);color:var(--kk-fg)}
+.kk-root .kk-composer{margin:6px 12px 0;padding:7px;flex:none;border:1px solid var(--kb);border-radius:var(--radius-m,7px);background:var(--kp)}
+.kk-root .kk-composer:focus-within{border-color:var(--background-modifier-border-focus,var(--ka))}
+.kk-root textarea.kk-question,.kk-root textarea.kk-question:focus{display:block;width:100%;max-width:none;resize:none;min-height:48px;max-height:clamp(54px,16vh,160px);box-shadow:none;border:0;background:transparent;color:var(--kt);font:var(--font-ui-small,13px)/1.5 var(--font-interface,system-ui);padding:4px 6px}
+.kk-root .kk-chatfooter .kk-context{justify-content:flex-start;min-width:0;overflow:hidden;flex-shrink:1;padding:4px 6px}
+.kk-root .kk-chatfooter .kk-btn.mod-cta{background:var(--ka);color:var(--kk-fg)}
+.kk-root .kk-privacy{padding:6px 14px 10px;font-size:11px}

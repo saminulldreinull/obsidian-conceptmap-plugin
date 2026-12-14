@@ -2,7 +2,7 @@
 
 ## Im Editor
 
-**Werkzeuge → Kartenchat** oder **⇧ K** öffnet die Seitenleiste. Nutze **⌘ Enter** zum Senden. Alle Anfragen starten durch eine bewusste Aktion. Mit **Stoppen** brichst du eine laufende Anfrage ab. Bereits versandte Daten bleiben beim Anbieter.
+**Werkzeuge → Kartenchat** oder **⇧ K** öffnet die Seitenleiste. Nutze **⌘ Enter** zum Senden und **Enter** für eine neue Zeile. Über das Reglersymbol oder den Anbieternamen unten öffnest du die Chat-Einstellungen. Hier kannst du die Anmeldung prüfen, den Anbieter wechseln und Notes freigeben. Alle Anfragen starten durch eine bewusste Aktion. Mit **Stoppen** brichst du eine laufende Anfrage ab. Bereits versandte Daten bleiben beim Anbieter.
 
 | Modus | Wirkung |
 |---|---|

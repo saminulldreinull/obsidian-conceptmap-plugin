@@ -73,6 +73,29 @@ async function run(){
  assert.equal(api.compileModel(session,safe.source,app.vault).map.nodes.length,2);
  console.log('PASS AI validator: data minimization, malformed and oversized replies, injection, file traversal, forbidden operations');
  v.openLab('ai');const s=v.chat;assert.equal(s.mode,'read');
+ assert(prompt(brief,[],'Frage','read').includes('natürlichen Sätzen'));
+ assert(v.side.querySelector('.kk-chatsettings').hidden);
+ const enter=(target,extras={})=>{
+   const e=new window.KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true,...extras});
+   target.dispatchEvent(e);return e
+ };
+ const input=()=>v.side.querySelector('.kk-question');
+ const intercept=e=>{if(e.metaKey||e.ctrlKey)e.stopImmediatePropagation()};
+ document.addEventListener('keydown',intercept,true);
+ assert(!enter(input()).defaultPrevented);
+ assert(!enter(input(),{metaKey:true,isComposing:true}).defaultPrevented);
+ assert(enter(input(),{metaKey:true}).defaultPrevented);
+ assert(s.info.includes('Gib zuerst'));assert(!s.abort);
+ assert(enter(input(),{ctrlKey:true}).defaultPrevented);
+ assert(!s.abort);assert.equal(s.messages.length,0);
+ // Route a typed request through the real key handler, with no network access.
+ s.service='api';s.secret='';v.inspector();input().value='Test';
+ assert(enter(input(),{metaKey:true}).defaultPrevented);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(s.messages.length,1);assert.equal(s.question,'Test');assert(s.info.includes('API-Schlüssel'));
+ document.removeEventListener('keydown',intercept,true);
+ s.messages=[];s.question='';s.service='codex';v.inspector();
+ console.log('PASS chat shortcuts: host capture, native Enter, IME, empty request and single submit');
  const change={op:'rename',id:'n1',text:'Neuer Titel'};
  const transport={codex:async()=>JSON.stringify({answer:'<img src=x>',changes:[change]})};
  s.question='Frage';await ask(v,s,api,transport);assert.equal(v.m.nodes[0].alias,'Knoten A');assert(!s.pending);

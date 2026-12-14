@@ -82,6 +82,35 @@ function connector(p,u,v,q,start,end,width,la=0,lb=0){
     C(plus(x.to,mul(x.d,mid)),plus(y.to,mul(y.d,mid)),y.to)+C(y.back,y.grip,y.from)+' L '+pointText(plus(q,mul(b,lb)));
   return {path,at:t=>t<cut?x.sample(t):t>1-cut?y.sample(1-t):pos(t)}
 }
+// Two rounded elbows for opposing ports in a shallow corridor. A single
+// cubic spends most of its bend in the last few pixels on steep diagonals.
+function shallowTurn(A,B,n,run,cross){
+  const k=.55228475,side=mul(minus(minus(B,A),mul(n,run)),1/cross);
+  const r=run/2,w=Math.min(cross/2,r*1.35);
+  const first=plus(A,mul(n,r)),last=minus(B,mul(n,r));
+  const l=plus(first,mul(side,w)),h=minus(last,mul(side,w));
+  const p=plus(A,mul(n,k*r)),u=minus(l,mul(side,k*w));
+  const v=plus(h,mul(side,k*w)),q=minus(B,mul(n,k*r));
+  const fmt=p=>p.x+' '+p.y;
+  const path='M '+fmt(A)+' C '+fmt(p)+' '+fmt(u)+' '+fmt(l)+' L '+fmt(h)+' C '+fmt(v)+' '+fmt(q)+' '+fmt(B);
+  const arc=(r+w)*Math.PI/4,f=arc/(2*arc+Math.max(0,cross-2*w));
+  const at=t=>t<=f?cubicAt(A,p,u,l,t/f):t>=1-f?cubicAt(h,v,q,B,(t-1+f)/f):mix(l,h,(t-f)/(1-2*f));
+  return {path,at}
+}
+// Normalize SVG distances so the visible shaft always begins and ends with
+// a full dash. An estimate chooses the count only. SVG measures the actual path.
+function dashPattern(at,style){
+  if(!['dash','dot'].includes(style.dash))return;
+  let p=at(0),len=0;
+  for(let i=1;i<=12;i++){
+    const q=at(i/12);len+=Math.hypot(q.x-p.x,q.y-p.y);p=q
+  }
+  const dot=style.dash==='dot',ink=dot ? .25:Math.max(8,style.width*2.6);
+  const gap=Math.max(dot?6:7,style.width+(dot?3:4));
+  const spaces=Math.round((len-ink)/(ink+gap));
+  if(spaces<1||len<2*ink+gap*.65)return;
+  return {length:ink+spaces*(ink+gap),pattern:ink+' '+gap}
+}
 // The geometric hit path reaches both ports. Visible ink ends at the broad
 // base of each triangle, with a solid neck even when the path is dashed.
 function arrowShaft(p,u,v,q,start,end,style,ghostSize){
@@ -90,8 +119,11 @@ function arrowShaft(p,u,v,q,start,end,style,ghostSize){
   const headA=['start','both'].includes(style.ends),headB=['end','both'].includes(style.ends);
   const facing=dot(n,m)===-1,along=dot(n,span);
   const room=facing&&along>0?Math.min(gap,along):gap;
-  const length=Math.min(ghostSize??(8+style.width*1.6),room*(headA&&headB ? .29 : .46));
-  const neck=Math.min(room*(headA&&headB ? .105 : .14),length*.58);
+  const length=Math.min(ghostSize??(8+style.width*1.6),room*(headA&&headB ? .24 : .46));
+  const cross=Math.abs(n.x*span.y-n.y*span.x);
+  const auto=!style.manual&&style.route!=='straight';
+  const narrow=auto&&facing&&along>0&&cross>along;
+  const neck=Math.min(room*(headA&&headB ? .105 : .14),length*.58,narrow?Math.max(1,room*.105):Infinity);
   const offset=length+neck,la=headA?offset:0,lb=headB?offset:0;
   const A=plus(p,mul(n,la)),B=plus(q,mul(m,lb));
   const reach=room-la-lb;
@@ -101,8 +133,7 @@ function arrowShaft(p,u,v,q,start,end,style,ghostSize){
     return plus(x,mul(normal,Math.max(0,min-projection)))
   };
   const U=grip(u,A,n),V=grip(v,B,m);
-  const auto=!style.manual&&style.route!=='straight';
-  const shaft=auto?connector(A,U,V,B,start,end,style.width):connector(p,u,v,q,start,end,style.width,la,lb);
+  const shaft=narrow&&reach>0?shallowTurn(A,B,n,reach,cross):auto?connector(A,U,V,B,start,end,style.width):connector(p,u,v,q,start,end,style.width,la,lb);
   const fmt=p=>p.x+' '+p.y;
   const path=(la?'M '+fmt(p)+' L '+shaft.path.slice(2):shaft.path)+(lb?' L '+fmt(q):'');
   const f=gap?Math.min(.2,la/gap):0,g=gap?Math.min(.2,lb/gap):0;
@@ -110,7 +141,7 @@ function arrowShaft(p,u,v,q,start,end,style,ghostSize){
   const half=Math.min(length*.46,style.width/2);
   const points='0,0 '+(-length)+','+(-length*.48)+' '+(-length)+','+(-half)+' '+(-offset)+','+(-half)+' '+
     (-offset)+','+half+' '+(-length)+','+half+' '+(-length)+','+length*.48;
-  return {path,shaft:shaft.path,at,points,headA,headB,length,neck}
+  return {path,shaft:shaft.path,dashes:dashPattern(shaft.at,style),at,points,headA,headB,length,neck}
 }
 function curve(m,e,rect,rank=0,ghostSize){
   const a=rect.get(e.a),b=rect.get(e.b),delta=minus(center(b),center(a));

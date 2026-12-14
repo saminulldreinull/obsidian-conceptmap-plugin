@@ -28,23 +28,73 @@ module.exports=(Base,{Notice,id,title,items,defaults,clamp,pinPos,validateMap})=
     const captions=only?[only.path?title(only):only.a?only.label||'Verbindung':only.text]:frame?[frame.name]:[...nodes.map(title),...edges.map(e=>e.label||'Verbindung'),...pins.map(p=>p.text),...frames.map(g=>g.name)];
     return structuredClone({token:id(),source:m.id,nodes,edges,pins,notes,frames,ends,positions,text:captions.join('\n')})
   }
-  copyClip(event){
-    const clip=this.captureClip();if(!clip)return;
-    if(event){
-      const data=event.clipboardData;if(!data)return;
-      event.preventDefault();event.stopPropagation();
+  writeClip(event,clip){
+    const data=event.clipboardData;if(!data)return false;
+    event.preventDefault();event.stopPropagation();
+    try{
       data.setData('text/plain',clip.text);
       // Some Electron versions drop custom formats. Keep a second marker in HTML.
       const span=this.area.ownerDocument.createElement('span');
       span.dataset.kkCopy=clip.token;span.textContent=clip.text;
       data.setData('text/html',span.outerHTML);
       try{data.setData('application/x-konzeptkarten',clip.token)}catch{}
-    }
+      return true
+    }catch{return false}
+  }
+  copyClip(event){
+    const clip=this.captureClip();if(!clip)return;
+    if(event&&!this.writeClip(event,clip))return;
     this.p.clip=clip;this.focus();
     new Notice('Kopiert · ⌘ V zum Einfügen',1400)
   }
+  cutClip(event){
+    const clip=this.captureClip();if(!clip)return;
+    // A non-editable canvas may never receive a native cut. Request a real
+    // copy synchronously in the keyboard gesture and require a successful write.
+    let written=false;
+    if(event)written=this.writeClip(event,clip);
+    else{
+      const doc=this.area.ownerDocument;
+      const write=e=>{written=this.writeClip(e,clip);e.stopImmediatePropagation()};
+      doc.addEventListener('copy',write,true);
+      try{written=doc.execCommand('copy')&&written}catch{written=false}
+      finally{doc.removeEventListener('copy',write,true)}
+    }
+    if(!written){new Notice('Zwischenablage nicht verfügbar. Die Auswahl bleibt erhalten.');return}
+    const keys=new Set([...clip.nodes,...clip.edges,...clip.pins].map(t=>t.id));
+    this.p.clip=clip;
+    this.removeBatch(keys,clip);
+    // Only the very first paste into the unchanged source can safely move
+    // original IDs, cross-boundary edges, frames and presentation references.
+    clip.move={before:this.undo.at(-1),after:JSON.stringify(this.m)};
+    new Notice('Ausgeschnitten · ⌘ V zum Einfügen · ⌘ Z zum Wiederherstellen',2300)
+  }
+  moveClip(clip,here){
+    const next=structuredClone(clip.move.before);
+    const ids=new Set([...clip.nodes,...clip.edges,...clip.pins].map(t=>t.id));
+    const area=next.frames?.find(g=>g.area&&clip.frames.some(f=>f.id===g.id));
+    const shifted=[...next.nodes.filter(n=>ids.has(n.id)),...next.pins.filter(p=>ids.has(p.id)&&!ids.has(p.anchor))];
+    if(area)shifted.unshift(area.area);
+    const first=shifted[0],offset=Math.round(clamp(48/this.z,24,90));
+    if(first){
+      const base=first.anchor?clip.positions.get(first.id):first;
+      const dx=here?here.x-base.x:offset,dy=here?here.y-base.y:offset;
+      for(const g of next.frames||[])if(g.bounds&&g.keys.every(k=>ids.has(k)))shifted.push(g.bounds);
+      for(const item of shifted){item.x+=dx;item.y+=dy}
+    }
+    validateMap(next);
+    this.remember();Object.assign(this.m,next);delete clip.move;
+    this.hand=false;this.spotlight=null;this.assignKeys(area?new Set():ids);
+    if(area)this.activeFrame=this.lastFrame=area.id;
+    this.save();
+    const box=area?.area||this.groupBox||this.rect.get(this.sel)||this.pinRects.get(this.sel);
+    if(box&&!here)this.reveal(box)
+  }
   pasteClip(clip=this.p.clip,duplicate=false,here=null){
     if(!clip||!this.clipAllowed())return;
+    if(clip.move&&!duplicate&&clip.source===this.m.id&&clip.move.before===this.undo.at(-1)&&
+       clip.move.after===JSON.stringify(this.m)&&!(clip.edges.length===1&&!clip.nodes.length&&this.pickedKeys().size===2))
+      return this.moveClip(clip,here);
     const m=this.m,ids=new Map(),add={nodes:[],edges:[],pins:[],notes:[],frames:[]};
     const copy=(kind,old)=>{
       const x=structuredClone(old);x.id=id();delete x.modelKey;
@@ -117,7 +167,7 @@ module.exports=(Base,{Notice,id,title,items,defaults,clamp,pinPos,validateMap})=
     const next={...m};
     for(const [k,list] of Object.entries(add))if(list.length)next[k]=[...(m[k]||[]),...list];
     validateMap(next);
-    this.remember();Object.assign(m,next);
+    this.remember();Object.assign(m,next);delete clip.move;
     this.spotlight=null;this.hand=this.pickSource=false;this.connect=this.binding=this.lastTap=null;
     this.assignKeys(area?new Set():selected);if(area)this.activeFrame=this.lastFrame=area.id;
     this.save();

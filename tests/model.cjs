@@ -147,6 +147,33 @@ for(const ends of ['start','both','end','none']){
  }
 }
 console.log('PASS narrow diagonal: stroke terminates at the neck for automatic and custom sockets in all directions');
+// A shallow S across a narrow vertical gap must spend real length turning
+// into the tip, with complete dashes across both elbows.
+for(const dash of ['dash','dot','solid'])for(const ends of ['start','both','end','none']){
+ for(const distance of [2,8,15,24,36,55,90,160]){
+  const rect=new Map([['a',{x:0,y:68+distance,w:212,h:68,radius:16}],['b',{x:212,y:0,w:248,h:68,radius:16}]]);
+  const c=curve(testMap,{id:'s',a:'a',b:'b',style:{ends,width:2,dash}},rect);
+  assert.equal(c.end,'bottom');
+  assert(!/NaN|Infinity/.test(c.shaft));
+  assert.deepEqual(c.at(0),c.p);assert.deepEqual(c.at(1),c.q);
+  if(dash==='solid')assert(!c.dashes);
+  else{
+   const [ink,gap]=c.dashes.pattern.split(' ').map(Number);
+   assert(Number.isInteger((c.dashes.length-ink)/(ink+gap)));
+  }
+  let prev=c.p;
+  for(let i=1;i<=200;i++){
+   const now=c.at(i/200);assert(now.x>=prev.x-1e-6&&now.y<=prev.y+1e-6);prev=now
+  }
+  if(distance===24){
+   assert.equal((c.shaft.match(/ C /g)||[]).length,2);
+   const nums=c.shaft.match(/-?[\d.]+(?:e[+-]?\d+)?/gi).map(Number);
+   assert.equal(nums.at(-4),c.q.x);
+   assert(nums.at(-3)-nums.at(-1)>1.9);
+  }
+ }
+}
+console.log('PASS shallow curves: 96 width, gap, head and stroke combinations, complete terminal dashes');
 const sample={id:'clip16',name:'Beispiel',theme:{},nodes:[
  {id:'x',x:10,y:15,path:'X.md',alias:'Eins',style:{bg:'#abcdef'}},
  {id:'y',x:400,y:15,path:'Y.md',parent:'x'}],
@@ -160,6 +187,32 @@ const clipboard=new Map(),event=k=>{
  Object.defineProperty(ev,'clipboardData',{value:{setData:(k,v)=>clipboard.set(k,v),getData:k=>clipboard.get(k)||''}});
  v.area.dispatchEvent(ev);return ev
 };
+const initialMap=JSON.stringify(v.m),originalCamera=[v.z,v.ox,v.oy];
+v.openModel(true);assert(v.live.pane.querySelector('.kk-linenumbers').textContent.startsWith('1\n2'));
+v.leaveModel();assert.deepEqual([v.z,v.ox,v.oy],originalCamera);
+v.select(v.m.nodes[0]);document.execCommand=()=>false;
+await press('x',{metaKey:true});assert.equal(JSON.stringify(v.m),initialMap);
+document.execCommand=cmd=>cmd==='copy'&&event('copy').defaultPrevented;
+await press('x',{metaKey:true});
+assert.equal(v.m.nodes.length,1);assert.equal(v.m.edges.length,0);
+assert(!JSON.stringify([...clipboard]).includes('vertraulich'));
+assert(event('paste').defaultPrevented);
+assert.equal(v.m.nodes[0].id,'x');assert.equal(v.m.edges[0].id,'e');assert.equal(v.m.nodes[1].parent,'x');
+assert.equal(v.m.pins[0].anchor,'e');assert.equal(v.m.notes[0].anchor,'e');assert.equal(v.m.frames.length,2);
+v.restore(v.undo,v.redo);assert.equal(v.m.nodes.length,1);
+v.restore(v.undo,v.redo);assert.equal(JSON.stringify(v.m),initialMap);
+v.visitFrame(v.m.frames[0]);assert(event('cut').defaultPrevented);
+for(const k of ['nodes','edges','pins','notes','frames'])assert.equal(v.m[k].length,0);
+v.pasteClip(v.p.clip,false,{x:200,y:220});
+assert.equal(v.m.frames[0].area.x,200);assert.equal(v.m.nodes[0].x,215);assert.equal(v.m.pins[0].x,12);
+v.restore(v.undo,v.redo);v.restore(v.undo,v.redo);
+v.select(v.m.edges[0]);assert(event('cut').defaultPrevented);
+assert.equal(v.m.notes.length,0);assert.equal(v.m.pins.length,0);assert.equal(v.m.nodes.length,2);
+assert(event('paste').defaultPrevented);assert.equal(JSON.stringify(v.m),initialMap);
+v.finishSelection(new Set(['x','y']));await press('x',{ctrlKey:true});
+assert.equal(v.m.nodes.length,0);v.restore(v.undo,v.redo);
+assert.equal(JSON.stringify(v.m),initialMap);
+console.log('PASS cut: failed clipboard, keyboard and native cut, mixed selection, move with boundary relations and undo');
 const fileCount=files.size;
 v.finishSelection(new Set(['x','y']));assert(event('copy').defaultPrevented);
 assert(!JSON.stringify([...clipboard]).includes('vertraulich'));
