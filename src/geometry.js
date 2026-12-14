@@ -1,0 +1,154 @@
+'use strict';
+module.exports=({point,plus,minus,mul,mix,clamp,center,styleFor})=>{
+function port(r,side,t=.5,radius=0){
+  // Stay on the straight part of a rounded outline even when dragging a socket.
+  const length=side==='left'||side==='right'?r.h:r.w;
+  const inset=length?clamp((Math.min(radius,r.w/2,r.h/2)+1)/length,.09,.5):.5;
+  const u=clamp(t,inset,1-inset);
+  if(side==='left'||side==='right')return point(r.x+(side==='right'?r.w:0),r.y+u*r.h);
+  return point(r.x+u*r.w,r.y+(side==='bottom'?r.h:0))
+}
+function nearest(r,p){
+  const x=(p.x-r.x)/r.w,y=(p.y-r.y)/r.h;
+  return Math.abs(x-.5)>Math.abs(y-.5)?{side:x<.5?'left':'right',t:clamp(y,.09,.91)}:{side:y<.5?'top':'bottom',t:clamp(x,.09,.91)};
+}
+const vectors={top:point(0,-1),bottom:point(0,1),left:point(-1,0),right:point(1,0)};
+// Keep legacy bends unchanged until their endpoints actually move.
+// Caching the basis outside the file keeps opening, zooming and panning read-only.
+const originalBends=new WeakMap();
+function bendAt(offset,base,span,normal,reach){
+  if(!base||!offset)return offset;
+  const from=Math.hypot(base.x,base.y),to=Math.hypot(span.x,span.y);
+  if(!Number.isFinite(from)||from<.01)return offset;
+  const change=Math.hypot(base.x-span.x,base.y-span.y);
+  if(change<.01)return offset;
+  if(to<.01)return point(0,0);
+  // Rotate with the chord, shrink proportionally, never amplify a long detour.
+  const scale=Math.min(1,to/from),cos=(base.x*span.x+base.y*span.y)/(from*to);
+  const sin=(base.x*span.y-base.y*span.x)/(from*to);
+  let result=mul(point(cos*offset.x-sin*offset.y,sin*offset.x+cos*offset.y),scale);
+  // Ease excessive bends back towards the line when the chord gets short.
+  const amount=clamp(change/Math.max(32,from*.33),0,1);
+  const len=Math.hypot(result.x,result.y),limit=to*.52;
+  if(len>limit)result=mul(result,1-amount*(1-limit/len));
+  const inward=-(result.x*normal.x+result.y*normal.y)-reach*.88;
+  if(inward>0)result=plus(result,mul(normal,inward*amount));
+  return result
+}
+function rebaseBend(e,c){
+  if(e.c1)e.c1={...c.c1};
+  if(e.c2)e.c2={...c.c2};
+  e.bendSpan=minus(c.q,c.p)
+}
+function keepLegacyBends(m){
+  let lookup;
+  for(const e of m.edges){
+    const ref=originalBends.get(e);
+    if(!ref||e.bendSpan||e.fixedBend||(!e.c1&&!e.c2))continue;
+    lookup??=new Map(m.nodes.map(n=>[n.id,n]));
+    const a=lookup.get(e.a),b=lookup.get(e.b);
+    if(a&&b&&(b.x-a.x!==ref.dx||b.y-a.y!==ref.dy||styleFor(m,a).span!==ref.wa||styleFor(m,b).span!==ref.wb))
+      e.bendSpan={...ref.span}
+  }
+}
+const tipAngles={left:0,right:180,top:90,bottom:-90};
+const cubicAt=(a,b,c,d,t)=>plus(plus(mul(a,(1-t)**3),mul(b,3*t*(1-t)**2)),plus(mul(c,3*t*t*(1-t)),mul(d,t**3)));
+// A short normal lead and a smooth shoulder at each end. Preserve the middle
+// of the original cubic exactly, so handles, labels and attached pins agree.
+function connector(p,u,v,q,start,end,width,la=0,lb=0){
+  const gap=Math.hypot(q.x-p.x,q.y-p.y);
+  const a=vectors[start],b=vectors[end],travel=minus(q,p);
+  const dot=(x,y)=>x.x*y.x+x.y*y.y;
+  const clearance=Math.min(...[dot(travel,a),-dot(travel,b),gap].filter(n=>n>0),gap);
+  const lead=Math.min(10+width*1.6,Math.max(0,clearance-la-lb)*.15);
+  const pos=t=>cubicAt(p,u,v,q,t);
+  const tangent=t=>mix(mix(minus(u,p),minus(v,u),t),mix(minus(v,u),minus(q,v),t),t);
+  const pointText=x=>x.x+' '+x.y;
+  const C=(x,y,z)=>' C '+pointText(x)+' '+pointText(y)+' '+pointText(z);
+  const straight=(x,n)=>Math.abs(x.x*n.y-x.y*n.x)<1e-7&&dot(x,n)>=lead;
+  if(!la&&!lb&&straight(minus(u,p),a)&&straight(minus(v,q),b))
+    return {path:'M '+pointText(p)+C(u,v,q),at:pos};
+  const cut=.24,mid=1-2*cut;
+  const shoulder=(base,n,t,sign,trim)=>{
+    const from=plus(base,mul(n,lead+trim)),to=pos(t),d=mul(tangent(t),sign);
+    const reach=dot(minus(to,base),n),slope=dot(d,n);
+    const pull=Math.min(cut,slope>0?Math.max(0,(reach-lead-trim)/slope):cut);
+    const grip=plus(from,mul(n,Math.min(lead*1.6,Math.max(lead*.5,(reach-lead)*.55))));
+    const back=minus(to,mul(d,pull));
+    return {from,grip,back,to,d,sample:r=>r<.06?mix(base,from,r/.06):cubicAt(from,grip,back,to,(r-.06)/(cut-.06))}
+  };
+  const x=shoulder(p,a,cut,1,la),y=shoulder(q,b,1-cut,-1,lb);
+  const path='M '+pointText(plus(p,mul(a,la)))+' L '+pointText(x.from)+C(x.grip,x.back,x.to)+
+    C(plus(x.to,mul(x.d,mid)),plus(y.to,mul(y.d,mid)),y.to)+C(y.back,y.grip,y.from)+' L '+pointText(plus(q,mul(b,lb)));
+  return {path,at:t=>t<cut?x.sample(t):t>1-cut?y.sample(1-t):pos(t)}
+}
+// The geometric hit path reaches both ports. Visible ink ends at the broad
+// base of each triangle, with a solid neck even when the path is dashed.
+function arrowShaft(p,u,v,q,start,end,style,ghostSize){
+  const n=vectors[start],m=vectors[end],span=minus(q,p);
+  const gap=Math.hypot(span.x,span.y),dot=(a,b)=>a.x*b.x+a.y*b.y;
+  const headA=['start','both'].includes(style.ends),headB=['end','both'].includes(style.ends);
+  const facing=dot(n,m)===-1,along=dot(n,span);
+  const room=facing&&along>0?Math.min(gap,along):gap;
+  const length=Math.min(ghostSize??(8+style.width*1.6),room*(headA&&headB ? .29 : .46));
+  const neck=Math.min(room*(headA&&headB ? .105 : .14),length*.58);
+  const offset=length+neck,la=headA?offset:0,lb=headB?offset:0;
+  const A=plus(p,mul(n,la)),B=plus(q,mul(m,lb));
+  const reach=room-la-lb;
+  const grip=(x,base,normal)=>{
+    const projection=dot(minus(x,base),normal);
+    const min=Math.max(0,Math.min(reach*.49,Math.hypot(B.x-A.x,B.y-A.y)*.4,110));
+    return plus(x,mul(normal,Math.max(0,min-projection)))
+  };
+  const U=grip(u,A,n),V=grip(v,B,m);
+  const auto=!style.manual&&style.route!=='straight';
+  const shaft=auto?connector(A,U,V,B,start,end,style.width):connector(p,u,v,q,start,end,style.width,la,lb);
+  const fmt=p=>p.x+' '+p.y;
+  const path=(la?'M '+fmt(p)+' L '+shaft.path.slice(2):shaft.path)+(lb?' L '+fmt(q):'');
+  const f=gap?Math.min(.2,la/gap):0,g=gap?Math.min(.2,lb/gap):0;
+  const at=t=>t<=0?p:t>=1?q:!auto?shaft.at(t):t<f?mix(p,A,t/f):t>1-g?mix(B,q,(t-1+g)/g):shaft.at((t-f)/(1-f-g));
+  const half=Math.min(length*.46,style.width/2);
+  const points='0,0 '+(-length)+','+(-length*.48)+' '+(-length)+','+(-half)+' '+(-offset)+','+(-half)+' '+
+    (-offset)+','+half+' '+(-length)+','+half+' '+(-length)+','+length*.48;
+  return {path,shaft:shaft.path,at,points,headA,headB,length,neck}
+}
+function curve(m,e,rect,rank=0,ghostSize){
+  const a=rect.get(e.a),b=rect.get(e.b),delta=minus(center(b),center(a));
+  const gx=Math.abs(delta.x)-(a.w+b.w)/2,gy=Math.abs(delta.y)-(a.h+b.h)/2;
+  const vertical=gx<=0&&gy>0||(gx>0&&gy>0?gy>gx*1.18:gx<=0&&gy<=0&&Math.abs(delta.y)>Math.abs(delta.x)*1.25);
+  const start=e.startPort?.side||(vertical?(delta.y>0?'bottom':'top'):(delta.x>=0?'right':'left'));
+  const end=e.endPort?.side||(vertical?(delta.y>0?'top':'bottom'):(delta.x>=0?'left':'right'));
+  // Slide automatic sockets along the straight part of the border in tight diagonals.
+  const shift=clamp(1-(vertical?gy:gx)/120,0,1)*.34;
+  const slide=(r,sign)=>.5+shift*clamp(sign*(vertical?delta.x/r.w:delta.y/r.h),-1,1);
+  const p=port(a,start,e.startPort?e.startPort.t:slide(a,1),a.radius),q=port(b,end,e.endPort?e.endPort.t:slide(b,-1),b.radius);
+  const s=styleFor(m,e),gap=Math.hypot(p.x-q.x,p.y-q.y);
+  const sideGap=vertical?gy:gx;
+  const d=clamp(Math.min(gap*.43,sideGap>=0?sideGap*.49:gap*.43),0,220);
+  const lane=(rank%2?1:-1)*Math.ceil(rank/2)*Math.min(82,gap*.48);
+  const offset=vertical?point(lane,0):point(0,lane);
+  const span=minus(q,p);
+  let base=e.bendSpan;
+  if(!base&&!e.fixedBend&&(e.c1||e.c2)){
+    if(!originalBends.has(e))originalBends.set(e,{span,dx:b.x-a.x,dy:b.y-a.y,wa:a.w,wb:b.w});
+    base=originalBends.get(e).span
+  }
+  const handle=(raw,side)=>raw?(e.fixedBend?raw:bendAt(raw,base,span,vectors[side],d)):offset;
+  const c1=handle(e.c1,start),c2=handle(e.c2,end);
+  let u=s.route==='straight'?mix(p,q,1/3):plus(p,mul(vectors[start],d));
+  let v=s.route==='straight'?mix(p,q,2/3):plus(q,mul(vectors[end],d));
+  u=plus(u,c1);v=plus(v,c2);
+  s.manual=!!(e.c1||e.c2||rank);
+  const ink=arrowShaft(p,u,v,q,start,end,ghostSize?{...s,width:ghostSize*2.4/13,ends:'end'}:s,ghostSize);
+  return {p,q,u,v,...ink,label:ink.at(e.at??.5),start,end,c1,c2};
+}
+function paths(m,rect){
+  const out=new Map(),seen=new Map();
+  for(const e of m.edges){
+    if(!rect.has(e.a)||!rect.has(e.b))continue;
+    const k=[e.a,e.b].sort().join(' '),rank=seen.get(k)||0;seen.set(k,rank+1);
+    out.set(e.id,curve(m,e,rect,rank));
+  }return out
+}
+return {port,nearest,vectors,originalBends,bendAt,rebaseBend,keepLegacyBends,tipAngles,connector,curve,paths}
+};

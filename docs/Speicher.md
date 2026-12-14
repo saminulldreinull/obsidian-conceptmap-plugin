@@ -1,4 +1,4 @@
-# Kartenspeicher in Konzeptkarten 0.16.0
+# Kartenspeicher in Konzeptkarten 0.17.0
 
 ## Was sich ändert
 

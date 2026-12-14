@@ -1,6 +1,10 @@
-# Konzeptkarten 0.16.0
+# Konzeptkarten 0.17.0
 
 Obsidian-Plugin für Concept Maps mit Markdown-Knoten, frei formbaren Pfeilen, Notes, Haftnotizen und Präsentationen. Das Repository enthält den Plugin-Code, die Dokumentation und synthetische Testdaten. Die interaktiven Karten bleiben im jeweiligen Vault.
+
+## Neu in 0.17.0
+
+Rechtsklick auf das Raster öffnet ein Kontextmenü mit Aktionen am Mauszeiger. **⇧ K** öffnet den optionalen Kartenchat. Er startet im Lesemodus. Zusätzlich gibt es Vorschläge mit Freigabe und direkte Änderungen. [Anmeldung, Datenumfang, Grenzen und MCP-Einrichtung](docs/KI.md).
 
 ## Neu in 0.16.0
 
@@ -42,7 +46,7 @@ Offene Karten übernehmen neue Dateistände direkt im Editor. Während Eingaben,
 
 ## Entwicklung
 
-Das Plugin läuft ohne Build-Schritt. Für den Testlauf benötigst du Node.js und jsdom 26.1.0. Mit Netzwerkzugriff einmal `npm install --ignore-scripts` und anschließend `npm test` ausführen. Die Tests laufen unter einer POSIX-Shell und verwenden einen simulierten Obsidian-Vault. Keine Tests gegen persönliche Vault-Dateien ausführen.
+Die installierbare main.js liegt fertig vor. Bearbeite die Module in src und führe danach `npm run build` aus. Der Build benötigt nur Node.js. Die Tests erkennen einen veralteten Build. Für den Testlauf benötigst du Node.js und jsdom 26.1.0. Mit Netzwerkzugriff einmal `npm install --ignore-scripts` und anschließend `npm test` ausführen. Die Tests laufen unter einer POSIX-Shell und verwenden einen simulierten Obsidian-Vault. Keine Tests gegen persönliche Vault-Dateien ausführen.
 
 
 Für ein direkt installierbares Plugin-Archiv aus einem sauberen Git-Stand eignet sich `git archive --format=zip --prefix=konzeptkarten/ -o konzeptkarten.zip HEAD main.js manifest.json styles.css`.

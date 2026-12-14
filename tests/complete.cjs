@@ -212,7 +212,7 @@ console.log('PASS: reverse marquee at 50%, Shift/Meta, additive selection, cance
 }
 
 {
-const spot=new Function(main.match(/const clamp=.*;/)[0]+main.slice(main.indexOf('function floatSpot('),main.indexOf('class MapView extends'))+';return floatSpot')();
+const spot=new Function(main.match(/const clamp=.*;/)[0]+main.slice(main.indexOf('function floatSpot('),main.indexOf('function padded('))+';return floatSpot')();
 let seed=887125;
 const random=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);
 let hits=0,shelf=0;

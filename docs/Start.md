@@ -1,4 +1,4 @@
-# Konzeptlabor 0.16.0
+# Konzeptlabor 0.17.0
 
 Öffne über **⌘ P → Konzeptkarten: Karte öffnen** die interaktive Map. Du kannst auch links auf das Netzwerksymbol klicken. Die Datei *Beispiel.canvas* ist eine separate Momentaufnahme für den Standardeditor.
 
@@ -7,6 +7,12 @@
 Klicke in die Karte und drücke **?** oder wähle **Werkzeuge → Tastenkürzel**. Suche nach einer Taste oder Tätigkeit, etwa „Frame“. Mit **Esc** schließt du die Liste.
 
 Pfeile treffen die gerade Kante des Knotens im rechten Winkel. Das gilt auch für Doppelpfeile und bei verschobenen Kurvengriffen. Der mittlere Teil kann weiterhin geschwungen oder gerade sein. Für die Endstücke bleibt bei überlappenden Knoten wenig Platz.
+
+## Rechtsklick und Kartenchat
+
+Rechtsklick auf das freie Punktraster öffnet das Kontextmenü. Erstelle einen Hauptknoten, einen Zettel oder füge die letzte kopierte Auswahl an dieser Stelle ein. Die automatische Anordnung wirkt beim Anlegen neuer Knoten. **Jetzt anordnen** berechnet die Positionen einmalig. Du kannst alle Äste ein- oder ausklappen, die sichtbaren Objekte auswählen und individuelle Stile nach Rückfrage zurücksetzen.
+
+**Werkzeuge → Kartenchat** oder **⇧ K** öffnet die KI-Seitenleiste. Sie startet mit **Lesen**. Wähle **Vorschlagen** für eine Liste der Änderungen zur Freigabe oder **Bearbeiten** für direkte Änderungen. Vor dem Senden den Datenumfang prüfen. Kartentitel, alle Knotentitel, Verbindungen, Frames und Chatkontext gehen an OpenAI. Die ChatGPT-Anmeldung nutzt Codex. Mit eigenem API-Key fallen separate API-Kosten an. Die vollständige Anleitung und die MCP-Konfiguration stehen im Quellcode unter docs/KI.md.
 
 ## Kopieren und Einfügen
 
