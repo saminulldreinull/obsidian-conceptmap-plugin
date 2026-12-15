@@ -4733,21 +4733,28 @@ class Karten extends Plugin {
       return false
     }
     const result=reconciliation.merge(JSON.parse(base),JSON.parse(local),entry);
-    const revision=Math.max(old.revision,entry.revision)+1;
-    const parents=await reconciliation.ancestry(entry);
-    const other=await reconciliation.hash(old.raw);
-    if(!parents.includes(other))parents.splice(1,0,other);
-    const raw=encodeDocument(JSON.stringify(result),revision,parents);
-    if(changed()){this.incoming.add(path);throw Error('Stand erneut prüfen.')}
-    // Compare and replace only the exact remote file that we inspected.
-    await this.storage.replace(path,entry.raw,raw);
-    if(this.stopped||this.writing||this.storage.entries.get(key)!==old||current()!==local||this.views().some(v=>v.deferRefresh())){
-      this.incoming.add(path);throw Error('Stand erneut prüfen.')
+    // LiveSync may already have applied the complete three-way merge without
+    // changing the revision. Accept only the verified result and do not echo it.
+    const payload=JSON.stringify(result);
+    let accepted=entry;
+    if(entry.payload!==payload){
+      const revision=Math.max(old.revision,entry.revision)+1;
+      const parents=await reconciliation.ancestry(entry);
+      const other=await reconciliation.hash(old.raw);
+      if(!parents.includes(other))parents.splice(1,0,other);
+      const raw=encodeDocument(payload,revision,parents);
+      if(changed()){this.incoming.add(path);throw Error('Stand erneut prüfen.')}
+      // Compare and replace only the exact remote file that we inspected.
+      await this.storage.replace(path,entry.raw,raw);
+      if(this.stopped||this.writing||this.storage.entries.get(key)!==old||current()!==local||this.views().some(v=>v.deferRefresh())){
+        this.incoming.add(path);throw Error('Stand erneut prüfen.')
+      }
+      accepted={...result,revision,raw}
     }
-    this.acceptMap({...result,revision,raw},path,true);
+    this.acceptMap(accepted,path,true);
     this.storage.recovered.delete(key);
     if(this.storage.errors?.delete(key))this.storageStatus([...this.storage.errors.values()].join('\n')||null);
-    new Notice('Getrennte Änderungen zusammengeführt · '+result.map.name);
+    if(accepted!==entry)new Notice('Getrennte Änderungen zusammengeführt · '+result.map.name);
     return true
   }
   acceptMap(entry,path,reviewed=false){
@@ -4769,6 +4776,10 @@ class Karten extends Plugin {
     migrate(map);
     const payload=JSON.stringify({map,versions});
     const next={revision,raw,payload};
+    // Keep only one predecessor, including when a filesystem event arrived
+    // before LiveSync finished resolving concurrent changes on this device.
+    if(old&&revision>old.revision)next.parent={raw:old.raw,payload:old.payload};
+    if(old&&revision===old.revision)next.parent=old.parent;
     if(!reviewed&&old?.payload===payload){this.storage.entries.set(key,next);return}
     const previous=data.maps[index],prevVersions=data.versions;
     if(index<0)data.maps.push(map);else data.maps[index]=map;

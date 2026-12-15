@@ -1,6 +1,10 @@
-# Konzeptkarten 0.22.1
+# Konzeptkarten 0.22.2
 
 Obsidian-Plugin für Concept Maps mit Markdown-Knoten, frei formbaren Pfeilen, Notes, Haftnotizen und Präsentationen. Das Repository enthält den Plugin-Code, die Dokumentation und synthetische Testdaten. Die interaktiven Karten bleiben im jeweiligen Vault.
+
+## Neu in 0.22.2
+
+- Offene Karten übernehmen Änderungen an verschiedenen Knoten auch dann, wenn LiveSync beide Fassungen unter derselben Revisionsnummer zusammenführt. Der Editor prüft den gemeinsamen Ausgangsstand und vermeidet einen erneuten Schreibvorgang. Bei widersprüchlichen Änderungen bleibt die Warnung erhalten.
 
 ## Neu in 0.22.1
 

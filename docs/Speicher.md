@@ -1,4 +1,4 @@
-# Kartenspeicher in Konzeptkarten 0.22.1
+# Kartenspeicher in Konzeptkarten 0.22.2
 
 ## Automatische Markdown-Abschnitte
 
@@ -38,11 +38,11 @@ Bei einem eigenen Konfigurationsordner steht dessen Name anstelle von .obsidian.
 
 Wenn ein anderer Editor oder ein Sync-Dienst eine neuere Kartendatei in den Vault schreibt, prüft das Plugin die Revision und aktualisiert die Ansicht. Die Textansicht aktualisiert sich auch mit aktivem Cursor. Während du Text eingibst, Elemente ziehst oder präsentierst, wartet es. Ausschnitt, Zoom und noch vorhandene ausgewählte Elemente bleiben bestehen. Der lokale Rückgängig-Verlauf der aktualisierten Karte wird verworfen, damit ein Rückgängig-Schritt keine fremde Änderung entfernt. Gespeicherte Versionen stammen aus der eingehenden Datei.
 
-Neu angelegte Karten erscheinen in der Auswahl. Bleibt ein Dateiereignis aus, öffne die Befehlspalette und wähle **Konzeptkarten → Kartendateien erneut prüfen**. Bei einer fehlenden oder beschädigten Datei, einer älteren Revision oder einer abweichenden Fassung mit gleicher Revision bleibt die bisherige Ansicht erhalten. Wenn möglich, legt das Plugin den zuvor eingelesenen Stand einmalig unter `recovery/vor-abweichung-…` ab. Beim nächsten Start zählt die Datei im Vault. Sichere deshalb vor dem Schließen beide Fassungen, wenn eine Warnung erscheint.
+Neu angelegte Karten erscheinen in der Auswahl. Bleibt ein Dateiereignis aus, öffne die Befehlspalette und wähle **Konzeptkarten → Kartendateien erneut prüfen**. Bei einer fehlenden oder beschädigten Datei, einer älteren Revision oder einer ungeklärten Abweichung mit gleicher Revision bleibt die bisherige Ansicht erhalten. Wenn möglich, legt das Plugin den zuvor eingelesenen Stand einmalig unter `recovery/vor-abweichung-…` ab. Beim nächsten Start zählt die Datei im Vault. Sichere deshalb vor dem Schließen beide Fassungen, wenn eine Warnung erscheint.
 
 ## Abgleich getrennter Änderungen
 
-Neue Schreibvorgänge führen eine begrenzte Liste von SHA-256-Prüfsummen früherer Dateistände mit. Diese dient der Zuordnung, nicht der Authentifizierung. Der Editor vergleicht bei einem eingehenden Stand den gemeinsamen Ausgangszustand mit beiden Fassungen. Die unmittelbar vorherige eigene Fassung bleibt dafür während der Sitzung im Speicher. Bei zwei unabhängig bearbeiteten Objekten kann der Editor eine gemeinsame Revision erzeugen. Vor dem Schreiben prüft er den gelesenen Dateitext erneut.
+Neue Schreibvorgänge führen eine begrenzte Liste von SHA-256-Prüfsummen früherer Dateistände mit. Diese dient der Zuordnung, nicht der Authentifizierung. Der Editor vergleicht bei einem eingehenden Stand den gemeinsamen Ausgangszustand mit beiden Fassungen. Der Editor merkt sich den unmittelbaren Vorgänger auch dann, wenn ein anderer Prozess die Datei geschrieben hat. Hat LiveSync zwei Fassungen unter derselben Revisionsnummer schon korrekt zusammengeführt, aktualisiert sich der Editor ohne erneuten Schreibvorgang. Dafür muss das Ergebnis mit dem eigenen Vergleich der drei Stände übereinstimmen. Bei zwei unabhängig bearbeiteten Objekten kann der Editor eine gemeinsame Revision erzeugen. Vor dem Schreiben prüft er den gelesenen Dateitext erneut.
 
 Das gilt für Kartendateien mit bekannten IDs, etwa für zwei verschiedene Knoten. Abweichungen am selben Objekt, konkurrierende Reihenfolgen, unklare Abstammung oder nicht auflösbare Verweise erfordern eine Prüfung. Nach dem Neustart kann die gemeinsame Basis fehlen. Der Mechanismus verarbeitet den regulären Dateipfad, keine beliebig benannten Konfliktkopien eines Sync-Anbieters. Er bietet keinen Buchstabenabgleich in Markdown-Dateien und ersetzt weder ein Backup noch einen Übertragungsdienst.
 

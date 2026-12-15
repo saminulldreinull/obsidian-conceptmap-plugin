@@ -45,6 +45,45 @@ async function run(){
   assert.equal(left.data.maps[0].nodes[1].y,y);assert(!left.readWarnings.size);
   left.onunload();deviceB.onunload();
   console.log('PASS watcher reconciliation: two independent sibling revisions, preserved positions, convergence');
+  // A file synchroniser can merge two JSON branches and keep both revision
+  // numbers at N. Both open editors have already observed their own branch.
+  const pair=disk(demo),one=await device(pair),two=await device(pair);
+  const digest=raw=>require('node:crypto').createHash('sha256').update(raw).digest('hex');
+  const before=pair.files.get(file);
+  const branch=(raw,mutate)=>{
+    const doc=JSON.parse(raw);
+    doc.revision++;doc.ancestors=[digest(raw),...(doc.ancestors||[])];
+    mutate(doc.map);
+    return JSON.stringify(doc,null,2)+'\n'
+  };
+  const incoming=async(client,raw)=>{
+    pair.files.set(file,raw);client.events.modify({path:file});
+    clearTimeout(client.readTimer);client.readTimer=null;await client.readChanges()
+  };
+  const firstBranch=branch(before,m=>m.nodes[0].y=31);
+  const secondBranch=branch(before,m=>m.nodes[2].y=-37);
+  await incoming(one,firstBranch);await incoming(two,secondBranch);
+  const combined=JSON.parse(firstBranch);
+  combined.map.nodes[2].y=-37;
+  const compact=JSON.stringify(combined);
+  pair.writes.length=0;
+  await incoming(one,compact);await incoming(two,compact);
+  for(const client of [one,two]){
+    assert.equal(client.readWarnings.size,0);
+    const map=client.data.maps.find(m=>m.id==='politik');
+    assert.equal(map.nodes[0].y,31);assert.equal(map.nodes[2].y,-37);
+    await client.save()
+  }
+  assert.equal(pair.files.get(file),compact);assert.deepEqual(pair.writes,[]);
+  const conflict=JSON.parse(compact);conflict.map.nodes[0].y=99;
+  await incoming(one,JSON.stringify(conflict));
+  assert(one.readWarnings.has(file));assert.equal(one.storage.entries.get('politik').raw,compact);
+  assert.equal(pair.files.get(one.storage.entries.get('politik').copy),compact);
+  const unrelated=JSON.parse(compact);unrelated.ancestors=[];unrelated.map.nodes[1].x+=50;
+  await incoming(two,JSON.stringify(unrelated));
+  assert(two.readWarnings.has(file));assert.equal(two.storage.entries.get('politik').raw,compact);
+  one.onunload();two.onunload();
+  console.log('PASS LiveSync: concurrent file events and compacted JSON, no echo, conflicting and unrelated edits guarded');
   const s=disk(demo),a=await device(s),b=await device(s);
   const emit=(key='modify',p=file)=>b.events[key]({path:p});
   const flush=async()=>{clearTimeout(b.readTimer);b.readTimer=null;await b.readChanges()};

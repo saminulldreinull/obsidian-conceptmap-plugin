@@ -65,6 +65,10 @@ async function common(old,entry,local){
     if(local!==old.payload)return old.payload;
     return
   }
-  if(old.parent&&remote.ancestors.includes(await hash(old.parent.raw)))return old.parent.payload
+  if(old.parent){
+    const previous=JSON.parse(old.raw).ancestors;
+    const digest=await hash(old.parent.raw);
+    if(Array.isArray(previous)&&previous[0]===digest&&remote.ancestors.includes(digest))return old.parent.payload
+  }
 }
 module.exports={merge,ancestry,common,hash,hashBytes};
