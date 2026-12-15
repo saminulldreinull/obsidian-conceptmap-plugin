@@ -1,7 +1,7 @@
 'use strict';
 // Read-only comparison. Match persistent IDs, never titles or array positions.
 const groups={comments:'Kommentar',reminders:'Erinnerung',nodes:'Knoten',edges:'Verbindung',pins:'Haftnotiz',notes:'Note',frames:'Frame',shots:'Ansicht'};
-const fields={author:'Name',done:'Erledigt',due:'Fällig',name:'Name',alias:'Titel',label:'Beschriftung',body:'Text',text:'Text',title:'Titel',path:'Seite',image:'Bild',
+const fields={replies:'Antworten',author:'Name',done:'Erledigt',due:'Fällig',name:'Name',alias:'Titel',label:'Beschriftung',body:'Text',text:'Text',title:'Titel',path:'Seite',image:'Bild',
   style:'Stil',theme:'Design',parent:'Übergeordnet',tree:'Hierarchie',area:'Fläche',bounds:'Ausschnitt',keys:'Auswahl',
   anchor:'Anker',a:'Quelle',b:'Ziel',fold:'Eingeklappt',closed:'Eingeklappt',linkedMap:'Kartenverweis',at:'Textposition',
   c1:'Kurve',c2:'Kurve',startPort:'Startpunkt',endPort:'Endpunkt',autoLayout:'Automatisch anordnen',side:'Seite',
@@ -26,6 +26,7 @@ function differences(a,b,{title,noteText,styleFor}){
     if(k==='position')return [o.x,o.y].map(n=>Number.isFinite(n)?Math.round(n*100)/100:'–').join(', ');
     if(v==null||v==='')return '–';
     if(k==='due'||k==='at'&&typeof v==='number'&&v>1000000)return new Date(v).toLocaleString('de-DE');
+    if(k==='replies')return v.map(r=>r.author+' · '+r.text).join('\n')||'–';
     if(k==='body')return noteText(v,true);
     if(k==='ends')return ({both:'↔ Beide',start:'← Anfang',end:'→ Ende',none:'— Ohne Spitze'})[v]||v;
     if(k==='dash')return ({solid:'Durchgezogen',dash:'Gestrichelt',dot:'Gepunktet'})[v]||v;

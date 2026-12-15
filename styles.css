@@ -788,3 +788,19 @@ body:not(.is-mobile):has(.status-bar) .workspace-leaf-content .view-content.kk-r
  max-width:100%;
  overflow-wrap:anywhere
 }
+
+/* Thread replies stay readable inside a narrow inspector. */
+.kk-root .kk-discussion .kk-threadtoggle{align-self:flex-start;border:0;background:transparent;color:var(--text-muted);padding-inline:0}
+.kk-root .kk-replies{border-inline-start:2px solid var(--kb);padding-inline-start:12px;display:grid;gap:12px;margin:4px 0}
+.kk-root .kk-replies:empty,.kk-root .kk-threadtoggle[hidden]{display:none}
+.kk-root .kk-replyhead{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.kk-root .kk-replyhead strong{min-width:0;overflow-wrap:anywhere}
+.kk-root .kk-replyhead .kk-btn{margin-inline-start:auto}
+.kk-root .kk-reply .kk-commentbody{line-height:1.5;margin-top:3px}
+.kk-root .kk-threadfocus .kk-commenttext{min-height:66px;max-height:30vh;box-sizing:border-box}
+.kk-root .kk-threadfocus .kk-sendreply{align-self:flex-end;background:var(--interactive-accent);color:var(--text-on-accent);padding:6px 12px}
+.kk-root .kk-bubblelast{display:block;color:var(--text-muted);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Avoid inheriting per-vault UI fonts and automatic mobile text enlargement. */
+.kk-root .kk-world,.kk-screen .kk-world{font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.kk-root .kk-world .kk-rowtext{font:inherit;line-height:inherit;letter-spacing:normal}
+.kk-root .kk-discussion .kk-answer[hidden]{display:none}

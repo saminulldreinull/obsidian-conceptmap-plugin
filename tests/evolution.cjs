@@ -21,14 +21,14 @@ const n=(id,x,y,alias=id)=>({id,x,y,path:id+'.md',alias});
 const edge=(id,a,b,label='')=>({id,a,b,label});
 async function run(){
  const input=JSON.stringify({formatVersion:3,ideas:{
-  1:{id:1,title:'Alpha',attr:{position:[0,0],style:{height:120,padding:'XL'},icon:{url:'internal://a'},note:{text:'Hello',html:'<strong>Hello</strong><script>bad</script><img src="file:bad">'}}},
+  1:{id:1,title:'Alpha',attr:{position:[0,0],style:{height:120,padding:'XL'},icon:{url:'internal://a'},note:{text:'Hello',html:'<strong>Hello</strong><script>REMOVED_SCRIPT_TOKEN</script><img src="file:REMOVED_FILE_TOKEN">'}}},
   2:{id:2,title:'Beta',attr:{position:[660,0]}}},resources:{a:'data:image/png;base64,iVBORw0KGgo='},
   links:[{ideaIdFrom:1,ideaIdTo:2,attr:{style:{controlPointSource:'custom',controlPoint:{x:330,y:200},arrowDirection:'updown'}}}]});
  const plan=await prepare(input,'a.mup',id,{...api,doc,links:true});
  const second=await prepare(input,'b.mup',id);
  assert.equal(plan.map.mupHash,second.map.mupHash);
  assert.equal(plan.map.notes[0].body[0].tag,'strong');
- assert(!JSON.stringify(plan.map).includes('bad'));assert(plan.map.edges[0].c1.y>40);
+ assert.doesNotMatch(JSON.stringify(plan.map),/REMOVED_SCRIPT_TOKEN|REMOVED_FILE_TOKEN/);assert(plan.map.edges[0].c1.y>40);
  assert.equal(plan.map.nodes[0].style.minHeight,120);assert.equal(plan.assets.length,1);
  assert(plan.pages.every(p=>p.text.includes('[[')));validateMap(plan.map);
  const fake={app:{vault:{}},data:{maps:[plan.map]}};

@@ -1,4 +1,5 @@
 'use strict';
+const threads=require('./threads');
 const {location}=require('./annotations');
 const {download}=require('./output');
 const stamp=ms=>new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g,'');
@@ -90,6 +91,7 @@ function render(v,body,api){
   const targets=new Map([...m.nodes,...m.edges,...m.pins,...m.frames||[],...m.notes||[],...m.comments||[]].map(n=>[n.id,n]));
   const show=n=>{
     const target=targets.get(n.anchor);
+    if(m.comments?.includes(n)){v.openThread(n,true);return}
     if(m.notes?.includes(n)){
       if(target)v.showMapNotes(target,false,true,n.id);
       else{v.freeNoteKey=n.id;v.noteOverview=false;v.panel='notes';v.draw();v.focusNoteEditor()}
@@ -155,7 +157,8 @@ function render(v,body,api){
     const c={id:id(),author:v.commentAuthor,at:Date.now(),text:text.value.trim()};
     if(selected)c.anchor=selected.id;else if(point)c.point={...point};
     v.remember();(m.comments??=[]).unshift(c);
-    drafts.delete(key);v.completed=false;v.threadId=c.id;v.save()
+    drafts.delete(key);v.completed=false;v.threadId=c.id;v.save();
+    v.side.querySelector('.kk-threadfocus')?.scrollIntoView?.({block:'nearest'})
   };
   text.onkeydown=e=>{
     if(e.isComposing)return;
@@ -170,18 +173,20 @@ function render(v,body,api){
   btn(filters,v.completed?'Offene':'Erledigte',()=>{v.completed=!v.completed;v.inspector()});
   const filtered=all.filter(c=>!!c.done===!!v.completed&&(!v.onlyThreads||(selected?c.anchor===selected.id:point?location(point)===location(c.point):true)));
   if(!filtered.length)el(body,'p','labhelp','Keine passenden Kommentare.');
-  for(const c of filtered){
+  for(const c of filtered.sort((a,b)=>threads.activity(b)-threads.activity(a))){
     const card=el(body,'div','versionitem'),target=targets.get(c.anchor);
     card.dataset.thread=c.id;
     card.classList.toggle('kk-threadfocus',c.id===v.threadId);
     el(card,'strong',null,(c.guest?'Gast · ':'')+c.author);
     el(card,'small',null,fmt(c.at)+' · '+(c.anchor&&!target?'Objekt entfernt':c.point?'Position auf der Karte':name(target)));
     el(card,'div','commentbody',c.text);
-    const actions=el(card,'div','labribbon');
+    const actions=threads.renderThread(v,card,c,api,fmt,author);
     if(target||c.point)icon(actions,'locate','Auf Karte zeigen',()=>v.openThread(c,true));
     icon(actions,'bell','Erinnerung setzen',()=>remind(v,c.id,api));
     icon(actions,c.done?'rotate-ccw':'check',c.done?'Wieder öffnen':'Kommentar erledigen',()=>{v.remember();c.done=!c.done;v.save()});
-    icon(actions,'trash-2','Kommentar löschen',()=>{
+    icon(actions,'trash-2',c.replies?.length?'Verlauf löschen':'Kommentar löschen',()=>{
+      if(c.replies?.length&&!card.ownerDocument.defaultView.confirm('Kommentar mit '+threads.count(c)+' löschen?'))return;
+      if(!card.isConnected||m!==v.m||!m.comments.includes(c))return;
       v.remember();m.comments=all.filter(n=>n!==c);
       if(m.reminders)m.reminders=m.reminders.filter(n=>n.anchor!==c.id);v.save()
     })

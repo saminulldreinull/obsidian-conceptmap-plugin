@@ -30,6 +30,18 @@ async function run(){
   global.window=dom.window;global.document=window.document;
   Object.defineProperties(window.HTMLElement.prototype,{clientWidth:{get(){return 1180}},clientHeight:{get(){return 610}}});
   // Real watcher path after two editors have saved independently from one baseline.
+  const shared=disk(demo),writer=await device(shared),reader=await device(shared);
+  const original=writer.data.maps[0];
+  Object.assign(original.nodes[1],{x:-25.5,y:800.75,style:{size:18,italic:true,pad:17,span:271,align:'right',bg:'#123456',fg:'#ffffff'}});
+  Object.assign(original.edges[0],{at:.22,startPort:{side:'right',t:.36},style:{border:'#789abc',dash:'dash',ends:'both'}});
+  Object.assign(original.pins[0],{x:53.5,y:29,style:{bg:'#ffff11',radius:8}});
+  original.frames=[{id:'free',name:'Übersicht',area:{x:-70,y:-50,w:940,h:618},keys:[]}];
+  original.comments=[{id:'t',at:20,text:'Prüfen',author:'A',anchor:original.nodes[0].id,replies:[{id:'r',at:21,author:'B',text:'Fertig'}]}];
+  original.theme={surface:'custom',paper:'#fafcff',plain:true};
+  await writer.save();reader.events.modify({path:file});await reader.readChanges();
+  assert.deepEqual(reader.data.maps[0],original);assert.equal(reader.readWarnings.size,0);
+  writer.onunload();reader.onunload();
+  console.log('PASS two clients: exact coordinates, colours, typography, frame, sticky, connector port, label and discussion');
   const source=disk(demo),left=await device(source),deviceB=await device(source);
   const base=source.files.get(file);
   left.data.maps[0].nodes[0].x+=49;

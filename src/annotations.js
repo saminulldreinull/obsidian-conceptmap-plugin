@@ -1,6 +1,7 @@
 'use strict';
 // World coordinates anchor the discussion. Keep hit areas and text at screen
 // size, independent of zoom, and outside the printable map.
+const threads=require('./threads');
 const location=p=>p?'xy:'+p.x+','+p.y:'map';
 function position(v,comment){
   const k=comment.anchor;
@@ -26,6 +27,7 @@ function rebuild(v,{el,iconButton}){
     groups.get(key).push(c)
   }
   for(const list of groups.values()){
+    list.sort((a,b)=>threads.activity(b)-threads.activity(a));
     const c=list[0],p=position(v,c);
     if(!p)continue;
     const group=el(layer,'div','bubble');
@@ -45,7 +47,9 @@ function rebuild(v,{el,iconButton}){
       const head=el(row,'span','bubblehead');
       el(head,'strong',null,entry.author);
       el(head,'small',null,new Date(entry.at).toLocaleDateString('de-DE',{day:'numeric',month:'short'}));
-      el(row,'span','bubbletext',entry.text)
+      el(row,'span','bubbletext',entry.text);
+      const last=entry.replies?.at(-1);
+      if(last)el(row,'span','bubblelast',threads.count(entry)+' · '+last.author+' · '+last.text)
     }
     group.onpointerdown=e=>e.stopPropagation();
     card.onwheel=e=>e.stopPropagation();
@@ -67,7 +71,7 @@ function move(v){
     group.hidden=x<-12||y<-12||x>width+12||y>height+12;
     if(group.hidden)continue;
     group.style.transform='translate('+x+'px,'+y+'px)';
-    const h=Math.min(184,list.length*92,height-20);
+    const h=Math.min(184,list.reduce((sum,c)=>sum+(c.replies?.length?118:92),0),height-20);
     const limit=(k,d)=>Math.max(6,Math.min(k,d-6));
     // Keep the preview on the side away from the node and its edit toolbar.
     const leftSide=x>w+18;

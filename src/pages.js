@@ -22,9 +22,9 @@ function project(m,app,{title,noteText,styleFor}){
   const outgoing=group(m.edges,'a'),incoming=group(m.edges,'b');
   const texts=id=>(notes.get(id)||[]).map(n=>noteText(n.body).trim()).filter(Boolean);
   function details(id,rows){
-    for(const c of comments.get(id)||[]){
+    for(const root of comments.get(id)||[])for(const c of [root,...root.replies||[]]){
       const stamp=new Date(c.at);
-      rows.push('**'+line(c.author)+'** · '+(isNaN(stamp)?'':stamp.toISOString().slice(0,16).replace('T',' ')+' UTC')+(c.done?' · erledigt':'')+'  \n> '+quoted(c.text))
+      rows.push((c===root?'':'↳ Antwort · ')+'**'+line(c.author)+'** · '+(isNaN(stamp)?'':stamp.toISOString().slice(0,16).replace('T',' ')+' UTC')+(c.done?' · erledigt':'')+'  \n> '+quoted(c.text))
     }
     for(const pin of pins.get(id)||[])if(pin.text)rows.push('Haftnotiz · '+quoted(pin.text))
   }

@@ -30,7 +30,7 @@ const {PageMirror,updatePage}=require('../src/pages');
     {title:n=>n.path,noteText:a=>a.join(''),styleFor:(_,e)=>({ends:e.ends})},s=>warnings.push(s));
   const map={id:'a',name:'A',nodes:[{path:one,id:'1'},{path:two,id:'2'}],
     notes:[{anchor:'1',body:['Mein Gedanke\n[[Falsch]] %% <img>']},{anchor:'e',body:['Kantendetail']}],
-    comments:[{anchor:'1',author:'Ava',text:'Antwort',at:10},{point:{x:1,y:2},text:'Geheim'}],
+    comments:[{anchor:'1',author:'Ava',text:'Antwort',at:10,replies:[{author:'Tom',at:11,text:'Nachfrage [[Sicher]]'}]},{point:{x:1,y:2},text:'Geheim'}],
     pins:[{anchor:'1',text:'Zettel'}],edges:[{a:'1',b:'2',id:'e',label:'umfasst'}]};
   const second={...map,id:'b',name:'B',notes:[{anchor:'2',body:['Andere Karte']}],comments:[],edges:[]};
   const save=m=>storage.entries.set(m.id,{payload:JSON.stringify({map:m})});
@@ -41,8 +41,8 @@ const {PageMirror,updatePage}=require('../src/pages');
   assert.equal(read(one).split('[[Zwei]]').length,2);
   assert(!read(one).includes('[[Falsch]]')&&!read(one).includes('<img>'));
   assert(read(one).indexOf('Mein Gedanke')<read(one).indexOf('> [!info]- Konzeptkarte'));
-  for(const s of ['Antwort','Ava','Zettel','Kantendetail','umfasst → [[Zwei]]'])assert(read(one).includes(s),s);
-  assert(!read(one).includes('Geheim'));assert(read(two).includes('umfasst ← '));
+  for(const s of ['Antwort','Ava','Tom','Nachfrage','Zettel','Kantendetail','umfasst → [[Zwei]]'])assert(read(one).includes(s),s);
+  assert(!read(one).includes('[[Sicher]]'));assert(!read(one).includes('Geheim'));assert(read(two).includes('umfasst ← '));
   const count=writes;await mirror.flush(true);assert.equal(writes,count);assert.deepEqual(warnings,[]);
   map.nodes[0].x=74;save(map);await mirror.flush();assert.equal(writes,count);
   map.edges[0].ends='start';map.notes=[];map.comments=[];save(map);await mirror.flush();

@@ -45,38 +45,88 @@ module.exports=(Base,{Notice,id,title,items,defaults,clamp,pinPos,validateMap})=
       ...frames.filter(g=>g.keys.every(k=>explicit.has(k))).map(g=>g.name)];
     return structuredClone({token:id(),source:m.id,nodes,edges,pins,notes,frames,ends,positions,text:captions.join('\n')})
   }
+  // Keep selection commands local even when a toolbar button owns focus.
+  boardTarget(target){
+    if(!target?.closest||target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role=textbox]'))return false;
+    return this.area.contains(target)||this.bar.contains(target)||this.mapShelf.contains(target)
+  }
+  selectedObjects(){return !!(this.target||this.batch?.size||this.activeFrame)}
+  boardShortcut(e){
+    if(e.isComposing||e.keyCode===229||e.defaultPrevented||e.altKey||e.shiftKey||
+       !this.boardTarget(e.target)||!this.clipAllowed()||this.commandPicker)return;
+    const mod=e.metaKey||e.ctrlKey,k=e.key.toLowerCase();
+    const remove=!mod&&(k==='backspace'||k==='delete');
+    if(!remove&&!(mod&&['c','v','x'].includes(k)))return;
+    if(k!=='v'&&!this.selectedObjects())return;
+    e.stopImmediatePropagation();
+    if(e.repeat){e.preventDefault();return}
+    if(remove){
+      e.preventDefault();this.closeMenu();
+      const frame=this.m.frames?.find(g=>g.id===this.activeFrame);
+      if(frame)this.breakGroup(frame);
+      else if(this.batch)this.removeBatch();
+      else this.drop();
+      return
+    }
+    if(k==='v'){
+      // Leave the native paste event intact for images and mobile keyboards.
+      this.focus();
+      const clip=this.p.clip;
+      if(clip&&this.desktopToken(clip)){
+        e.preventDefault();this.pasteClip(clip)
+      }
+      return
+    }
+    if(k==='x'){e.preventDefault();this.cutClip();return}
+    // Fall through to the native copy event if the host denies a programmatic copy.
+    if(this.copyClip(null,true))e.preventDefault()
+  }
+  clipHTML(clip){
+    const span=this.area.ownerDocument.createElement('span');
+    span.dataset.kkCopy=clip.token;span.textContent=clip.text;
+    return span.outerHTML
+  }
+  desktopToken(clip){
+    try{return require('electron').clipboard?.readHTML()?.includes('data-kk-copy="'+clip.token+'"')}
+    catch{return false}
+  }
   writeClip(event,clip){
     const data=event.clipboardData;if(!data)return false;
     event.preventDefault();event.stopPropagation();
     try{
       data.setData('text/plain',clip.text);
-      // Some Electron versions drop custom formats. Keep a second marker in HTML.
-      const span=this.area.ownerDocument.createElement('span');
-      span.dataset.kkCopy=clip.token;span.textContent=clip.text;
-      data.setData('text/html',span.outerHTML);
-      try{data.setData('application/x-konzeptkarten',clip.token)}catch{}
-      return true
+      let marked=false;
+      try{data.setData('text/html',this.clipHTML(clip));marked=true}catch{}
+      try{data.setData('application/x-konzeptkarten',clip.token);marked=true}catch{}
+      return marked
     }catch{return false}
   }
-  copyClip(event){
-    const clip=this.captureClip();if(!clip)return;
-    if(event&&!this.writeClip(event,clip))return;
+  writeSelection(clip){
+    // Use the synchronous desktop clipboard only during an explicit shortcut.
+    // Nothing is removed until a marker can be written.
+    try{
+      const api=require('electron').clipboard;
+      if(api?.write&&api.readHTML){
+        api.write({text:clip.text,html:this.clipHTML(clip)});
+        if(this.desktopToken(clip))return true
+      }
+    }catch{}
+    const doc=this.area.ownerDocument;
+    let written=false;
+    const write=e=>{written=this.writeClip(e,clip);e.stopImmediatePropagation()};
+    doc.addEventListener('copy',write,true);
+    try{return doc.execCommand('copy')&&written}catch{return false}
+    finally{doc.removeEventListener('copy',write,true)}
+  }
+  copyClip(event,keyboard=false){
+    const clip=this.captureClip();if(!clip)return false;
+    if(event?!this.writeClip(event,clip):keyboard&&!this.writeSelection(clip))return false;
     this.p.clip=clip;this.focus();
-    new Notice('Kopiert · ⌘ V zum Einfügen',1400)
+    new Notice('Kopiert · ⌘ V zum Einfügen',1400);return true
   }
   cutClip(event){
     const clip=this.captureClip();if(!clip)return;
-    // A non-editable canvas may never receive a native cut. Request a real
-    // copy synchronously in the keyboard gesture and require a successful write.
-    let written=false;
-    if(event)written=this.writeClip(event,clip);
-    else{
-      const doc=this.area.ownerDocument;
-      const write=e=>{written=this.writeClip(e,clip);e.stopImmediatePropagation()};
-      doc.addEventListener('copy',write,true);
-      try{written=doc.execCommand('copy')&&written}catch{written=false}
-      finally{doc.removeEventListener('copy',write,true)}
-    }
+    const written=event?this.writeClip(event,clip):this.writeSelection(clip);
     if(!written){new Notice('Zwischenablage nicht verfügbar. Die Auswahl bleibt erhalten.');return}
     const keys=new Set([...clip.nodes,...clip.edges,...clip.pins].map(t=>t.id));
     this.p.clip=clip;

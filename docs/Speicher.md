@@ -1,4 +1,4 @@
-# Kartenspeicher in Konzeptkarten 0.23.0
+# Kartenspeicher in Konzeptkarten 0.24.0
 
 ## Automatische Markdown-Abschnitte
 

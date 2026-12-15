@@ -1,5 +1,8 @@
 'use strict';
 const actions=require('./actions');
+const discussion=(m,session)=>(m.comments||[]).map(c=>({
+  anchor:session.names.get(c.anchor),text:c.text,done:!!c.done,replies:c.replies?.map(r=>r.text)
+}));
 const caption=file=>file.split('/').pop().replace(/\.md$/i,'');
 function scope(v,s){
   return JSON.stringify([s.service,s.include,!!s.comments,s.only?[...v.pickedKeys()].sort():null,s.extra||[]])
@@ -7,7 +10,7 @@ function scope(v,s){
 function current(v,s,session){
   const selected=v.pickedKeys();
   const map=actions.context(session.base,session,selected,s.include);
-  if(s.comments)map.comments=(session.base.comments||[]).map(c=>({anchor:session.names.get(c.anchor),text:c.text,done:!!c.done}));
+  if(s.comments)map.comments=discussion(session.base,session);
   if(!s.only)return map;
   const ids=new Set(map.selected);
   map.nodes=map.nodes.filter(n=>ids.has(n.id));
@@ -51,7 +54,7 @@ async function extras(v,s,modelSource){
       const m=v.p.data.maps.find(m=>m.id===k.slice(4)&&m.id!==s.id);
       if(!m)throw Error('Zusatzkarte nicht mehr verfügbar.');
       const session=modelSource(m),extra=actions.context(m,session,new Set(),s.include);
-      if(s.comments)extra.comments=(m.comments||[]).map(c=>({anchor:session.names.get(c.anchor),text:c.text,done:!!c.done}));
+      if(s.comments)extra.comments=discussion(m,session);
       result.push(extra)
     }else{
       const f=vault.getFiles().find(f=>f.extension==='canvas'&&'canvas:'+f.path===k);

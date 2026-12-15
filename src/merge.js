@@ -8,7 +8,15 @@ function choose(base,left,right){
   if(equal(base,left))return right;
   throw Error('Dasselbe Objekt wurde auf beiden Geräten geändert.')
 }
-function collection(base=[],left=[],right=[]){
+function mergeThread(base,left,right){
+  if(!base||!left||!right||equal(left,right)||equal(base,left)||equal(base,right))return choose(base,left,right);
+  const {replies:b,...old}=base,{replies:l,...local}=left,{replies:r,...remote}=right;
+  const root=choose(old,local,remote);
+  if(!b&&!l&&!r)return root;
+  const replies=collection(b,l,r).sort((a,b)=>a.at-b.at||(a.id<b.id?-1:a.id>b.id?1:0));
+  return {...root,replies}
+}
+function collection(base=[],left=[],right=[],resolve=choose){
   function index(list){
     const map=new Map();
     for(const o of list){
@@ -19,7 +27,7 @@ function collection(base=[],left=[],right=[]){
   }
   const b=index(base),l=index(left),r=index(right),result=new Map();
   for(const id of new Set([...b.keys(),...l.keys(),...r.keys()])){
-    const o=choose(b.get(id),l.get(id),r.get(id));
+    const o=resolve(b.get(id),l.get(id),r.get(id));
     if(o)result.set(id,o)
   }
   const common=m=>[...m.keys()].filter(k=>b.has(k)&&result.has(k));
@@ -32,7 +40,7 @@ function merge(base,left,right){
   if(!b.id||b.id!==l.id||l.id!==r.id)throw Error('Falsche Karte.');
   const m=Object.create(null);
   for(const k of new Set([...Object.keys(b),...Object.keys(l),...Object.keys(r)])){
-    const next=groups.includes(k)?collection(b[k],l[k],r[k]):choose(b[k],l[k],r[k]);
+    const next=groups.includes(k)?collection(b[k],l[k],r[k],k==='comments'?mergeThread:choose):choose(b[k],l[k],r[k]);
     if(next!==undefined)m[k]=next
   }
   const nodes=new Set(m.nodes.map(t=>t.id)),edges=new Set(m.edges.map(t=>t.id));
