@@ -1,6 +1,12 @@
-# Konzeptkarten 0.22.2
+# Konzeptkarten 0.23.0
 
 Obsidian-Plugin für Concept Maps mit Markdown-Knoten, frei formbaren Pfeilen, Notes, Haftnotizen und Präsentationen. Das Repository enthält den Plugin-Code, die Dokumentation und synthetische Testdaten. Die interaktiven Karten bleiben im jeweiligen Vault.
+
+## Neu in 0.23.0
+
+- **In Obsidian öffnen** – Klicke links auf „Konzeptkarten öffnen“. Ein Rechtsklick zeigt Kartenaktionen und bei bis zu sechs Karten direkte Sprungziele. In der Befehlspalette findest du zehn Befehle unter „Konzeptkarten“. Das Kontextmenü einer verknüpften Markdown-Datei führt zum zugehörigen Knoten.
+- **Schmale Fenster** – Werkzeuge, die keinen Platz mehr haben, bleiben über das jeweilige Mehr-Menü erreichbar. Die Minimap klappt bei wenig Platz ein. Nach einer Größenänderung bleibt entweder die ganze Karte eingepasst oder dein manuell gewählter Ausschnitt zentriert.
+- **Große Karten** – Der Editor bündelt die Größenmessungen für Knoten und Beschriftungen. Beim Verschieben auf großen Karten aktualisiert er die Miniatur nach dem Ziehen.
 
 ## Neu in 0.22.2
 

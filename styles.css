@@ -684,15 +684,17 @@
 .kk-root .kk-portalmap{display:block;width:100%;height:174px;background:var(--ks);border-radius:8px;margin-bottom:8px}
 .kk-root .kk-portalmap g{cursor:pointer}
 .kk-root .kk-portalmap g:is(:hover,:focus) rect{stroke:var(--ka);stroke-width:7}
-@container(max-width:600px){
+@container(max-width:720px){
  .kk-root .kk-stage{flex-direction:column}
- .kk-root .kk-stage .kk-panel:not([hidden]){width:100%;max-width:100%;min-height:0;flex:0 1 54%;border-left:0;border-top:1px solid var(--kb)}
+ .kk-root .kk-stage>.kk-panel:is(.kk-lab,.kk-notes,div):not([hidden]){width:100%;max-width:100%;min-height:0;flex:0 1 52%;border-left:0;border-top:1px solid var(--kb)}
  .kk-root .kk-stage:has(.kk-panel:not([hidden])) .kk-mini{display:none}
  .kk-root .kk-bar,.kk-root .kk-foot{justify-content:flex-start;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none;overscroll-behavior:contain}
  .kk-root .kk-bar>*{flex-shrink:0}
+ .kk-root .kk-bar .kk-caption{display:none}
  .kk-root .kk-foot{bottom:calc(8px + env(safe-area-inset-bottom,0px))}
- .kk-root .kk-area .kk-foot .kk-btn{flex:0 0 36px;height:36px}
- .kk-root .kk-mini{width:min(145px,44%);bottom:76px}
+ .kk-root .kk-area .kk-foot .kk-btn{flex:none;height:36px}
+ .kk-root .kk-area .kk-foot .kk-btn:not(.kk-zoom){width:36px}
+ .kk-root .kk-mini{width:min(168px,80%);bottom:76px}
  .kk-root .kk-mini .kk-minipanel{height:66px}
  .kk-root .kk-labbody:has(.kk-chat){min-height:0}
 }
@@ -741,3 +743,48 @@ button.kk-archiveitem{display:block;width:100%;margin-bottom:6px;white-space:nor
 .kk-root .kk-discussion .kk-versionitem small{color:var(--text-muted)}
 .kk-root .kk-pendingmarker{position:absolute;left:-9px;top:-9px;height:18px;width:18px;border:3px solid var(--kp);background:var(--ka);border-radius:50%;box-shadow:0 0 0 5px var(--kk-wash)}
 .kk-root .kk-a11yname{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+
+/* Fit controls to the leaf and the space left by the current inspector. */
+.kk-root .kk-bar{flex:none;flex-wrap:nowrap;min-width:0;overflow-x:auto;scrollbar-width:thin}
+.kk-root .kk-stage,.kk-root .kk-panel,.kk-root .kk-labhead strong{min-width:0}
+.kk-root .kk-area{min-height:0}
+.kk-root :is(.kk-bar,.kk-foot,.kk-tools)>.kk-away{display:none!important}
+.kk-root :is(.kk-tools,.kk-foot):has(>.kk-more){flex-wrap:nowrap;width:max-content}
+.kk-root :is(.kk-bar,.kk-foot,.kk-tools).kk-measure>*{flex-shrink:0}
+.kk-root :is(.kk-bar,.kk-foot,.kk-tools) button:focus-visible{outline:2px solid var(--kk-light);outline-offset:-2px}
+.kk-root .kk-foot .kk-zoom{white-space:nowrap;min-width:50px}
+.kk-root .kk-foot .kk-btn{flex-shrink:0}
+.kk-root .kk-flyout,.kk-root .kk-shelf,.kk-root .kk-panel{overscroll-behavior:contain}
+.kk-root .kk-shelf{scrollbar-width:thin}
+.kk-root .kk-shelf>.kk-tools{max-width:100%}
+.kk-root .kk-tools:has(>.kk-more){overflow-x:auto;scrollbar-width:thin}
+.kk-root .kk-bar .kk-storagewarning{font-size:11px;padding-inline:5px}
+.kk-root .kk-modehint span{white-space:normal;overflow-wrap:anywhere}
+.kk-root .kk-labhead strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kk-root .kk-panel :is(input,textarea,select){min-width:0;max-width:100%}
+.kk-root .kk-notes :is(.kk-noteextras,.kk-notesmenu){max-height:min(260px,45cqh);overflow:auto;overscroll-behavior:contain}
+.kk-root .kk-notes .kk-notefilters{grid-template-columns:minmax(0,.8fr) minmax(0,1.18fr) minmax(0,1.1fr)}
+@container(max-width:520px){
+ .kk-root .kk-bar .kk-maps,.kk-root .kk-bar .kk-mapname{max-width:clamp(72px,33cqw,150px)}
+ .kk-root .kk-bar:has(.kk-storagewarning:not([hidden])) .kk-maps{max-width:26cqw}
+ .kk-root .kk-bar:has(.kk-mapname)>.kk-btn:not(.kk-storagewarning){display:none}
+ .kk-root .kk-bar .kk-mapname{flex:1;max-width:none}
+ .kk-root .kk-foot{border-radius:11px}
+ .kk-root .kk-tools .kk-btn{min-width:32px}
+ .kk-root .kk-modehint{font-size:11px;padding:5px 7px}
+}
+
+/* Desktop status bars float over the bottom right corner of an editor leaf.
+   Keep the dock above that strip, including in a narrow split. */
+body:not(.is-mobile):has(.status-bar) .workspace-leaf-content .view-content.kk-root {
+ padding-bottom:var(--status-bar-height,26px)
+}
+/* Self-hosted LiveSync places a second readout directly below the tab title.
+   Leave both its messages and the card header unobstructed. */
+.workspace-leaf-content[data-type="konzeptkarten-editor"] .livesync-status {
+ top:calc(var(--header-height,40px) + 52px);
+ padding-top:4px;
+ max-width:100%;
+ overflow-wrap:anywhere
+}

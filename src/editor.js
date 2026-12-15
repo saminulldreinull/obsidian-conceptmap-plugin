@@ -2,6 +2,8 @@
 const {Plugin, ItemView, FuzzySuggestModal, Modal, Notice, TFile, setIcon, Scope} = require('obsidian');
 const {PageMirror}=require('./pages');
 const gridMenu=require('./grid');
+const strips=require('./strips');
+const registerNavigation=require('./navigation');
 const drafts=require('./drafts');
 const comparison=require('./compare');
 const reconciliation=require('./merge');
@@ -24,14 +26,24 @@ function btn(p, label, action, hint) {
   const b = el(p,'button','btn',label); b.type='button'; b.title=hint||label;
   b.onclick=e=>{e.stopPropagation(); action(e)}; return b;
 }
-function descendants(m,n) {
-  let s = new Set([n.id]);
-  for(const key of s) for(const a of m.nodes) if(a.parent===key)s.add(a.id);
-  return s;
+function childIndex(m){
+  const children=new Map();
+  for(const a of m.nodes)if(a.parent){
+    if(!children.has(a.parent))children.set(a.parent,[]);
+    children.get(a.parent).push(a.id)
+  }
+  return children
+}
+function descendants(m,n,children=childIndex(m)){
+  const keys=new Set([n.id]);
+  for(const key of keys)for(const child of children.get(key)||[])keys.add(child);
+  return keys
 }
 function visible(m) {
-  const hidden = new Set();
-  for(const n of m.nodes) if(n.fold) for(const k of descendants(m,n)) if(k!==n.id) hidden.add(k);
+  if(!m.nodes.some(n=>n.fold))return m.nodes.slice();
+  const children=childIndex(m),hidden=new Set();
+  for(const n of m.nodes)if(n.fold)for(const child of children.get(n.id)||[])hidden.add(child);
+  for(const key of hidden)for(const child of children.get(key)||[])hidden.add(child);
   return m.nodes.filter(n=>!hidden.has(n.id));
 }
 function navigate(m,n,key,available=visible(m)){
@@ -307,7 +319,7 @@ function rich(box,text,s,k){
   }
 }
 function iconButton(parent,icon,label,action,hint,small=false){
-  const b=btn(parent,'',action,hint||label);b.setAttribute('aria-label',label);
+  const b=btn(parent,'',action,hint||label);b.dataset.icon=icon;b.setAttribute('aria-label',label);
   const i=el(b,'span','icon');if(setIcon)setIcon(i,icon);else i.textContent=icon.slice(0,1);
   if(!small)el(b,'span','caption',label);else b.classList.add('kk-compact');return b;
 }
@@ -1658,7 +1670,7 @@ class MapView extends ClipboardView {
     if(this.commandPicker||!this.clipAllowed()||this.playback)return;
     const v=this,entries=new Map(),add=(label,fn)=>entries.set(label,fn);
     for(const [key,[name]] of Object.entries(labSections))add(name,()=>v.openLab(key));
-    for(const root of [v.bar,v.foot,v.tools])if(!root.hidden)for(const b of root.querySelectorAll('button:not(:disabled)')){
+    for(const root of [v.bar,v.foot,v.tools])if(!root.hidden)for(const b of root.querySelectorAll('button:not(:disabled,.kk-more)')){
       const title=b.getAttribute('aria-label')||b.title;
       if(title&&!b.hidden)add(title,()=>b.click())
     }
@@ -1992,7 +2004,7 @@ class MapView extends ClipboardView {
   }
   getViewType(){return TYPE}
   getDisplayText(){return 'Konzeptkarten'}
-  getIcon(){return 'network'}
+  getIcon(){return 'workflow'}
   // Only transient view state. The map schema and Markdown files remain unchanged.
   get sel(){return this.singleKey}
   set sel(key){this.commentPoint=null;this.threadId=null;this.activeNoteId=null;this.activeFrame=null;this.drawingFrame=false;this.noteOverview=false;this.singleKey=key;this.batch=null;this.freeNoteKey=this.freeNoteDraft=null}
@@ -2239,6 +2251,10 @@ class MapView extends ClipboardView {
     };
     this.flyout.addEventListener('keydown',menuKeys);
     this.tools.addEventListener('keydown',e=>{if(!this.flyout.hidden)menuKeys(e)});
+    this.bar.setAttribute('role','toolbar');this.bar.setAttribute('aria-label','Kartenaktionen');
+    for(const strip of [this.bar,this.foot,this.tools])strip.addEventListener('keydown',e=>{
+      if(!e.defaultPrevented)strips.keyboard(e)
+    });
     this.initOverview();touch.install(this);
     this.area.addEventListener('keydown',e=>{
       if(e.key==='Escape'&&(this.flyout.contains(e.target)||this.tools.contains(e.target)||!this.flyout.hidden)){
@@ -2404,8 +2420,18 @@ class MapView extends ClipboardView {
     const media=win.matchMedia?.('(prefers-color-scheme: dark)');
     if(media?.addEventListener)this.registerDomEvent(media,'change',refresh);
     this.sel=null;this.draw();this.fit();this.fitted=this.area.clientWidth>150;this.focus();
+    if(win.ResizeObserver){
+      this.resizeObserver=new win.ResizeObserver(()=>this.onResize());
+      this.resizeObserver.observe(c);
+      this.resizeObserver.observe(this.area)
+    }
   }
-  async onClose(){this.commandPicker?.close();this.keepDraft();this.chat?.abort?.abort();this.chat=null;this.leaveModel(true,true);this.cancelFrame?.();this.appearanceObserver?.disconnect();if(this.playback)this.stopTour();this.exitAreaScope?.();this.exitNotesScope?.();this.flushMapNotes();this.cancelMini?.();this.area?.ownerDocument.defaultView.clearTimeout(this.mapIdle);this.cancelSelectionDrag?.();if(this.editing)this.endInline?.(true,false,true);await this.p.pending}
+  async onClose(){
+    this.resizeObserver?.disconnect();
+    const win=this.area?.ownerDocument.defaultView;
+    if(this.resizeFrame)win.cancelAnimationFrame(this.resizeFrame);
+    if(this.frame)win.cancelAnimationFrame(this.frame);
+    this.commandPicker?.close();this.keepDraft();this.chat?.abort?.abort();this.chat=null;this.leaveModel(true,true);this.cancelFrame?.();this.appearanceObserver?.disconnect();if(this.playback)this.stopTour();this.exitAreaScope?.();this.exitNotesScope?.();this.flushMapNotes();this.cancelMini?.();this.area?.ownerDocument.defaultView.clearTimeout(this.mapIdle);this.cancelSelectionDrag?.();if(this.editing)this.endInline?.(true,false,true);await this.p.pending}
   focus(){this.area.focus({preventScroll:true})}
   remember(snapshot=structuredClone(this.m)){
     this.checkpoint('Automatisch',snapshot,true);
@@ -2450,7 +2476,8 @@ class MapView extends ClipboardView {
     this.world.style.setProperty('--kk-grip-scale',String(1/this.z));
     this.world.style.transform='translate('+this.ox+'px,'+this.oy+'px) scale('+this.z+')';
     this.updateGrid();annotations.move(this);
-    if(this.connect)this.ghost();if(!this.zoomLabel)return;this.positionTools();this.zoomLabel.textContent=Math.round(this.z*100)+' %';
+    if(this.connect)this.ghost();if(!this.zoomLabel)return;this.positionTools();
+    const scale=Math.round(this.z*100)+' %';if(this.zoomLabel.textContent!==scale)this.zoomLabel.textContent=scale;
   }
   reveal(n){
     if(!n)return;const rect=this.rect.get(n.id)||n;
@@ -3484,25 +3511,63 @@ class MapView extends ClipboardView {
   }
   onResize(){
     if(this.playback){if(this.playback.screen?.open)this.playShot(this.playback.index);return}
-    if(this.tools&&this.curves){this.updateOverview();this.placeMapGrips();this.positionTools()}
-    if(!this.fitted&&this.area?.clientWidth>150&&this.area?.clientHeight>100&&this.rect){this.fit();this.fitted=true}
+    if(!this.area||!this.curves||this.resizeFrame)return;
+    const win=this.area.ownerDocument.defaultView;
+    const update=()=>{
+      this.resizeFrame=null;
+      const a=this.area,w=a.clientWidth,h=a.clientHeight;
+      if(!a.isConnected||this.playback||w<1||h<1)return;
+      const previous=this.viewport;
+      // A toolbar moving to the shelf changes the height internally. Do not
+      // start a second layout pass for the same external space.
+      const size=[w,h+this.mapShelf.offsetHeight,this.contentEl.clientWidth,this.contentEl.clientHeight];
+      if(previous&&size.every((n,i)=>n===previous[i]))return;
+      this.viewport=size;
+      this.returnFloatingTools();
+      this.arrangeStrips();
+      if(this.syncOverviewSize())this.renderOverview();
+      const fitted=this.lastFit&&this.lastFit[0]===this.ox&&this.lastFit[1]===this.oy&&this.lastFit[2]===this.z;
+      if(!this.tracking&&!this.editing&&!this.model&&w>150&&h>100&&(!this.fitted||fitted)){
+        this.fit();this.fitted=true;return
+      }
+      if(previous&&!this.tracking&&!this.editing&&!this.model){
+        const selected=this.rect.get(this.sel)||this.pinRects.get(this.sel);
+        const point=selected?center(selected):this.curves.get(this.sel)?.label;
+        const visible=point&&this.ox+point.x*this.z>=0&&this.ox+point.x*this.z<previous[0]&&
+          this.oy+point.y*this.z>=0&&this.oy+point.y*this.z<previous[1];
+        this.ox+=(w-previous[0])/2;this.oy+=(size[1]-previous[1])/2;
+        if(visible){
+          this.ox=clamp(this.ox,24-point.x*this.z,Math.max(24,w-24)-point.x*this.z);
+          this.oy=clamp(this.oy,24-point.y*this.z,Math.max(24,h-88)-point.y*this.z)
+        }
+      }
+      this.transform()
+    };
+    if(win.requestAnimationFrame)this.resizeFrame=win.requestAnimationFrame(update);
+    else update()
+  }
+  arrangeStrips(){
+    strips.arrange(this.bar,this.contentEl.clientWidth);
+    strips.arrange(this.foot,this.area.clientWidth-18);
+    strips.arrange(this.tools,this.area.clientWidth-18)
   }
   fit(scope){
-    const coords=[];
-    if(scope)coords.push(point(scope.x,scope.y),point(scope.x+scope.w,scope.y+scope.h));
+    let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+    const include=p=>{left=Math.min(left,p.x);top=Math.min(top,p.y);right=Math.max(right,p.x);bottom=Math.max(bottom,p.y)};
+    const bounds=r=>{include(r);include({x:r.x+r.w,y:r.y+r.h})};
+    if(scope)bounds(scope);
     else{
-    for(const c of this.m.comments||[])if(c.point&&!c.done&&!this.playback)coords.push(c.point);
-    for(const r of this.frameBoxes?.values()||[])coords.push(point(r.x,r.y),point(r.x+r.w,r.y+r.h));
-    for(const r of this.rect.values())coords.push(point(r.x,r.y),point(r.x+r.w,r.y+r.h));
-    for(const r of this.pinRects.values())coords.push(point(r.x,r.y),point(r.x+r.w,r.y+r.h));
-    for(const c of this.curves.values())for(let j=1;j<16;j++)coords.push(c.at(j/16));
+      for(const c of this.m.comments||[])if(c.point&&!c.done&&!this.playback)include(c.point);
+      for(const rects of [this.frameBoxes,this.rect,this.pinRects])for(const r of rects?.values()||[])bounds(r);
+      for(const c of this.curves.values())for(let j=1;j<16;j++)include(c.at(j/16))
     }
-    if(!coords.length){this.ox=0;this.oy=0;this.z=1;this.transform();return}
-    const xs=coords.map(p=>p.x),ys=coords.map(p=>p.y);
-    const left=Math.min(...xs),top=Math.min(...ys),w=Math.max(...xs)-left,h=Math.max(...ys)-top;
-    const a=this.area.clientWidth||950,b=Math.max(100,(this.area.clientHeight||600)-56);
-    this.z=clamp(Math.min((a-104)/Math.max(w,1),(b-106)/Math.max(h,1)),.06,1.15);
-    this.ox=(a-w*this.z)/2-left*this.z;this.oy=(b-h*this.z)/2-top*this.z;this.transform()
+    if(!Number.isFinite(left)){this.ox=0;this.oy=0;this.z=1;this.transform();return}
+    const w=right-left,h=bottom-top;
+    const a=this.area.clientWidth||950,b=Math.max(60,(this.area.clientHeight||600)-64);
+    const padX=Math.min(104,a*.12),padY=Math.min(106,b*.15);
+    this.z=clamp(Math.min((a-padX)/Math.max(w,1),(b-padY)/Math.max(h,1)),.06,1.15);
+    this.ox=(a-w*this.z)/2-left*this.z;this.oy=(b-h*this.z)/2-top*this.z;
+    this.lastFit=scope?null:[this.ox,this.oy,this.z];this.transform()
   }
   worldPoint(e){
     const r=this.area.getBoundingClientRect();return point((e.clientX-r.left-this.ox)/this.z,(e.clientY-r.top-this.oy)/this.z)
@@ -3548,7 +3613,15 @@ class MapView extends ClipboardView {
       if(!moved&&Math.hypot(pixel.x,pixel.y)<3)return;
       if(!moved){this.tools.hidden=true;if(t){this.remember();this.sel=t.id}}
       moved=true;
-      if(!t){this.ox=ox+pixel.x;this.oy=oy+pixel.y;this.transform();return}
+      if(!t){
+        this.ox=ox+pixel.x;this.oy=oy+pixel.y;
+        if(!this.frame){
+          const win=area.ownerDocument.defaultView;
+          if(win.requestAnimationFrame)this.frame=win.requestAnimationFrame(()=>{this.frame=null;this.transform()});
+          else this.transform()
+        }
+        return
+      }
       if(guide)delta=this.alignDelta(guide,delta,q.altKey);
       if(t.path){for(const [n,x,y] of starts){n.x=Math.round(x+delta.x);n.y=Math.round(y+delta.y)}}
       else if(c){
@@ -3617,6 +3690,7 @@ class MapView extends ClipboardView {
   drawTethers(){
     const layer=this.world.querySelector('.kk-lines');if(!layer)return;
     for(const old of layer.querySelectorAll('.kk-tether'))old.remove();
+    if(!this.m.pins.length)return;
     // While restoring a view the DOM can still have the preview zoom.
     // Read local layout including inline edits and CSS centering, before scale.
     const bounds=(box,def)=>{
@@ -3632,13 +3706,16 @@ class MapView extends ClipboardView {
       return q<=1?c:plus(c,mul(d,1/q))
     };
     const boxes=new Map([...this.world.querySelectorAll('[data-key]')].map(e=>[e.dataset.key,e]));
+    const segments=[];
     for(const original of this.m.pins)for(const anchor of [original.anchor,...original.extraAnchors||[]]){
       const pin={id:original.id,anchor};
       if(!pin.anchor||!this.pinRects.has(pin.id))continue;
       const pt=this.curves.get(pin.anchor)?.label;
       const a=bounds(boxes.get(pin.anchor),this.rect.get(pin.anchor)||(pt&&{x:pt.x-1,y:pt.y-1,w:2,h:2}));
       const b=bounds(boxes.get(pin.id),this.pinRects.get(pin.id));if(!a||!b)continue;
-      const p=contact(a,center(b)),q=contact(b,center(a));
+      segments.push({original,anchor,pin,p:contact(a,center(b)),q:contact(b,center(a))})
+    }
+    for(const {original,anchor,pin,p,q} of segments){
       const hot=[pin.id,pin.anchor].includes(this.sel);
       const group=svg(layer,'g',{class:'kk-tether','pointer-events':'none'});
       if(this.bright&&!this.bright.has(pin.id)&&!hot)group.classList.add('kk-dimmed');
@@ -3687,10 +3764,16 @@ class MapView extends ClipboardView {
   }
   toggleOverview(){
     if(this.tracking)return;
-    this.miniClosed=!this.miniClosed;
+    this.miniPreference=!this.miniClosed;
+    this.syncOverviewSize();
+    this.renderOverview();this.positionTools();this.focus()
+  }
+  syncOverviewSize(){
+    const before=this.miniClosed;
+    this.miniClosed=this.miniPreference??(this.area.clientWidth<540||this.area.clientHeight<355);
     this.mini.classList.toggle('kk-collapsed',this.miniClosed);
     this.miniToggle.setAttribute('aria-expanded',String(!this.miniClosed));
-    this.renderOverview();this.positionTools();this.focus()
+    return before&&!this.miniClosed
   }
   panCenter(p){
     this.ox=this.area.clientWidth/2-p.x*this.z;
@@ -3733,6 +3816,9 @@ class MapView extends ClipboardView {
   }
   renderOverview(){
     if(!this.mini||this.miniClosed||!this.rect)return;
+    // Keep the viewport live, but do not rebuild hundreds of SVG elements
+    // on every pointer event. Dropping or cancelling always repaints the scene.
+    if(this.tracking&&!this.miniLocked&&this.rect.size>100)return;
     const layer=this.miniShapes;
     layer.replaceChildren();
     const keys=this.pickedKeys(),bounds={x:Infinity,y:Infinity,x2:-Infinity,y2:-Infinity};
@@ -3843,7 +3929,7 @@ class MapView extends ClipboardView {
     this.returnFloatingTools();
     const width=this.area.clientWidth,full=this.area.clientHeight,height=full-68;
     const ar=this.area.getBoundingClientRect();
-    const grips=[...this.world.querySelectorAll('.kk-handle')].map(b=>{
+    const grips=[...(this.mapGrips?this.world.querySelectorAll('.kk-handle:not([hidden])'):[])].map(b=>{
       const r=b.getBoundingClientRect();
       return padded({x:r.left-ar.left,y:r.top-ar.top,w:r.width,h:r.height},10)
     });
@@ -3892,7 +3978,9 @@ class MapView extends ClipboardView {
       (this.groupBox?floatSpot(width,height,w,h,goals,grips):null);
     set(f,spot);
     if(pop.hidden)return;
-    if(!spot){set(pop,null);return}
+    if(!spot){
+      set(pop,null);this.mapShelf.scrollTop=f.offsetHeight;return
+    }
     const px=spot.x+(this.menuX||w/2)-pop.offsetWidth/2;
     const menuGoals=[{x:px,y:spot.y+h+7},{x:px,y:spot.y-pop.offsetHeight-7,bias:10}];
     const forbidden=[...grips,padded(spot,5)];
@@ -3927,7 +4015,8 @@ class MapView extends ClipboardView {
         if(closing){this.focus();return}
         p.replaceChildren();p.dataset.menu=label;p.hidden=false;
         p.setAttribute('aria-label',label);b.setAttribute('aria-expanded','true');
-        this.menuX=b.offsetLeft+b.offsetWidth/2;
+        const anchor=b.classList.contains('kk-away')?f.moreButton:b;
+        this.menuX=anchor.offsetLeft+anchor.offsetWidth/2;
         const item=(text,action,selected=false)=>{
           const a=btn(p,text,()=>{this.closeMenu();this.focus();action()});
           actionRow(a,text);
@@ -3983,7 +4072,7 @@ class MapView extends ClipboardView {
       tool('scan','Auswahl einpassen',()=>{this.pauseMapTools();this.fit(this.groupBox);this.focus()});
       tool('trash-2','Auswahl aus Karte entfernen',()=>this.removeBatch()).classList.add('kk-remove-edge');
       tool('x','Auswahl aufheben',()=>this.finishSelection(new Set()));
-      this.positionTools();return
+      this.finishToolbar();return
     }
     colors(t.a?'border':'bg',t.a?'Linienfarbe':'Füllfarbe',t.a?'pen-line':'paint-bucket');
     if(t.a){
@@ -4080,6 +4169,11 @@ class MapView extends ClipboardView {
       if(note)item('Note löschen',()=>this.removeMapNote(note)).classList.add('kk-destructive');
       item('Aus Karte entfernen',()=>this.drop())
     });
+    this.finishToolbar()
+  }
+  finishToolbar(){
+    strips.install(this.tools,'Weitere Bearbeitungswerkzeuge',iconButton,require('obsidian').Menu);
+    strips.arrange(this.tools,this.area.clientWidth-18);
     this.positionTools()
   }
   paint(){
@@ -4105,7 +4199,7 @@ class MapView extends ClipboardView {
     this.area.classList.toggle('kk-plain',!!m.theme.plain);
     const svgLayer=svg(w,'svg',{class:'kk-lines'});
     this.rect=new Map();this.pinRects=new Map();this.edgeBoxes=new Map();this.mapGrips=null;
-    const boxes=[];
+    const boxes=[],labels=[],pins=[],tree=ns.some(n=>n.fold)?childIndex(m):null;
     for(const n of ns){
       const box=el(w,'div','node'),s=styleFor(m,n);
       box.style.left=n.x+'px';box.style.top=n.y+'px';
@@ -4115,19 +4209,19 @@ class MapView extends ClipboardView {
       if(n.image){box.classList.add('kk-media');this.renderImage(box,n);box.classList.toggle('kk-onlyimage',!!n.hideCaption)}
       rich(box,title(n),s,'node');this.markNote(box,n);this.showPortal(box,n);
       if(!this.model&&!this.preview&&!this.app.vault.getAbstractFileByPath(n.path))el(box,'small','missing','Datei fehlt');
-      if(n.fold)el(box,'span','fold',String(descendants(m,n).size-1)+'  ›');
+      if(n.fold)el(box,'span','fold',String(descendants(m,n,tree).size-1)+'  ›');
       box.onpointerdown=e=>this.drag(e,n);
       box.oncontextmenu=e=>{if(this.editing||this.hand||this.connect||this.pickSource)return;e.preventDefault();this.sel=n.id;this.panel='object';this.draw()};
-      boxes.push([n,box,s])
-    }
-    for(const [n,box,s] of boxes){
-      this.rect.set(n.id,{x:n.x,y:n.y,w:box.offsetWidth||s.span,h:box.offsetHeight||H,radius:s.radius});
+      boxes.push([n,box,s]);
       if(n.id===this.sel&&!this.pickSource&&!this.connect&&!this.binding&&!this.editing)for(const side of [-1,1]){
         const b=btn(box,'+',()=>this.create('child',side),side===-1?'Kind links anlegen':'Kind rechts anlegen');
         b.setAttribute('aria-label',b.title);b.classList.add('kk-plus',side===-1?'kk-left':'kk-right');
         b.onpointerdown=e=>e.stopPropagation()
       }
     }
+    // Measure nodes together, then labels and pins together. Interleaving
+    // style writes with offsetHeight here forces layout per connector.
+    for(const [n,box,s] of boxes)this.rect.set(n.id,{x:n.x,y:n.y,w:box.offsetWidth||s.span,h:box.offsetHeight||H,radius:s.radius});
     this.curves=paths(m,this.rect);
     for(const t of m.edges){
       const c=this.curves.get(t.id);if(!c)continue;
@@ -4152,7 +4246,7 @@ class MapView extends ClipboardView {
         const label=el(w,'div','edge');label.dataset.key=t.id;fade(label,t.id);label.style.left=c.label.x+'px';label.style.top=c.label.y+'px';
         label.title='Ziehen verschiebt den Text auf dem Pfeil. Doppelklick bearbeitet ihn.';
         rich(label,t.label||(chosen?'Beschriften':''),s,'edge');this.markNote(label,t);label.classList.toggle('kk-chosen',chosen);
-        this.edgeBoxes.set(t.id,{w:label.offsetWidth||40,h:label.offsetHeight||24});
+        labels.push([t.id,label]);
         label.onpointerdown=e=>this.drag(e,t,'label')
       }
       if(chosen&&!this.binding&&!this.editing){
@@ -4182,8 +4276,10 @@ class MapView extends ClipboardView {
       box.classList.toggle('kk-blank',!t.text);
       rich(box,t.text||'Doppelklick zum Schreiben …',t.text?s:{...s,list:false,underline:false,strike:false},'pin');box.onpointerdown=e=>this.drag(e,t);
       box.oncontextmenu=e=>{if(this.editing||this.hand||this.connect||this.pickSource)return;e.preventDefault();this.sel=t.id;this.panel='object';this.draw()};
-      this.pinRects.set(t.id,{x:p.x-s.span/2,y:p.y,w:s.span,h:box.offsetHeight||62})
+      pins.push([t.id,p,s.span,box])
     }
+    for(const [key,label] of labels)this.edgeBoxes.set(key,{w:label.offsetWidth||40,h:label.offsetHeight||24});
+    for(const [key,p,span,box] of pins)this.pinRects.set(key,{x:p.x-span/2,y:p.y,w:span,h:box.offsetHeight||62});
     this.drawGroups();this.placeMapGrips();this.drawTethers();this.drawSelection();this.renderOverview();annotations.rebuild(this,{el,iconButton});if(this.connect)this.ghost();
     if(!ns.length&&!m.pins.length&&!this.frameBoxes.size&&!this.bubbles?.length){
       const x=el(w,'div','empty','Tab für deine erste Notiz · I für eine vorhandene Notiz');
@@ -4215,7 +4311,9 @@ class MapView extends ClipboardView {
   updateStorageStatus(){
     if(!this.storageButton)return;
     const warn=!!(this.p.storageError||this.p.readWarnings.size||this.p.storage.warnings.length);
+    const changed=this.storageButton.hidden===warn;
     this.storageButton.hidden=!warn;
+    if(changed)strips.arrange(this.bar,this.contentEl.clientWidth);
     this.storageButton.title=this.p.storageError||[...this.p.storage.warnings,...this.p.readWarnings.values()].join('\n')||'Kartenspeicher'
   }
   draw(){
@@ -4258,7 +4356,12 @@ class MapView extends ClipboardView {
     this.renderMapDock();
     if(this.chat&&this.chat.id!==this.m.id){this.chat.abort?.abort();this.chat=null}
     if(this.panel!=='ai'&&this.chat?.abort)this.chat.abort.abort();
-    this.inspector();this.paint();this.transform();this.quick();this.liveSelection();
+    this.inspector();
+    strips.install(b,'Weitere Kartenaktionen',iconButton,require('obsidian').Menu);
+    strips.install(f,'Weitere Kartenwerkzeuge',iconButton,require('obsidian').Menu);
+    strips.arrange(b,this.contentEl.clientWidth);
+    strips.arrange(f,this.area.clientWidth-18);
+    this.syncOverviewSize();this.paint();this.transform();this.quick();this.liveSelection();
   }
   inspector(){
     const panel=this.side,old=panel.scrollTop,t=this.target,m=this.m;
@@ -4627,8 +4730,7 @@ class Karten extends Plugin {
     this.addCommand({id:'storage',name:'Speicherstatus prüfen',callback:()=>this.storageInfo()});
     presenter.register(this,ItemView,{el,btn,noteText});
     this.registerView(TYPE,leaf=>new MapView(leaf,this));
-    this.addRibbonIcon('network','Konzeptkarten öffnen',()=>this.show());
-    this.addCommand({id:'open',name:'Karte öffnen',callback:()=>this.show()});
+    registerNavigation(this,{Menu:require('obsidian').Menu,FuzzySuggestModal,Notice,mapPath});
     this.watchMaps();discussion.init(this,Notice);
     this.app.workspace.onLayoutReady?.(()=>{
       if(this.stopped)return;
@@ -4921,7 +5023,11 @@ class Karten extends Plugin {
   async show(){
     const w=this.app.workspace;let l=w.getLeavesOfType(TYPE)[0];
     if(!l){l=w.getLeaf('tab');await l.setViewState({type:TYPE,active:true})}
-    await w.revealLeaf(l);if(l.view instanceof MapView){l.view.draw();l.view.fit();l.view.focus()}
+    await w.revealLeaf(l);
+    if(!(l.view instanceof MapView))return;
+    const v=l.view;
+    if(v.clipAllowed()&&!v.live&&!v.side?.contains(v.contentEl.ownerDocument.activeElement))v.focus();
+    return v
   }
 }
 module.exports=Karten;
