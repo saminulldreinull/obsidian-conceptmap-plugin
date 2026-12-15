@@ -1,4 +1,5 @@
 'use strict';
+const {uiText}=require('./locale');
 const actions=require('./actions');
 const discussion=(m,session)=>(m.comments||[]).map(c=>({
   anchor:session.names.get(c.anchor),text:c.text,done:!!c.done,replies:c.replies?.map(r=>r.text)
@@ -65,13 +66,13 @@ async function extras(v,s,modelSource){
   return result
 }
 function options(v,s,box,{el,btn},reset){
-  const select=el(box,'select','choice');select.setAttribute('aria-label','Umfang der aktiven Karte');
-  for(const [key,name] of [['all','Ganze Karte'],['selection','Nur Auswahl · '+v.pickedKeys().size]])el(select,'option',null,name).value=key;
+  const select=el(box,'select','choice');select.setAttribute('aria-label',uiText('Umfang der aktiven Karte'));
+  for(const [key,name] of [['all',uiText('Ganze Karte')],['selection',uiText('Nur Auswahl · ')+v.pickedKeys().size]])el(select,'option',null,name).value=key;
   select.value=s.only?'selection':'all';select.disabled=!!s.abort;
   select.onchange=()=>{s.only=select.value==='selection';reset()};
   const comments=el(box,'label','chatcheck'),include=el(comments,'input');
   include.type='checkbox';include.checked=!!s.comments;include.disabled=!!s.abort;
-  el(comments,'span',null,'Kommentare ohne Autorennamen mitsenden');
+  el(comments,'span',null,uiText('Kommentare ohne Autorennamen mitsenden'));
   include.onchange=()=>{s.comments=include.checked;reset()};
   const sources=[
     ...v.p.data.maps.filter(m=>m.id!==s.id).map(m=>['map:'+m.id,m.name]),
@@ -79,13 +80,13 @@ function options(v,s,box,{el,btn},reset){
   ];
   if(!sources.length&&!s.extra?.length)return;
   const details=el(box,'details','extras');details.open=!!s.more;
-  el(details,'summary',null,'Weitere Karten und Canvas · '+(s.extra?.length||0));
+  el(details,'summary',null,uiText('Weitere Karten und Canvas · ')+(s.extra?.length||0));
   for(const [key,label] of sources){
     const row=el(details,'label','chatcheck'),check=el(row,'input');
     check.type='checkbox';check.checked=s.extra?.includes(key)||false;check.disabled=!!s.abort;
     el(row,'span',null,label);
     check.onchange=()=>{s.more=true;s.extra=check.checked?[...s.extra||[],key]:s.extra.filter(x=>x!==key);reset()}
   }
-  if(s.extra?.length)btn(details,'Zusatzkontext entfernen',()=>{s.extra=[];reset()}).disabled=!!s.abort
+  if(s.extra?.length)btn(details,uiText('Zusatzkontext entfernen'),()=>{s.extra=[];reset()}).disabled=!!s.abort
 }
 module.exports={current,validateTargets,extras,scope,options,canvas};

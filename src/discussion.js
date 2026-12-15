@@ -1,9 +1,10 @@
 'use strict';
+const {uiText,dateLocale}=require('./locale');
 const threads=require('./threads');
 const {location}=require('./annotations');
 const {download}=require('./output');
 const stamp=ms=>new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g,'');
-const fmt=ms=>new Date(ms).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'});
+const fmt=ms=>new Date(ms).toLocaleString(dateLocale(),{dateStyle:'medium',timeStyle:'short'});
 function calendar(items){
   // Generic by design: no map text, file paths or guest names in the calendar.
   const list=Array.isArray(items)?items:[items],now=stamp(Date.now());
@@ -33,27 +34,27 @@ function due(plugin,notify){
 function init(plugin,Notice){
   if(!plugin.registerInterval)return;
   const tick=()=>due(plugin,()=>{
-    new Notice('Konzeptkarten · Erinnerung fällig. Öffne Werkzeuge → Kommentare → Erinnerungen.',15000);
+    new Notice(uiText('Konzeptkarten · Erinnerung fällig. Öffne Werkzeuge → Kommentare → Erinnerungen.'),15000);
     try{
       if(plugin.app.loadLocalStorage('konzeptkarten:alerts')===true&&window.Notification?.permission==='granted')
-        new window.Notification('Konzeptkarten',{body:'Eine Erinnerung ist fällig.'})
+        new window.Notification('Konzeptkarten',{body:uiText('Eine Erinnerung ist fällig.')})
     }catch{}
   });
   tick();plugin.registerInterval(window.setInterval(tick,20000))
 }
 function remind(v,anchor,api,existing){
   const {Modal,el,btn,id}=api,modal=new Modal(v.app),root=modal.contentEl,m=v.m;
-  modal.setTitle('Erinnerung');
-  const label=el(root,'label',null,'Datum und Uhrzeit auf diesem Gerät');
+  modal.setTitle(uiText('Erinnerung'));
+  const label=el(root,'label',null,uiText('Datum und Uhrzeit auf diesem Gerät'));
   const input=el(label,'input','when');input.type='datetime-local';
   const date=new Date(existing?.due||Date.now()+3600000);
   input.value=new Date(+date-date.getTimezoneOffset()*60000).toISOString().slice(0,16);
   const info=el(root,'p',null,'Für Hinweise bei geschlossenem Obsidian die Kalenderdatei in einen synchronisierten Kalender importieren und den Alarm prüfen. Die Datei enthält nur einen neutralen Titel.');
   const save=ics=>{
     const time=new Date(input.value).getTime();
-    if(!(time>Date.now())){info.textContent='Wähle einen Zeitpunkt in der Zukunft.';return}
+    if(!(time>Date.now())){info.textContent=uiText('Wähle einen Zeitpunkt in der Zukunft.');return}
     if(v.m!==m||v.model||![...m.notes||[],...m.comments||[]].some(n=>n.id===anchor)){
-      info.textContent='Bitte zuerst die Note speichern oder das Objekt erneut öffnen.';return
+      info.textContent=uiText('Bitte zuerst die Note speichern oder das Objekt erneut öffnen.');return
     }
     v.remember();
     const r=existing||{id:id(),anchor};
@@ -63,8 +64,8 @@ function remind(v,anchor,api,existing){
     if(ics)send(v,r,api);
     modal.close();v.discussionTab='reminders';v.openLab('discussion');v.p.save()
   };
-  btn(root,'Speichern',()=>save(false)).classList.add('mod-cta');
-  btn(root,'Speichern und .ics laden',()=>save(true));
+  btn(root,uiText('Speichern'),()=>save(false)).classList.add('mod-cta');
+  btn(root,uiText('Speichern und .ics laden'),()=>save(true));
   modal.open()
 }
 async function send(v,r,api){
@@ -72,9 +73,9 @@ async function send(v,r,api){
   try{
     if(api.mobile){
       const saved=await v.app.vault.create(api.id()+'-'+name,text);
-      new api.Notice('Kalenderdatei im Vault · '+saved.path)
+      new api.Notice(uiText('Kalenderdatei im Vault · ')+saved.path)
     }else download(v.area.ownerDocument,new Blob([text],{type:'text/calendar;charset=utf-8'}),name)
-  }catch(e){new api.Notice('Kalenderexport fehlgeschlagen. '+e.message)}
+  }catch(e){new api.Notice(uiText('Kalenderexport fehlgeschlagen. ')+e.message)}
 }
 function render(v,body,api){
   const {el,btn,id,iconButton,title,noteTitle}=api,m=v.m;
@@ -82,12 +83,12 @@ function render(v,body,api){
   body.classList.add('kk-discussion');
   const tabs=el(body,'div','segments');
   const reminders=v.discussionTab==='reminders';
-  for(const [key,label] of [['comments','Kommentare'],['reminders','Erinnerungen']]){
+  for(const [key,label] of [['comments',uiText('Kommentare')],['reminders',uiText('Erinnerungen')]]){
     const tab=btn(tabs,label,()=>{v.discussionTab=key;v.inspector();v.side.scrollTop=0});
     tab.setAttribute('aria-pressed',String((key==='reminders')===reminders))
   }
   const selected=v.target||m.frames?.find(g=>g.id===v.activeFrame);
-  const name=t=>t?.path?title(t):t?.a?noteTitle(m,t):t?.name||t?.text||t?.title||'Karte';
+  const name=t=>t?.path?title(t):t?.a?noteTitle(m,t):t?.name||t?.text||t?.title||uiText('Karte');
   const targets=new Map([...m.nodes,...m.edges,...m.pins,...m.frames||[],...m.notes||[],...m.comments||[]].map(n=>[n.id,n]));
   const show=n=>{
     const target=targets.get(n.anchor);
@@ -103,50 +104,50 @@ function render(v,body,api){
   if(reminders){
     const now=Date.now();
     const dueList=v.p.data.maps.flatMap(map=>(map.reminders||[]).filter(r=>!r.done).map(r=>({map,r}))).sort((a,b)=>a.r.due-b.r.due);
-    el(body,'strong','labsub','Erinnerungen · alle Karten ('+dueList.length+')');
+    el(body,'strong','labsub',uiText('Erinnerungen · alle Karten (')+dueList.length+')');
     const future=dueList.filter(({r})=>r.due>now);
     if(future.length){
-      btn(body,'Künftige Erinnerungen als .ics',()=>send(v,future.map(({r})=>r),api));
+      btn(body,uiText('Künftige Erinnerungen als .ics'),()=>send(v,future.map(({r})=>r),api));
       el(body,'p','labhelp','Einmaliger Kalenderexport. Geänderte oder erledigte Termine im Kalender separat aktualisieren.')
     }
     const N=body.ownerDocument.defaultView.Notification;
     if(N){
       const key='konzeptkarten:alerts',on=v.app.loadLocalStorage(key)===true;
-      btn(body,on?'Systemhinweise ausschalten':'Systemhinweise bei geöffnetem Vault aktivieren',async()=>{
-        if(!on&&await N.requestPermission()!=='granted'){new api.Notice('Systemhinweise nicht erlaubt.');return}
+      btn(body,on?uiText('Systemhinweise ausschalten'):uiText('Systemhinweise bei geöffnetem Vault aktivieren'),async()=>{
+        if(!on&&await N.requestPermission()!=='granted'){new api.Notice(uiText('Systemhinweise nicht erlaubt.'));return}
         v.app.saveLocalStorage(key,!on);v.inspector()
       })
     }
     for(const {map,r} of dueList){
       const card=el(body,'div','versionitem');
       el(card,'strong',r.due<=now?'overdue':null,fmt(r.due)+' · '+map.name);
-      if(map!==m){btn(card,'Karte öffnen',()=>{v.switchTo(map);v.openLab('discussion')});continue}
+      if(map!==m){btn(card,uiText('Karte öffnen'),()=>{v.switchTo(map);v.openLab('discussion')});continue}
       const t=targets.get(r.anchor);
-      el(card,'div','excerpt',t?name(t):'Ursprünglicher Eintrag entfernt');
+      el(card,'div','excerpt',t?name(t):uiText('Ursprünglicher Eintrag entfernt'));
       const actions=el(card,'div','labribbon');
-      if(t)icon(actions,'locate','Anzeigen',()=>show(t));
-      if(t)icon(actions,'calendar-clock','Termin ändern',()=>remind(v,r.anchor,api,r));
-      icon(actions,'calendar-plus','Kalenderdatei laden',()=>send(v,r,api));
+      if(t)icon(actions,'locate',uiText('Anzeigen'),()=>show(t));
+      if(t)icon(actions,'calendar-clock',uiText('Termin ändern'),()=>remind(v,r.anchor,api,r));
+      icon(actions,'calendar-plus',uiText('Kalenderdatei laden'),()=>send(v,r,api));
       if(r.due<=now)for(const mins of [10,60])btn(actions,'+'+mins+' min',()=>postpone(v,r,mins));
-      icon(actions,'check','Erledigen',()=>{v.remember();r.done=true;v.save()})
+      icon(actions,'check',uiText('Erledigen'),()=>{v.remember();r.done=true;v.save()})
     }
     return
   }
   const all=m.comments||[],point=selected?null:v.commentPoint;
   const tools=el(body,'div','labribbon');
-  const toggle=btn(tools,v.showComments?'Vorschauen ausblenden':'Auf Karte einblenden',()=>v.toggleComments());
+  const toggle=btn(tools,v.showComments?uiText('Vorschauen ausblenden'):uiText('Auf Karte einblenden'),()=>v.toggleComments());
   toggle.setAttribute('aria-pressed',String(!!v.showComments));
-  icon(tools,'map-pin-plus','Kommentar platzieren',()=>v.beginPlacement('comment'));
+  icon(tools,'map-pin-plus',uiText('Kommentar platzieren'),()=>v.beginPlacement('comment'));
   const box=el(body,'div','composer');
-  el(box,'strong','contextname',selected?name(selected):point?'Position auf der Karte':m.name);
+  el(box,'strong','contextname',selected?name(selected):point?uiText('Position auf der Karte'):m.name);
   const drafts=v.commentDrafts??=new Map();
   const key=JSON.stringify([m.id,selected?.id||location(point)]);
-  const author=el(box,'input','labfield');author.placeholder='Dein Anzeigename';author.maxLength=80;
-  author.setAttribute('aria-label','Dein Anzeigename');
+  const author=el(box,'input','labfield');author.placeholder=uiText('Dein Anzeigename');author.maxLength=80;
+  author.setAttribute('aria-label',uiText('Dein Anzeigename'));
   author.value=v.commentAuthor??v.app.loadLocalStorage('konzeptkarten:author')??'';
   author.oninput=()=>v.commentAuthor=author.value;
-  const text=el(box,'textarea','commenttext');text.placeholder='Kommentar schreiben …';text.maxLength=4000;
-  text.setAttribute('aria-label','Kommentar schreiben');text.value=drafts.get(key)||'';
+  const text=el(box,'textarea','commenttext');text.placeholder=uiText('Kommentar schreiben …');text.maxLength=4000;
+  text.setAttribute('aria-label',uiText('Kommentar schreiben'));text.value=drafts.get(key)||'';
   text.oninput=()=>text.value?drafts.set(key,text.value):drafts.delete(key);
   const submit=()=>{
     if(!author.value.trim()){author.focus();return}
@@ -167,25 +168,25 @@ function render(v,body,api){
   };
   const submitRow=el(box,'div','submitrow');
   el(submitRow,'small',null,'⌘ / Ctrl + Enter');
-  btn(submitRow,'Kommentieren',submit,'Kommentieren · ⌘ Enter').classList.add('mod-cta');
+  btn(submitRow,uiText('Kommentieren'),submit,uiText('Kommentieren · ⌘ Enter')).classList.add('mod-cta');
   const filters=el(body,'div','labribbon');
-  btn(filters,v.onlyThreads?'Alle Kommentare':'Nur Auswahl',()=>{v.onlyThreads=!v.onlyThreads;v.inspector()}).disabled=!selected&&!point&&!v.onlyThreads;
-  btn(filters,v.completed?'Offene':'Erledigte',()=>{v.completed=!v.completed;v.inspector()});
+  btn(filters,v.onlyThreads?uiText('Alle Kommentare'):uiText('Nur Auswahl'),()=>{v.onlyThreads=!v.onlyThreads;v.inspector()}).disabled=!selected&&!point&&!v.onlyThreads;
+  btn(filters,v.completed?uiText('Offene'):uiText('Erledigte'),()=>{v.completed=!v.completed;v.inspector()});
   const filtered=all.filter(c=>!!c.done===!!v.completed&&(!v.onlyThreads||(selected?c.anchor===selected.id:point?location(point)===location(c.point):true)));
-  if(!filtered.length)el(body,'p','labhelp','Keine passenden Kommentare.');
+  if(!filtered.length)el(body,'p','labhelp',uiText('Keine passenden Kommentare.'));
   for(const c of filtered.sort((a,b)=>threads.activity(b)-threads.activity(a))){
     const card=el(body,'div','versionitem'),target=targets.get(c.anchor);
     card.dataset.thread=c.id;
     card.classList.toggle('kk-threadfocus',c.id===v.threadId);
-    el(card,'strong',null,(c.guest?'Gast · ':'')+c.author);
-    el(card,'small',null,fmt(c.at)+' · '+(c.anchor&&!target?'Objekt entfernt':c.point?'Position auf der Karte':name(target)));
+    el(card,'strong',null,(c.guest?uiText('Gast · '):'')+c.author);
+    el(card,'small',null,fmt(c.at)+' · '+(c.anchor&&!target?uiText('Objekt entfernt'):c.point?uiText('Position auf der Karte'):name(target)));
     el(card,'div','commentbody',c.text);
     const actions=threads.renderThread(v,card,c,api,fmt,author);
-    if(target||c.point)icon(actions,'locate','Auf Karte zeigen',()=>v.openThread(c,true));
-    icon(actions,'bell','Erinnerung setzen',()=>remind(v,c.id,api));
-    icon(actions,c.done?'rotate-ccw':'check',c.done?'Wieder öffnen':'Kommentar erledigen',()=>{v.remember();c.done=!c.done;v.save()});
-    icon(actions,'trash-2',c.replies?.length?'Verlauf löschen':'Kommentar löschen',()=>{
-      if(c.replies?.length&&!card.ownerDocument.defaultView.confirm('Kommentar mit '+threads.count(c)+' löschen?'))return;
+    if(target||c.point)icon(actions,'locate',uiText('Auf Karte zeigen'),()=>v.openThread(c,true));
+    icon(actions,'bell',uiText('Erinnerung setzen'),()=>remind(v,c.id,api));
+    icon(actions,c.done?'rotate-ccw':'check',c.done?uiText('Wieder öffnen'):uiText('Kommentar erledigen'),()=>{v.remember();c.done=!c.done;v.save()});
+    icon(actions,'trash-2',c.replies?.length?uiText('Verlauf löschen'):uiText('Kommentar löschen'),()=>{
+      if(c.replies?.length&&!card.ownerDocument.defaultView.confirm(uiText('Kommentar mit ')+threads.count(c)+' löschen?'))return;
       if(!card.isConnected||m!==v.m||!m.comments.includes(c))return;
       v.remember();m.comments=all.filter(n=>n!==c);
       if(m.reminders)m.reminders=m.reminders.filter(n=>n.anchor!==c.id);v.save()

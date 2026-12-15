@@ -1,4 +1,5 @@
 'use strict';
+const {uiText}=require('./locale');
 const {hashBytes}=require('./merge');
 function usage(v,mediaPath){
   const files=v.app.vault.getFiles().filter(f=>mediaPath(f.path));
@@ -42,15 +43,15 @@ function show(v,{mediaPath,title,el,body,row,help,btn}){
         for(const {map,n} of nodes)row('locate',title(n),()=>v.goToMap(map,n.id),map.name,list)
       }
       offset+=40;
-      if(rows.length>offset){const more=btn(list,'Weitere Bilder',()=>{more.remove();page()})}
+      if(rows.length>offset){const more=btn(list,uiText('Weitere Bilder'),()=>{more.remove();page()})}
     }
     page()
   }
   const all=()=>{run++;draw(rows,rows.length+' Bilder im Vault')};
-  btn(bar,'Alle',all);
-  btn(bar,'Ohne Verweis',()=>{run++;draw(rows.filter(r=>!r.nodes.length&&!r.refs&&!r.history),'Kein bekannter Verweis')});
-  btn(bar,'Identische Bilder',async()=>{
-    const token=++run;list.textContent='Vergleiche Bilddateien lokal …';
+  btn(bar,uiText('Alle'),all);
+  btn(bar,uiText('Ohne Verweis'),()=>{run++;draw(rows.filter(r=>!r.nodes.length&&!r.refs&&!r.history),uiText('Kein bekannter Verweis'))});
+  btn(bar,uiText('Identische Bilder'),async()=>{
+    const token=++run;list.textContent=uiText('Vergleiche Bilddateien lokal …');
     const result=await identical(rows,v.app.vault,()=>token===run&&list.isConnected);
     if(result&&token===run)draw(result.groups.flat(),result.groups.length+' Gruppen gleicher Dateien · '+result.skipped+' übersprungen (über 32 MB oder nicht lesbar)')
   });

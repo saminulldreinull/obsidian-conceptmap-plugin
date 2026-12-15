@@ -1,4 +1,5 @@
 'use strict';
+const {uiText}=require('./locale');
 // Read-only comparison. Match persistent IDs, never titles or array positions.
 const groups={comments:'Kommentar',reminders:'Erinnerung',nodes:'Knoten',edges:'Verbindung',pins:'Haftnotiz',notes:'Note',frames:'Frame',shots:'Ansicht'};
 const fields={replies:'Antworten',author:'Name',done:'Erledigt',due:'Fällig',name:'Name',alias:'Titel',label:'Beschriftung',body:'Text',text:'Text',title:'Titel',path:'Seite',image:'Bild',
@@ -17,7 +18,7 @@ function differences(a,b,{title,noteText,styleFor}){
       names.set(e.id,(names.get(e.a)||'…')+(arrow||' → ')+(names.get(e.b)||'…'))
     }
     for(const k of ['pins','frames','shots','notes'])for(const o of m[k]||[])
-      names.set(o.id,o.name||o.text||o.title||names.get(o.anchor)||groups[k]);
+      names.set(o.id,o.name||o.text||o.title||names.get(o.anchor)||uiText(groups[k]));
     return names
   };
   const left=names(a),right=names(b);
@@ -29,22 +30,22 @@ function differences(a,b,{title,noteText,styleFor}){
     if(k==='replies')return v.map(r=>r.author+' · '+r.text).join('\n')||'–';
     if(k==='body')return noteText(v,true);
     if(k==='ends')return ({both:'↔ Beide',start:'← Anfang',end:'→ Ende',none:'— Ohne Spitze'})[v]||v;
-    if(k==='dash')return ({solid:'Durchgezogen',dash:'Gestrichelt',dot:'Gepunktet'})[v]||v;
+    if(k==='dash')return ({solid:uiText('Durchgezogen'),dash:uiText('Gestrichelt'),dot:uiText('Gepunktet')})[v]||v;
     if(k==='startPort'||k==='endPort'){
-      const side=({left:'Links',right:'Rechts',top:'Oben',bottom:'Unten'})[v.side];
+      const side=({left:uiText('Links'),right:uiText('Rechts'),top:uiText('Oben'),bottom:uiText('Unten')})[v.side];
       if(side&&Number.isFinite(v.t))return side+' · '+Math.round(v.t*100)+' %'
     }
     if(k==='keys')return v.map(id=>map.get(id)||'…').join(', ');
     if(['parent','anchor','a','b'].includes(k))return map.get(v)||'unbekannt';
-    if(typeof v==='boolean')return v?'Ja':'Nein';
+    if(typeof v==='boolean')return v?uiText('Ja'):uiText('Nein');
     if(typeof v==='object')return JSON.stringify(v);
     return String(v)
   };
   function compare(type,id,l,r){
-    const name=type==='map'?'Karte':groups[type]+' · '+(right.get(id)||left.get(id)||'');
+    const name=type==='map'?uiText('Karte'):uiText(groups[type])+' · '+(right.get(id)||left.get(id)||'');
     const changes=[];
     if(!l||!r){
-      const o=l||r,caption=o.label||o.text||o.title||(o.body&&noteText(o.body))||o.name||left.get(id)||right.get(id)||'Vorhanden';
+      const o=l||r,caption=o.label||o.text||o.title||(o.body&&noteText(o.body))||o.name||left.get(id)||right.get(id)||uiText('Vorhanden');
       changes.push([l?'Nur links':'Nur rechts',l?caption:'–',r?caption:'–'])
     }else{
       const changed=[...unique(Object.keys(l),Object.keys(r))].filter(k=>!(type==='map'&&Object.hasOwn(groups,k))&&!equal(l[k],r[k]));
@@ -54,10 +55,10 @@ function differences(a,b,{title,noteText,styleFor}){
         if(k==='style'&&l.style&&r.style){
           for(const prop of unique(Object.keys(l.style),Object.keys(r.style))){
             if(equal(l.style[prop],r.style[prop]))continue;
-            const label=({bg:'Fläche',fg:'Schriftfarbe',border:'Linie',dash:'Strich',ends:'Pfeilrichtung',width:'Breite',size:'Schriftgröße',span:'Breite',bold:'Fett',italic:'Kursiv',align:'Ausrichtung'})[prop]||prop;
+            const label=({bg:uiText('Fläche'),fg:uiText('Schriftfarbe'),border:uiText('Linie'),dash:uiText('Strich'),ends:uiText('Pfeilrichtung'),width:uiText('Breite'),size:uiText('Schriftgröße'),span:uiText('Breite'),bold:uiText('Fett'),italic:uiText('Kursiv'),align:uiText('Ausrichtung')})[prop]||prop;
             changes.push([label,describe(l.style,prop,left),describe(r.style,prop,right)])
           }
-        }else changes.push([k==='position'?'Position':k==='at'&&type==='comments'?'Zeitpunkt':fields[k]||k,x===y?'Abweichend · '+x:x,y])
+        }else changes.push([k==='position'?'Position':k==='at'&&type==='comments'?'Zeitpunkt':uiText(fields[k])||k,x===y?'Abweichend · '+x:x,y])
       }
     }
     if(changes.length)rows.push({id:type==='notes'?(r||l).anchor:id,type,name,changes})
@@ -68,7 +69,7 @@ function differences(a,b,{title,noteText,styleFor}){
     const l=index(a),r=index(b);
     for(const id of unique(l.keys(),r.keys()))compare(k,id,l.get(id),r.get(id));
     const common=[...l.keys()].filter(id=>r.has(id));
-    if(!equal(common,[...r.keys()].filter(id=>l.has(id))))rows.push({type:k,name:groups[k]+' · Reihenfolge',
+    if(!equal(common,[...r.keys()].filter(id=>l.has(id))))rows.push({type:k,name:uiText(groups[k])+' · Reihenfolge',
       changes:[['Reihenfolge',common.map(id=>left.get(id)).join(', '),[...r.keys()].filter(id=>l.has(id)).map(id=>right.get(id)).join(', ')]]})
   }
   return rows
@@ -88,7 +89,7 @@ function diagram(map,{paths,styleFor,pinPos}){
 function show(app,left,right,labels,api,action){
   const {Modal,el,svg,btn,tipAngles}=api;
   const modal=new Modal(app),root=modal.contentEl;
-  modal.setTitle('Karten vergleichen');root.classList.add('kk-compare');
+  modal.setTitle(uiText('Karten vergleichen'));root.classList.add('kk-compare');
   const rows=differences(left,right,api),marks=new Set(rows.map(r=>r.id));
   const pair=[diagram(left,api),diagram(right,api)];
   // Use one world-to-screen scale so movement stays visible between versions.
@@ -117,10 +118,10 @@ function show(app,left,right,labels,api,action){
     }
     for(const r of shapes)draw(r.id,'rect',{x:r.x,y:r.y,width:r.w,height:r.h,rx:9,class:r.frame?'kk-footprint':r.pin?'kk-paperpin':'kk-block'})
   }
-  el(root,'small','comparehint',rows.length?'Abweichungen sind farbig markiert. Bewege den Zeiger über einen Eintrag, um ihn zu finden.':'Beide Karten haben denselben Inhalt.');
+  el(root,'small','comparehint',rows.length?uiText('Abweichungen sind farbig markiert. Bewege den Zeiger über einen Eintrag, um ihn zu finden.'):uiText('Beide Karten haben denselben Inhalt.'));
   const list=el(root,'div','comparelist');
   let offset=0;
-  const more=btn(root,'Weitere Unterschiede',render);
+  const more=btn(root,uiText('Weitere Unterschiede'),render);
   function render(){
     for(const row of rows.slice(offset,offset+50)){
       const item=el(list,'div','comparediff');item.tabIndex=0;
@@ -145,7 +146,7 @@ function show(app,left,right,labels,api,action){
   if(action){
     el(root,'p',null,action.detail);
     const status=el(root,'div','storageproblem');status.setAttribute('role','status');
-    const keep=btn(root,action.label||'Beide behalten',async()=>{
+    const keep=btn(root,action.label||uiText('Beide behalten'),async()=>{
       keep.disabled=true;
       try{await action.run();modal.close()}
       catch(e){status.textContent=e.message;keep.disabled=false}

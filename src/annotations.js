@@ -1,4 +1,5 @@
 'use strict';
+const {uiText}=require('./locale');
 // World coordinates anchor the discussion. Keep hit areas and text at screen
 // size, independent of zoom, and outside the printable map.
 const threads=require('./threads');
@@ -31,7 +32,7 @@ function rebuild(v,{el,iconButton}){
     const c=list[0],p=position(v,c);
     if(!p)continue;
     const group=el(layer,'div','bubble');
-    const label='Kommentare anzeigen · '+list.length+' · '+c.author;
+    const label=uiText('Kommentare anzeigen · ')+list.length+' · '+c.author;
     const open=()=>v.openThread(c);
     const badge=iconButton(group,'message-circle',label,open,label,true);
     // Obsidian turns aria-label into a second tooltip. Supply the same

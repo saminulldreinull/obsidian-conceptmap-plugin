@@ -1,0 +1,133 @@
+'use strict';
+const {uiText}=require('./locale');
+const type='konzeptkarten-browser';
+const normalize=value=>value.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replaceAll('ß','ss').trim();
+
+function registerSidebar(plugin,{ItemView,setIcon,Platform,Notice},actions){
+ const workspace=plugin.app.workspace;
+ if(!workspace.getLeftLeaf||!ItemView)return;
+ const {prefs,change}=plugin.preferences;
+ const leaves=()=>workspace.getLeavesOfType(type);
+ const signature=()=>JSON.stringify([plugin.data.active,prefs.favorites,plugin.data.maps.map(m=>[m.id,m.name,m.nodes.length,m.edges.length])]);
+ const make=(parent,tag,css,text)=>{
+  const e=parent.ownerDocument.createElement(tag);
+  e.className=css;if(text!=null)e.textContent=text;parent.appendChild(e);return e
+ };
+ const icon=(parent,name)=>{
+  const el=make(parent,'span','kk-browser-icon');
+  el.setAttribute('aria-hidden','true');setIcon?.(el,name);return el
+ };
+ const button=(parent,name,label,action)=>{
+  const b=make(parent,'button','clickable-icon');
+  b.type='button';b.title=label;b.setAttribute('aria-label',label);
+  icon(b,name);b.onclick=action;return b
+ };
+ class Browser extends ItemView{
+  getViewType(){return type}
+  getDisplayText(){return uiText('Kartenübersicht')}
+  getIcon(){return 'workflow'}
+  async onOpen(){this.build()}
+  build(){
+   const root=this.contentEl,query=this.filter?.value||'';
+   root.replaceChildren();root.classList.add('kk-browser');
+   const header=make(root,'div','kk-browser-head');
+   make(header,'strong','kk-browser-heading',uiText('Konzeptkarten'));
+   button(header,'arrow-right-left',uiText('Import & Export'),actions.transfer);
+   button(header,'plus',uiText('Neue Karte'),actions.create);
+   this.filter=make(root,'input','kk-browser-search');
+   this.filter.type='search';this.filter.value=query;
+   this.filter.placeholder=uiText('Karten filtern …');
+   this.filter.setAttribute('aria-label',this.filter.placeholder);
+   this.list=make(root,'div','kk-browser-list');
+   this.list.setAttribute('role','navigation');this.list.setAttribute('aria-label',this.getDisplayText());
+   this.filter.oninput=()=>this.render();
+   this.filter.onkeydown=e=>{
+    if(e.isComposing)return;
+    if(e.key==='Escape'&&this.filter.value){this.filter.value='';this.render()}
+    else if(e.key==='ArrowDown')this.list.querySelector('.kk-browser-map')?.focus();
+    else if(e.key==='Enter')this.list.querySelector('.kk-browser-map')?.click();
+    else return;
+    e.preventDefault();e.stopPropagation()
+   };
+   this.list.onkeydown=e=>{
+    const i=['ArrowDown','ArrowUp','Home','End'].indexOf(e.key);
+    if(i===-1&&e.key!=='Escape')return;
+    e.preventDefault();e.stopPropagation();
+    if(e.key==='Escape'){this.filter.focus();return}
+    const rows=[...this.list.querySelectorAll('.kk-browser-map')];
+    const at=rows.indexOf(e.target.closest('.kk-browser-row')?.firstElementChild);
+    rows[[Math.min(at+1,rows.length-1),Math.max(0,at-1),0,rows.length-1][i]]?.focus()
+   };
+   const footer=make(root,'div','kk-browser-footer');
+   const search=button(footer,'search',uiText('Karten durchsuchen'),actions.search);
+   make(search,'span','',uiText('Karten durchsuchen'));
+   this.render()
+  }
+  render(stamp=signature()){
+   this.stamp=stamp;
+   const list=this.list,scroll=list.scrollTop,selected=list.ownerDocument.activeElement;
+   const focusId=selected?.closest('.kk-browser-row')?.dataset.mapId,star=selected?.classList.contains('kk-browser-star');
+   const query=normalize(this.filter.value),favorites=new Set(prefs.favorites);
+   const maps=plugin.data.maps.filter(m=>normalize(m.name).includes(query));
+   list.replaceChildren();
+   if(!maps.length)make(list,'p','kk-browser-none',uiText('Keine passende Karte'));
+   let focus;
+   for(const pinned of [true,false]){
+    const group=maps.filter(m=>favorites.has(m.id)===pinned);
+    if(!group.length)continue;
+    make(list,'div','kk-browser-group',uiText(pinned?'Favoriten':'Karten'));
+    for(const m of group){
+     const row=make(list,'div','kk-browser-row');
+     row.dataset.mapId=m.id;
+     const active=m.id===plugin.data.active;
+     row.classList.toggle('is-active',active);
+     const open=make(row,'button','kk-browser-map');
+     open.type='button';open.title=m.name;
+     if(active)open.setAttribute('aria-current','page');
+     icon(open,'workflow');
+     const text=make(open,'span','kk-browser-text');
+     make(text,'span','kk-browser-name',m.name);
+     make(text,'small','',m.nodes.length+' '+uiText(m.nodes.length===1?'Knoten':'Knoten (Plural)')+' · '+m.edges.length+' '+uiText(m.edges.length===1?'Verbindung':'Verbindungen'));
+     open.onclick=async()=>{
+      if(await actions.visit(m.id)&&Platform?.isMobile)workspace.leftSplit?.collapse?.()
+     };
+     const label=uiText(pinned?'Aus Favoriten entfernen':'Zu Favoriten hinzufügen');
+     const pin=button(row,'star',label+' · '+m.name,()=>{
+      const next=prefs.favorites.filter(k=>k!==m.id);
+      if(!pinned)next.push(m.id);
+      change('favorites',next)
+     });
+     pin.classList.add('kk-browser-star');
+     pin.setAttribute('aria-pressed',String(pinned));
+     if(focusId===m.id)focus=star?pin:open
+    }
+   }
+   list.scrollTop=scroll;focus?.focus({preventScroll:true})
+  }
+ }
+ plugin.registerView(type,leaf=>new Browser(leaf));
+ let opening;
+ async function open(){
+  let leaf=leaves()[0];
+  if(!leaf){
+   leaf=workspace.getLeftLeaf(false);
+   if(!leaf){new Notice(uiText('Seitenleiste nicht verfügbar.'));return}
+   await leaf.setViewState({type,active:true})
+  }
+  await workspace.revealLeaf(leaf)
+ }
+ return {
+  show:()=>opening??=open().finally(()=>{opening=null}),
+  close:()=>leaves().forEach(l=>l.detach()),
+  refresh(rebuild=false){
+   let stamp;
+   for(const leaf of leaves()){
+    const v=leaf.view;
+    if(!(v instanceof Browser)||!v.list)continue;
+    if(rebuild)v.build();
+    else if(v.stamp!==(stamp??=signature()))v.render(stamp)
+   }
+  }
+ }
+}
+module.exports={registerSidebar,type};

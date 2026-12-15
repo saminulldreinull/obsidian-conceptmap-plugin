@@ -1,12 +1,13 @@
 'use strict';
+const {uiText}=require('./locale');
 function preview(v,map,root,{el,svg,title,styleFor,paths}){
-  const scene=svg(root,'svg',{class:'kk-portalmap',role:'group','aria-label':'Vorschau '+map.name});
+  const scene=svg(root,'svg',{class:'kk-portalmap',role:'group','aria-label':uiText('Vorschau ')+map.name});
   const rect=new Map(map.nodes.map(n=>[n.id,{x:n.x,y:n.y,w:styleFor(map,n).span,h:68}]));
-  if(!rect.size){scene.remove();el(root,'p','labhelp','Die Detailkarte ist noch leer.');return}
+  if(!rect.size){scene.remove();el(root,'p','labhelp',uiText('Die Detailkarte ist noch leer.'));return}
   const boxes=[...rect.values()],x=Math.min(...boxes.map(r=>r.x)),y=Math.min(...boxes.map(r=>r.y));
   scene.setAttribute('viewBox',[x-20,y-25,Math.max(...boxes.map(r=>r.x+r.w))-x+40,Math.max(...boxes.map(r=>r.y+r.h))-y+50].join(' '));
   for(const c of paths(map,rect).values())svg(scene,'path',{d:c.path,stroke:'currentColor',opacity:.6,fill:'none','stroke-width':3});
-  const search=el(root,'input','labfield');search.type='search';search.placeholder='In Detailkarte springen …';search.setAttribute('aria-label',search.placeholder);
+  const search=el(root,'input','labfield');search.type='search';search.placeholder=uiText('In Detailkarte springen …');search.setAttribute('aria-label',search.placeholder);
   const hits=el(root,'div');
   const visit=n=>{if(v.p.data.maps.includes(map))v.goToMap(map,n.id)};
   const controls=[];

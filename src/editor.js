@@ -1,9 +1,11 @@
 'use strict';
+const {uiText}=require('./locale');
 const {Plugin, ItemView, FuzzySuggestModal, Modal, Notice, TFile, setIcon, Scope} = require('obsidian');
 const {PageMirror}=require('./pages');
 const gridMenu=require('./grid');
 const strips=require('./strips');
 const registerNavigation=require('./navigation');
+const preferences=require('./preferences');
 const drafts=require('./drafts');
 const comparison=require('./compare');
 const reconciliation=require('./merge');
@@ -252,7 +254,8 @@ function choiceGroup(parent,key,label,value,select,compact=false,choices=samples
   const list=el(parent,'div','samplegroup');list.dataset.kind=key;
   list.setAttribute('role','group');list.setAttribute('aria-label',label);
   list.classList.toggle('kk-miniopts',compact);
-  for(const [v,name] of choices){
+  for(const [v,caption] of choices){
+    const name=uiText(caption);
     const b=btn(list,'',()=>select(v),name);b.classList.add('kk-samplebutton');
     b.dataset.value=String(v);b.setAttribute('aria-label',name);b.setAttribute('aria-pressed',String(value===v));
     swatchIcon(b,key,v);
@@ -263,7 +266,7 @@ function choiceGroup(parent,key,label,value,select,compact=false,choices=samples
 function toolSample(b,key,value){
   b.replaceChildren();b.classList.add('kk-sampletool');swatchIcon(b,key,value);
   const title=samples[key]?.find(([v])=>v===value)?.[1];
-  if(title)b.title=b.getAttribute('aria-label')+' · '+title
+  if(title)b.title=b.getAttribute('aria-label')+' · '+uiText(title)
 }
 function miniStyle(parent,s,k){
   const w=el(parent,'span','stylethumb');w.setAttribute('aria-hidden','true');
@@ -301,7 +304,7 @@ function actionRow(b,text){
   const [icon,key]=data;
   b.classList.add('kk-actionrow');b.replaceChildren();
   const i=el(b,'span','icon');i.setAttribute('aria-hidden','true');if(setIcon)setIcon(i,icon);
-  const caption=text.split(' · ')[0];el(b,'span','actionname',caption);
+  const caption=uiText(text.split(' · ')[0]);el(b,'span','actionname',caption);
   b.setAttribute('aria-label',caption);
   if(key){const k=el(b,'kbd',null,key);k.setAttribute('aria-hidden','true')}
   if(['Kind hinzufügen','Formatvorlagen','Aus Karte entfernen','Kurve zurücksetzen'].includes(text))b.classList.add('kk-newblock');
@@ -344,13 +347,13 @@ function rasterType(buffer){
   throw Error('Bitte PNG, JPEG, GIF, WebP oder AVIF verwenden.')
 }
 class ImagePicker extends FuzzySuggestModal {
-  constructor(app,callback){super(app);this.callback=callback;this.setPlaceholder('Bild im Vault suchen …')}
+  constructor(app,callback){super(app);this.callback=callback;this.setPlaceholder(uiText('Bild im Vault suchen …'))}
   getItems(){return this.app.vault.getFiles().filter(f=>mediaPath(f.path))}
   getItemText(f){return f.path}
   onChooseItem(f){this.callback(f)}
 }
 class Picker extends FuzzySuggestModal {
-  constructor(app,callback){super(app);this.callback=callback;this.setPlaceholder('Vorhandene Markdown-Notiz suchen …')}
+  constructor(app,callback){super(app);this.callback=callback;this.setPlaceholder(uiText('Vorhandene Markdown-Notiz suchen …'))}
   getItems(){return this.app.vault.getMarkdownFiles()}
   getItemText(f){return f.path}
   onChooseItem(f){this.callback(f)}
@@ -358,7 +361,7 @@ class Picker extends FuzzySuggestModal {
 class Publish extends Modal {
   constructor(view){super(view.app);this.v=view}
   async onOpen(){
-    const area=this.contentEl;this.setTitle('Beziehungen in Notizen ergänzen');
+    const area=this.contentEl;this.setTitle(uiText('Beziehungen in Notizen ergänzen'));
     el(area,'p',null,'Diese Zeilen werden am Ende der jeweiligen Markdown-Datei angefügt. Bereits vorhandene Zeilen bleiben erhalten, auch wenn du später eine Beziehung in der Karte entfernst.');
     const changes=[];
     try {
@@ -368,7 +371,7 @@ class Publish extends Modal {
         changes.push({f,before,diff,path:f.path});el(area,'strong',null,f.path);el(area,'pre','diff',diff.join('\n'));
       }
     }catch(e){el(area,'p',null,e.message);return}
-    if(!changes.length){el(area,'p',null,'Keine neuen Verknüpfungen.');return}
+    if(!changes.length){el(area,'p',null,uiText('Keine neuen Verknüpfungen.'));return}
     const ok=btn(area,'In '+changes.length+' Notiz(en) ergänzen',async()=>{
       ok.disabled=true;let done=0;
       try{
@@ -378,10 +381,10 @@ class Publish extends Modal {
             return body+'\n\n'+c.diff.join('\n')+'\n';
           });done++;
         }
-        new Notice('Links ergänzt.'); this.close()
+        new Notice(uiText('Links ergänzt.')); this.close()
       }catch(e){new Notice(done+' Dateien geändert. '+e.message)}
     });ok.classList.add('mod-cta');
-    btn(area,'Abbrechen',()=>this.close());
+    btn(area,uiText('Abbrechen'),()=>this.close());
   }
   onClose(){this.v.focus()}
 }
@@ -624,7 +627,7 @@ class MapView extends ClipboardView {
     if(this.naming||this.tracking||this.playback)return;
     const r=g.area,a=this.area;
     const input=el(a,'input','areatitle');
-    input.type='text';input.maxLength=110;input.value=g.name;input.setAttribute('aria-label','Name des Frames');
+    input.type='text';input.maxLength=110;input.value=g.name;input.setAttribute('aria-label',uiText('Name des Frames'));
     input.style.left=clamp(this.ox+r.x*this.z+5,4,Math.max(4,a.clientWidth-249))+'px';
     input.style.top=clamp(this.oy+r.y*this.z+4,4,Math.max(4,a.clientHeight-44))+'px';
     this.naming=true;
@@ -710,15 +713,15 @@ class MapView extends ClipboardView {
     frame.classList.toggle('kk-currentframe',active);
     const head=el(frame,'div','framehead');
     head.onpointerdown=e=>e.stopPropagation();
-    const title=btn(head,g.name,e=>{if(e.detail===0)this.visitFrame(g)},'Ziehen mit Inhalt · ⌥ nur Frame · Doppelklick zum Benennen');
+    const title=btn(head,g.name,e=>{if(e.detail===0)this.visitFrame(g)},uiText('Ziehen mit Inhalt · ⌥ nur Frame · Doppelklick zum Benennen'));
     title.classList.add('kk-framecaption');title.onpointerdown=e=>this.frameGesture(e,g);
     if(!active)return;
-    iconButton(head,'copy-plus','Frame mit Inhalt duplizieren · ⌘ D',()=>this.duplicateSelection(),null,true);
-    iconButton(head,'pencil','Frame umbenennen',()=>this.nameArea(g),null,true);
-    iconButton(head,'scan','Frame einpassen',()=>this.visitFrame(g),null,true);
+    iconButton(head,'copy-plus',uiText('Frame mit Inhalt duplizieren · ⌘ D'),()=>this.duplicateSelection(),null,true);
+    iconButton(head,'pencil',uiText('Frame umbenennen'),()=>this.nameArea(g),null,true);
+    iconButton(head,'scan',uiText('Frame einpassen'),()=>this.visitFrame(g),null,true);
     for(const dir of ['nw','ne','se','sw']){
       const grip=el(frame,'div','framegrip');grip.dataset.corner=dir;
-      grip.title='Frame skalieren';grip.onpointerdown=e=>this.frameGesture(e,g,dir)
+      grip.title=uiText('Frame skalieren');grip.onpointerdown=e=>this.frameGesture(e,g,dir)
     }
   }
   frameOfSelection(){
@@ -753,7 +756,7 @@ class MapView extends ClipboardView {
   foldGroup(g){
     if(this.tracking||this.busy||this.editing)return;
     const r=unionBox(g.keys.map(k=>this.rect.get(k)||this.pinRects.get(k)));
-    if(!g.closed&&!r){new Notice('Klappe zuerst den zugehörigen Ast auf.');return}
+    if(!g.closed&&!r){new Notice(uiText('Klappe zuerst den zugehörigen Ast auf.'));return}
     this.remember();if(!g.closed)g.bounds=r;g.closed=!g.closed;this.sel=null;this.save()
   }
   pickGroup(g,centerIt=false){
@@ -795,8 +798,8 @@ class MapView extends ClipboardView {
       if(g.area){this.drawAreaFrame(frame,g);continue}
       frame.classList.toggle('kk-folded',!!g.closed);
       const head=el(frame,'div','framehead');
-      iconButton(head,g.closed?'chevron-right':'chevron-down',g.closed?'Frame aufklappen':'Frame einklappen',()=>this.foldGroup(g),null,true);
-      const title=btn(head,g.name,ev=>{if(ev.detail===0||g.closed)this.pickGroup(g)},'Frame auswählen oder ziehen');
+      iconButton(head,g.closed?'chevron-right':'chevron-down',g.closed?uiText('Frame aufklappen'):uiText('Frame einklappen'),()=>this.foldGroup(g),null,true);
+      const title=btn(head,g.name,ev=>{if(ev.detail===0||g.closed)this.pickGroup(g)},uiText('Frame auswählen oder ziehen'));
       title.classList.add('kk-framecaption');
       title.onpointerdown=e=>{
         if(e.button!==0||g.closed||this.hand||this.tracking||this.editing||this.binding||this.connect||this.pickSource)return;
@@ -891,7 +894,7 @@ class MapView extends ClipboardView {
   showPortal(box,n){
     const map=n.linkedMap&&this.p.data.maps.find(m=>m.id===n.linkedMap);
     if(!map||this.playback||this.editing||this.hand||this.connect||this.pickSource||this.binding)return;
-    box.classList.add('kk-withportal');const go=iconButton(box,'arrow-up-right','Detailkarte öffnen',()=>this.goToMap(map),'Öffnen · '+map.name,true);
+    box.classList.add('kk-withportal');const go=iconButton(box,'arrow-up-right',uiText('Detailkarte öffnen'),()=>this.goToMap(map),uiText('Öffnen · ')+map.name,true);
     go.classList.add('kk-portal');go.onpointerdown=e=>{e.preventDefault();e.stopPropagation()};
     el(go,'span',null,map.name)
   }
@@ -1030,14 +1033,14 @@ class MapView extends ClipboardView {
     const opts=this.deckPrefs??={theme:surfaceFor.get(this.m)?.dark?'dark':'light',layout:'full',order:'path',color:true,folded:false,notes:false,motion:'soft',bounce:false};
     mode=mode||(this.m.shots?.length>1?'map':'cinema');
     let slides=this.slideList(mode,opts);
-    if(!slides.length&&mode==='recall'){new Notice('Verbinde zuerst zwei sichtbare Themen für eine Lernfrage.');return}
+    if(!slides.length&&mode==='recall'){new Notice(uiText('Verbinde zuerst zwei sichtbare Themen für eine Lernfrage.'));return}
     if(!slides.length&&mode!=='map'){mode='map';slides=this.slideList(mode,opts)}
-    if(!slides.length){new Notice('Erstelle zuerst einen Knoten oder eine Ansicht.');return}
+    if(!slides.length){new Notice(uiText('Erstelle zuerst einen Knoten oder eine Ansicht.'));return}
     const old=this.captureView(),show=this.playback={started:Date.now(),old,slides,mode,opts,from:this.panel,hand:this.hand,index:from,focus:this.spotlight};
     this.spotlight=null;this.world.inert=true;this.hand=false;this.connect=this.binding=null;this.pickSource=false;this.sel=null;this.panel=null;
     this.contentEl.classList.add('kk-playing');
     const d=show.screen=el(this.contentEl,'dialog','screen');
-    d.setAttribute('aria-label','Präsentation · '+this.m.name);
+    d.setAttribute('aria-label',uiText('Präsentation · ')+this.m.name);
     d.oncancel=e=>{e.preventDefault();this.deckEscape()};
     d.append(this.area);
     show.paper=el(d,'div','paper');
@@ -1090,10 +1093,10 @@ class MapView extends ClipboardView {
     a.replaceChildren();a.hidden=!which;this.focus();
     if(!which){this.playShot(show.index);return}
     const head=el(a,'div','deckhead');
-    el(head,'strong',null,which==='outline'?'Gliederung':'Präsentation');
-    iconButton(head,'x','Schließen',()=>this.deckDrawer(null),null,true);
+    el(head,'strong',null,which==='outline'?uiText('Gliederung'):uiText('Präsentation'));
+    iconButton(head,'x',uiText('Schließen'),()=>this.deckDrawer(null),null,true);
     if(which==='outline'){
-      const input=el(a,'input','outlineinput');input.type='search';input.placeholder='Thema suchen …';input.setAttribute('aria-label','Thema suchen');
+      const input=el(a,'input','outlineinput');input.type='search';input.placeholder=uiText('Thema suchen …');input.setAttribute('aria-label',uiText('Thema suchen'));
       const list=el(a,'div','outlinelist');
       const filter=()=>{
         list.replaceChildren();
@@ -1106,7 +1109,7 @@ class MapView extends ClipboardView {
           b.classList.toggle('kk-now',show.index===i);
           if(show.index===i)b.setAttribute('aria-current','step')
         });
-        if(!list.children.length)el(list,'p',null,'Keine Treffer')
+        if(!list.children.length)el(list,'p',null,uiText('Keine Treffer'))
       };
       input.oninput=filter;input.onkeydown=e=>{
         if(e.key==='Enter'||e.key==='ArrowDown'){e.preventDefault();e.stopPropagation();const b=list.querySelector('button');if(e.key==='Enter')b?.click();else b?.focus()}
@@ -1117,7 +1120,7 @@ class MapView extends ClipboardView {
     const change=(key,value)=>{
       const old=show.slides[show.index],mode=key==='mode'?value:show.mode;
       const slides=this.slideList(mode,{...opts,[key]:value});
-      if(!slides.length){new Notice('Keine sichtbaren Themen. Blende eingeklappte Äste ein.');return}
+      if(!slides.length){new Notice(uiText('Keine sichtbaren Themen. Blende eingeklappte Äste ein.'));return}
       opts[key]=value;show.mode=mode;show.slides=slides;
       const target=slides.findIndex(s=>s.question===old.question&&s.edge===old.edge&&s.keys[0]===old.keys[0]&&s.keys.length&&(!old.section||!s.section||s.section.key===old.section.key));
       this.rebuildDeck(target<0?Math.min(show.index,slides.length-1):target);
@@ -1134,19 +1137,20 @@ class MapView extends ClipboardView {
       const b=btn(a,name,()=>change(key,!opts[key]));b.classList.add('kk-deckswitch');b.setAttribute('role','switch');b.setAttribute('aria-checked',String(opts[key]));
       el(b,'span','switchtrack')
     };
-    heading('Modus · '+show.slides.length+' Schritte');
-    for(const [mode,icon,name,info] of deckModes){
+    heading(uiText('Modus · ')+show.slides.length+uiText(' Schritte'));
+    for(const [mode,icon,label,description] of deckModes){
+      const name=uiText(label),info=uiText(description);
       const b=iconButton(a,icon,name,()=>change('mode',mode),name,true);b.classList.add('kk-deckmode');
       const wrap=el(b,'span');el(wrap,'strong',null,name);el(wrap,'small',null,info);
       b.setAttribute('aria-pressed',String(mode===show.mode))
     }
-    heading('Darstellung');group('theme',[['dark','Dunkel'],['light','Hell']]);
-    toggle('color','Zweigfarben');if(!show.speaker)toggle('notes','Notes einblenden');else heading('Notes bleiben in der Regie');
-    heading('Übergänge');group('motion',[['off','Aus'],['soft','Sanft'],['quick','Schnell']]);
-    if(opts.motion!=='off')toggle('bounce','Nachfedern');
+    heading(uiText('Darstellung'));group('theme',[['dark',uiText('Dunkel')],['light',uiText('Hell')]]);
+    toggle('color',uiText('Zweigfarben'));if(!show.speaker)toggle('notes',uiText('Notes einblenden'));else heading(uiText('Notes bleiben in der Regie'));
+    heading(uiText('Übergänge'));group('motion',[['off',uiText('Aus')],['soft',uiText('Sanft')],['quick',uiText('Schnell')]]);
+    if(opts.motion!=='off')toggle('bounce',uiText('Nachfedern'));
     if(show.mode!=='map'||(!this.m.shots?.length&&!this.m.frames?.length)){
-      heading('Reihenfolge');group('order',[['path','Ast für Ast'],['level','Geschwister zuerst']]);
-      toggle('folded','Eingeklappte Äste zeigen')
+      heading(uiText('Reihenfolge'));group('order',[['path',uiText('Ast für Ast')],['level',uiText('Geschwister zuerst')]]);
+      toggle('folded',uiText('Eingeklappte Äste zeigen'))
     }
     this.playShot(show.index)
   }
@@ -1166,26 +1170,26 @@ class MapView extends ClipboardView {
     };
     top.replaceChildren();bottom.replaceChildren();
     const display=el(top,'div','deckcluster');
-    for(const [k,icon,name] of [['full','maximize','Vollansicht'],['split','columns-2','Geteilte Ansicht'],['pip','picture-in-picture-2','Bild im Bild']]){
+    for(const [k,icon,name] of [['full','maximize',uiText('Vollansicht')],['split','columns-2',uiText('Geteilte Ansicht')],['pip','picture-in-picture-2',uiText('Bild im Bild')]]){
       if(!wide&&k!=='full')continue;
       group(display,icon,name,()=>{opts.layout=k;this.playShot(index);this.focus()},layout===k)
     }
     if(recall)display.hidden=true;
     const right=el(top,'div','deckcluster');
     if(!require('obsidian').Platform?.isMobile)group(right,'monitor-play','Private Regie in separatem Fenster · nur das Präsentationsfenster teilen',()=>presenter.open(this,show,Notice));
-    group(right,'eye-off','Steuerung ausblenden',()=>{this.focus();screen.classList.add('kk-quiet')}).title='Steuerung ausblenden · B · Maus bewegen zum Anzeigen';
-    group(right,'settings-2','Präsentation einstellen',()=>this.deckDrawer(show.drawer==='settings'?null:'settings'),show.drawer==='settings');
-    const end=btn(right,'Beenden',()=>this.stopTour(),'Präsentation beenden · Esc');end.classList.add('kk-deckend');end.setAttribute('aria-label','Präsentation beenden');
+    group(right,'eye-off',uiText('Steuerung ausblenden'),()=>{this.focus();screen.classList.add('kk-quiet')}).title=uiText('Steuerung ausblenden · B · Maus bewegen zum Anzeigen');
+    group(right,'settings-2',uiText('Präsentation einstellen'),()=>this.deckDrawer(show.drawer==='settings'?null:'settings'),show.drawer==='settings');
+    const end=btn(right,uiText('Beenden'),()=>this.stopTour(),uiText('Präsentation beenden · Esc'));end.classList.add('kk-deckend');end.setAttribute('aria-label',uiText('Präsentation beenden'));
     el(bottom,'span',null,this.m.name);el(bottom,'span',null,shot.name);
-    show.status.textContent='Schritt '+(index+1)+' von '+slides.length+' · '+shot.name;
+    show.status.textContent=uiText('Schritt ')+(index+1)+uiText(' von ')+slides.length+' · '+shot.name;
     show.progress.style.width=((index+1)*100/slides.length)+'%';
     const bar=this.tourbar;bar.replaceChildren();
-    group(bar,'rotate-ccw','Neu starten',()=>this.playShot(0)).disabled=!index;
-    group(bar,'chevron-left','Vorherige Ansicht',()=>this.playShot(index-1)).disabled=!index;
+    group(bar,'rotate-ccw',uiText('Neu starten'),()=>this.playShot(0)).disabled=!index;
+    group(bar,'chevron-left',uiText('Vorherige Ansicht'),()=>this.playShot(index-1)).disabled=!index;
     el(bar,'span','slidecount',(index+1)+' / '+slides.length);
-    if(index===slides.length-1)group(bar,'check','Vortrag abschließen',()=>this.stopTour());
-    else group(bar,'chevron-right','Nächste Ansicht',()=>this.playShot(index+1));
-    group(bar,'list-tree','Gliederung',()=>this.deckDrawer(show.drawer==='outline'?null:'outline'),show.drawer==='outline');
+    if(index===slides.length-1)group(bar,'check',uiText('Vortrag abschließen'),()=>this.stopTour());
+    else group(bar,'chevron-right',uiText('Nächste Ansicht'),()=>this.playShot(index+1));
+    group(bar,'list-tree',uiText('Gliederung'),()=>this.deckDrawer(show.drawer==='outline'?null:'outline'),show.drawer==='outline');
     paper.replaceChildren();
     const scene=el(paper,'section','scene');
     const n=shot.topic,section=shot.section;
@@ -1194,11 +1198,11 @@ class MapView extends ClipboardView {
     const media=this.m.nodes.find(x=>x.id===shot.key&&x.image);
     if(recall){
       scene.classList.add('kk-recall');
-      el(scene,'div','chaptertag',(shot.question?'Frage ':'Auflösung ')+shot.number+' von '+slides.length/2);
+      el(scene,'div','chaptertag',(shot.question?uiText('Frage '):uiText('Auflösung '))+shot.number+uiText(' von ')+slides.length/2);
       el(scene,'h1',null,shot.source.title);
       el(scene,'div','relationship',shot.relation);
       if(shot.question){
-        const reveal=btn(scene,'Antwort aufdecken',()=>this.playShot(index+1),'Antwort aufdecken · Leertaste');
+        const reveal=btn(scene,uiText('Antwort aufdecken'),()=>this.playShot(index+1),uiText('Antwort aufdecken · Leertaste'));
         reveal.classList.add('kk-reveal')
       }else{
         el(scene,'div','answer',shot.topic.title);
@@ -1206,7 +1210,7 @@ class MapView extends ClipboardView {
         show.status.textContent+=' · '+shot.topic.title
       }
     }else if(map){
-      el(scene,'div','chaptertag','Ansicht '+(index+1));
+      el(scene,'div','chaptertag',uiText('Ansicht ')+(index+1));
       el(scene,'h1',null,shot.name);
       if(layout==='split')slides.forEach((s,i)=>{
         const b=btn(scene,s.name,()=>this.playShot(i));b.classList.toggle('kk-now',i===index)
@@ -1220,7 +1224,7 @@ class MapView extends ClipboardView {
         const s=slides[j];if(s.section?.key===shot.key&&s.idx>=0)children.push([s,j])
       }
       if(children.length&&!media){
-        const agenda=el(scene,'nav','agenda');agenda.setAttribute('aria-label','Überblick');
+        const agenda=el(scene,'nav','agenda');agenda.setAttribute('aria-label',uiText('Überblick'));
         for(const [s,j] of children.slice(0,5)){
           const b=btn(agenda,'',()=>this.playShot(j),s.name);
           b.style.setProperty('--item',s.color&&opts.color?s.color:'var(--branch)');
@@ -1231,7 +1235,7 @@ class MapView extends ClipboardView {
     }else{
       scene.classList.add('kk-pair');
       const left=el(scene,'div','topictitle');
-      el(left,'div','chaptertag','Thema '+(shot.idx+1)+' von '+shot.siblings.length);
+      el(left,'div','chaptertag',uiText('Thema ')+(shot.idx+1)+uiText(' von ')+shot.siblings.length);
       el(left,'h1',null,section.title);
       this.renderImage(left,media||this.m.nodes.find(x=>x.id===section.key&&x.image),true);
       const stack=el(scene,'div','branchlist');
@@ -1374,9 +1378,9 @@ class MapView extends ClipboardView {
     }
     Object.assign(s,next,{details,snapshot,draft:null,dirty:false,confirm:null,arrange:false,result:null,valid:true});
     s.refreshDrafts?.();
-    s.apply.disabled=true;s.apply.textContent='Speichern';s.cancel.textContent='Schließen';
+    s.apply.disabled=true;s.apply.textContent=uiText('Speichern');s.cancel.textContent=uiText('Schließen');
     s.layoutButton.setAttribute('aria-pressed','false');s.layoutButton.disabled=false;s.mode.disabled=false;
-    s.status(m.nodes.length+' Knoten · '+m.edges.length+' Verbindungen · lokal');
+    s.status(m.nodes.length+' Knoten · '+m.edges.length+uiText(' Verbindungen · lokal'));
   }
   beginLive(s){
     if(!s.live||this.model===s)return;
@@ -1409,7 +1413,7 @@ class MapView extends ClipboardView {
 
   keepDraft(){
     try{drafts.remember(this)}
-    catch{new Notice('Textentwurf konnte auf diesem Gerät nicht gesichert werden.',9000)}
+    catch{new Notice(uiText('Textentwurf konnte auf diesem Gerät nicht gesichert werden.'),9000)}
   }
   openModel(live=false,recovery=null){
     if(this.live){this.leaveModel();return}
@@ -1426,17 +1430,17 @@ class MapView extends ClipboardView {
     else this.contentEl.classList.add('kk-modeling');
     this.bar.inert=this.foot.inert=this.world.inert=true;
     const icon=(p,i,label,action)=>iconButton(p,i,label,action,label,true);
-    el(head,'strong',null,'Texteditor');
-    const mode=btn(head,live?'Live':'Entwurf',()=>{
+    el(head,'strong',null,uiText('Texteditor'));
+    const mode=btn(head,live?'Live':uiText('Entwurf'),()=>{
       if(session.saving||session.dirty||input.value!==session.text||session.arrange)return;
       this.leaveModel(true,true);this.openModel(!live)
-    },live?'Zur geschützten Vorschau wechseln':'Zum automatischen Speichern wechseln');
+    },live?uiText('Zur geschützten Vorschau wechseln'):uiText('Zum automatischen Speichern wechseln'));
     mode.classList.add('kk-livemode');mode.setAttribute('aria-pressed',String(live));
     session.mode=mode;
-    icon(head,'scan','Vorschau einpassen',()=>this.fit());
-    icon(head,'x','Texteditor schließen',()=>this.leaveModel());
+    icon(head,'scan',uiText('Vorschau einpassen'),()=>this.fit());
+    icon(head,'x',uiText('Texteditor schließen'),()=>this.leaveModel());
     const help=el(pane,'details','modelhelp');
-    el(help,'summary',null,'So schreibst du eine Karte');
+    el(help,'summary',null,uiText('So schreibst du eine Karte'));
     el(help,'p',null,'Ein Objekt pro Zeile. Kürzel verbinden die Einträge. Groß- und Kleinschreibung zählen.');
     const example='idee = Idee\nziel = Ziel\nweg: idee => ziel : führt zu\npin merker @weg = Prüfen';
     el(help,'pre',null,example);
@@ -1447,15 +1451,15 @@ class MapView extends ClipboardView {
     el(help,'p',null,'Die Kürzel bestehender Zeilen beibehalten. Veränderte Note-Texte werden als Klartext übernommen. Kommentare gelten für diese Sitzung.');
     el(help,'p',null,'Live speichert gültige Änderungen nach einer kurzen Pause, auch neue Markdown-Seiten. Für einen Versuch ohne Schreibzugriff zuerst auf „Live“ klicken und zum Entwurf wechseln.');
     const actions=el(pane,'div','modelactions');
-    const insert=btn(help,'Beispiel einfügen',()=>{
+    const insert=btn(help,uiText('Beispiel einfügen'),()=>{
       let i=1;
       while(new RegExp('\\b(?:idee|ziel|weg|merker)'+i+'\\b').test(input.value))i++;
       const sample=example.replace(/\b(idee|ziel|weg|merker)\b/g,'$1'+i).replace('= Idee','= Idee '+i).replace('= Ziel','= Ziel '+i);
       this.beginLive(session);input.value=input.value.trimEnd()+'\n\n'+sample+'\n';input.focus();input.setSelectionRange(input.value.length,input.value.length);
       input.scrollTop=input.scrollHeight;refresh()
     });
-    insert.title='Beispiel unten ergänzen';
-    btn(actions,'Zeilendetails',()=>{
+    insert.title=uiText('Beispiel unten ergänzen');
+    btn(actions,uiText('Zeilendetails'),()=>{
       this.beginLive(session);const cursor=input.selectionStart,line=input.value.slice(0,cursor).split('\n').length;
       refresh(true);if(!session.valid)return;
       const row=session.result.rows.find(r=>r.line===line);
@@ -1477,14 +1481,14 @@ class MapView extends ClipboardView {
       const start=input.value.lastIndexOf('\n',Math.max(0,cursor-1))+1;
       input.setRangeText(rendered,start,start+prev.length,'end');
       input.focus();input.setSelectionRange(start+prefix.length+1,start+prefix.length+1);refresh()
-    },'Position und gesetzte Stile für die aktuelle Zeile einfügen');
-    const layoutButton=btn(actions,'Anordnen',()=>{
+    },uiText('Position und gesetzte Stile für die aktuelle Zeile einfügen'));
+    const layoutButton=btn(actions,uiText('Anordnen'),()=>{
       if(!session.valid)return;
       this.beginLive(session);session.arrange=!session.arrange;
       layoutButton.setAttribute('aria-pressed',String(session.arrange));refresh()
-    },'Positionen für die gesamte Vorschau automatisch berechnen');
+    },uiText('Positionen für die gesamte Vorschau automatisch berechnen'));
     el(actions,'div','spacer');
-    const guide=icon(actions,'circle-help','Schreibhilfe',()=>{help.open=!help.open});
+    const guide=icon(actions,'circle-help',uiText('Schreibhilfe'),()=>{help.open=!help.open});
     help.ontoggle=()=>guide.setAttribute('aria-expanded',String(help.open));
     actions.after(help);
     layoutButton.setAttribute('aria-pressed','false');
@@ -1502,17 +1506,17 @@ class MapView extends ClipboardView {
       gutter.scrollTop=input.scrollTop
     };
     input.onscroll=()=>{gutter.scrollTop=input.scrollTop};
-    input.value=session.text;input.setAttribute('aria-label','Karte als Text');input.spellcheck=false;
+    input.value=session.text;input.setAttribute('aria-label',uiText('Karte als Text'));input.spellcheck=false;
     input.setAttribute('autocorrect','off');input.setAttribute('autocapitalize','off');input.wrap='off';
     const info=el(pane,'div','modelstatus');info.setAttribute('role','status');
     const foot=el(pane,'div','modelfoot');
-    const cancel=btn(foot,'Abbrechen',()=>this.leaveModel());
-    const apply=btn(foot,'Übernehmen',()=>this.applyModel(),'Übernehmen · ⌘ Enter');apply.classList.add('mod-cta');
+    const cancel=btn(foot,uiText('Abbrechen'),()=>this.leaveModel());
+    const apply=btn(foot,uiText('Übernehmen'),()=>this.applyModel(),uiText('Übernehmen · ⌘ Enter'));apply.classList.add('mod-cta');
     const status=(s,error=false)=>{
       numbers();info.textContent=s;info.classList.toggle('kk-invalid',error);
       const n=error&&Number(/^Zeile (\d+) ·/.exec(s)?.[1]);
       input.setAttribute('aria-invalid',String(!!n));
-      if(n)btn(info,'Zur Zeile',()=>{
+      if(n)btn(info,uiText('Zur Zeile'),()=>{
         const rows=input.value.split('\n');
         if(!rows[n-1]&&n>rows.length)return;
         const start=rows.slice(0,n-1).reduce((sum,line)=>sum+line.length+1,0);
@@ -1524,7 +1528,7 @@ class MapView extends ClipboardView {
     const refresh=(details=false)=>{
       win.clearTimeout(session.timer);win.clearTimeout(session.autoTimer);
       if(this.model!==session||session.saving)return;
-      session.valid=false;session.confirm=null;apply.textContent='Übernehmen';cancel.textContent='Abbrechen';
+      session.valid=false;session.confirm=null;apply.textContent=uiText('Übernehmen');cancel.textContent=uiText('Abbrechen');
       const last=session.draft;
       if(live&&!details&&session.ready&&input.value===session.text&&!session.arrange){
         this.resumeLive(session);return
@@ -1542,8 +1546,8 @@ class MapView extends ClipboardView {
         mode.disabled=changed;
         if(live&&changed){
           const pause=create.length?1250:260;
-          apply.textContent=removed.length?'Entfernen prüfen':'Jetzt speichern';
-          cancel.textContent='Zurücksetzen';
+          apply.textContent=removed.length?uiText('Entfernen prüfen'):uiText('Jetzt speichern');
+          cancel.textContent=uiText('Zurücksetzen');
           status(removed.length?removed.length+' Einträge entfernt · Bitte vor dem Speichern bestätigen.':
             create.length?'Live · '+create.length+' neue Markdown-Seite(n) nach der Eingabepause.':'Live · Speichere nach der Eingabepause …');
           if(!removed.length)session.autoTimer=win.setTimeout(()=>{
@@ -1551,7 +1555,7 @@ class MapView extends ClipboardView {
           },pause);
           return
         }
-        status('Vorschau · '+map.nodes.length+' Knoten · '+map.edges.length+' Verbindungen'+
+        status(uiText('Vorschau · ')+map.nodes.length+' Knoten · '+map.edges.length+' Verbindungen'+
           (create.length?' · '+create.length+' neue Markdown-Datei(en)':'')+
           (removed.length?' · '+removed.length+' aus Karte entfernen':'')+
           (changed?' · Noch nicht übernommen':''))
@@ -1589,14 +1593,14 @@ class MapView extends ClipboardView {
     win.clearTimeout(s.timer);win.clearTimeout(s.autoTimer);
     if(!force&&s.confirm==='discard'&&s.recoveryId){
       try{drafts.forget(this.app,s.base.id,s.recoveryId)}
-      catch{new Notice('Lokaler Entwurf konnte nicht entfernt werden.');return}
+      catch{new Notice(uiText('Lokaler Entwurf konnte nicht entfernt werden.'));return}
     }
     if(!force&&s.live&&s.dirty&&s.confirm==='discard'){
       this.resumeLive(s);s.input.focus();return
     }
     if(!force&&(s.input.value!==s.text||s.arrange)&&s.confirm!=='discard'){
-      s.confirm='discard';s.cancel.textContent='Verwerfen';s.apply.textContent='Übernehmen';
-      s.status('Entwurf verwerfen? Erneut Esc drücken oder „Verwerfen“ wählen.',true);return
+      s.confirm='discard';s.cancel.textContent=uiText('Verwerfen');s.apply.textContent=uiText('Übernehmen');
+      s.status(uiText('Entwurf verwerfen? Erneut Esc drücken oder „Verwerfen“ wählen.'),true);return
     }
     this.area.ownerDocument.defaultView.clearTimeout(s.timer);
     this.model=this.live=null;s.pane.remove();this.contentEl.classList.remove('kk-modeling','kk-livetext','kk-pendingtext');
@@ -1620,7 +1624,7 @@ class MapView extends ClipboardView {
     if(this.model!==s||!s.valid||s.apply.disabled)return;
     const {map,create,removed}=s.result;
     if(removed.length&&!confirmed){
-      s.confirm='remove';s.apply.textContent='Entfernen und übernehmen';
+      s.confirm='remove';s.apply.textContent=uiText('Entfernen und übernehmen');
       s.status(removed.length+' Einträge aus dieser Karte entfernen? Markdown-Dateien bleiben erhalten.',true);return
     }
     const p=this.p,vault=this.app.vault,source=s.input.value;
@@ -1630,7 +1634,7 @@ class MapView extends ClipboardView {
         throw Error('Die Karte wurde inzwischen geändert. Entwurf kopieren und erneut öffnen.')
     };
     let written=0;
-    s.saving=true;if(!s.live)s.pane.inert=true;s.status('Änderungen werden geprüft …');
+    s.saving=true;if(!s.live)s.pane.inert=true;s.status(uiText('Änderungen werden geprüft …'));
     try{
       await p.pending;check();
       const entry=p.storage.entries.get(s.base.id);
@@ -1661,7 +1665,7 @@ class MapView extends ClipboardView {
       }
       if(s.live){
         if(this.live===s&&!s.dirty)s.status(p.storageError||'Live · Lokal gespeichert · '+map.nodes.length+' Knoten · '+map.edges.length+' Verbindungen',!!p.storageError)
-      }else if(!p.storageError)new Notice('Textmodell übernommen · ⌘ Z zum Rückgängigmachen',2800)
+      }else if(!p.storageError)new Notice(uiText('Textmodell übernommen · ⌘ Z zum Rückgängigmachen'),2800)
     }catch(err){
       s.saving=false;s.pane.inert=false;s.input.readOnly=false;
       if(s.live&&this.model===s&&source!==s.input.value&&!written){s.input.oninput();return}
@@ -1673,23 +1677,23 @@ class MapView extends ClipboardView {
     // Obsidian's keymap and the window listener can receive the same shortcut.
     if(this.commandPicker||!this.clipAllowed()||this.playback)return;
     const v=this,entries=new Map(),add=(label,fn)=>entries.set(label,fn);
-    for(const [key,[name]] of Object.entries(labSections))add(name,()=>v.openLab(key));
+    for(const [key,[name]] of Object.entries(labSections))add(uiText(name),()=>v.openLab(key));
     for(const root of [v.bar,v.foot,v.tools])if(!root.hidden)for(const b of root.querySelectorAll('button:not(:disabled,.kk-more)')){
       const title=b.getAttribute('aria-label')||b.title;
       if(title&&!b.hidden)add(title,()=>b.click())
     }
-    for(const fmt of ['svg','pdf','png'])add('Als '+fmt.toUpperCase()+' exportieren',()=>output.exportFile(v,fmt,kit()));
-    add('MindMup importieren',()=>mindmup.choose(v,kit()));
-    if(!kit().mobile)add('Kartenfeedback im Browser',()=>guest.show(v,kit()));
-    add('Texteditor',()=>v.openModel(true));
-    add('Präsentation starten',()=>v.startTour());
-    add('Frame aufziehen',()=>v.startAreaFrame());
-    add('Freie Note schreiben',()=>v.showMapNotes(null,true));
-    add('Kartenspeicher',()=>v.p.storageInfo());
+    for(const fmt of ['svg','pdf','png'])add(uiText('Als ')+fmt.toUpperCase()+' exportieren',()=>output.exportFile(v,fmt,kit()));
+    add(uiText('MindMup importieren'),()=>mindmup.choose(v,kit()));
+    if(!kit().mobile)add(uiText('Kartenfeedback im Browser'),()=>guest.show(v,kit()));
+    add(uiText('Texteditor'),()=>v.openModel(true));
+    add(uiText('Präsentation starten'),()=>v.startTour());
+    add(uiText('Frame aufziehen'),()=>v.startAreaFrame());
+    add(uiText('Freie Note schreiben'),()=>v.showMapNotes(null,true));
+    add(uiText('Kartenspeicher'),()=>v.p.storageInfo());
     if(v.target){
-      add('Auswahl duplizieren',()=>v.duplicateSelection());
-      add('Text bearbeiten',()=>v.edit());
-      if(v.node){add('Kind rechts',()=>v.create('child',1));add('Kind links',()=>v.create('child',-1));add('Obsidian-Seite öffnen',()=>v.openNote(v.node))}
+      add(uiText('Auswahl duplizieren'),()=>v.duplicateSelection());
+      add(uiText('Text bearbeiten'),()=>v.edit());
+      if(v.node){add(uiText('Kind rechts'),()=>v.create('child',1));add(uiText('Kind links'),()=>v.create('child',-1));add(uiText('Obsidian-Seite öffnen'),()=>v.openNote(v.node))}
     }
     const picker=new class extends FuzzySuggestModal{
       getItems(){return [...entries.keys()]}
@@ -1700,7 +1704,7 @@ class MapView extends ClipboardView {
         super.onClose()
       }
     }(this.app);
-    picker.setPlaceholder('Kartenbefehl suchen …');
+    picker.setPlaceholder(uiText('Kartenbefehl suchen …'));
     this.commandPicker=picker;
     try{picker.open()}catch(error){this.commandPicker=null;throw error}
   }
@@ -1748,9 +1752,9 @@ class MapView extends ClipboardView {
     const section=this.panel,m=this.m,data=this.p.data;
     const hd=el(panel,'div','labhead');
     const icon=(p,i,label,fn)=>iconButton(p,i,label,fn,label,true);
-    if(section!=='lab')icon(hd,'arrow-left','Alle Werkzeuge',()=>this.openLab('lab'));
-    el(hd,'strong',null,labSections[section][0]);
-    icon(hd,'x','Werkzeuge schließen',()=>this.openLab(null));
+    if(section!=='lab')icon(hd,'arrow-left',uiText('Alle Werkzeuge'),()=>this.openLab('lab'));
+    el(hd,'strong',null,uiText(labSections[section][0]));
+    icon(hd,'x',uiText('Werkzeuge schließen'),()=>this.openLab(null));
     const body=el(panel,'div','labbody');
     const help=txt=>el(body,'p','labhelp',txt);
     const heading=txt=>el(body,'div','labsub',txt);
@@ -1773,21 +1777,22 @@ class MapView extends ClipboardView {
     const confirm=(b,label,run)=>{
       b.parentElement.querySelector('.kk-confirmbar')?.remove();const box=el(b.parentElement,'div','confirmbar');
       el(box,'span',null,label);
-      btn(box,'Abbrechen',()=>box.remove());btn(box,'Bestätigen',()=>{box.remove();run()});
+      btn(box,uiText('Abbrechen'),()=>box.remove());btn(box,uiText('Bestätigen'),()=>{box.remove();run()});
       b.after(box)
     };
     if(section==='analysis'){analysis.show(this,{title,styleFor,heading,row,help,compare:showComparison,validateMap,Notice});return}
     if(section==='media'){mediaIndex.show(this,{mediaPath,title,el,body,row,help,btn});return}
-    if(section==='ai'&&kit().mobile){help('Der Kartenchat benötigt die Desktop-App. Du kannst diese Karte hier vollständig lokal bearbeiten.');return}
+    if(section==='ai'&&kit().mobile){help(uiText('Der Kartenchat benötigt die Desktop-App. Du kannst diese Karte hier vollständig lokal bearbeiten.'));return}
     if(section==='ai'){renderChat(this,body,{modelSource,compileModel,el,btn,iconButton,showComparison,layout});return}
     if(section==='shortcuts'){
-      const q=field('Tastenkürzel suchen'),results=el(body,'div','keylist');
+      const q=field(uiText('Tastenkürzel suchen')),results=el(body,'div','keylist');
       q.type='search';
       const filter=()=>{
         results.replaceChildren();
         const query=normQuery(q.value).replace(/cmd|command|strg|ctrl/g,'⌘').replace(/shift|umschalt/g,'⇧').replace(/alt|option/g,'⌥');
-        for(const [name,entries] of shortcutSections){
-          const visible=entries.filter(([keys,label])=>normQuery(name+' '+keys+' '+label).includes(query));
+        for(const [sectionTitle,entries] of shortcutSections){
+          const name=uiText(sectionTitle);
+          const visible=entries.map(pair=>pair.map(uiText)).filter(([keys,label])=>normQuery(name+' '+keys+' '+label).includes(query));
           if(!visible.length)continue;
           el(results,'div','labsub',name);
           for(const [keys,label] of visible){
@@ -1795,100 +1800,100 @@ class MapView extends ClipboardView {
             el(r,'span',null,label);el(r,'kbd',null,keys)
           }
         }
-        if(!results.childElementCount)el(results,'p','labhelp','Keine passenden Tastenkürzel.')
+        if(!results.childElementCount)el(results,'p','labhelp',uiText('Keine passenden Tastenkürzel.'))
       };
       q.oninput=filter;q.onkeydown=e=>{
         e.stopPropagation();
         if(e.key==='Escape'||e.key==='?'&&!q.value){e.preventDefault();this.openLab(null)}
       };
-      help('⌘ steht unter Windows und Linux für Strg. Die Kürzel gelten bei Fokus auf der Karte.');filter();return
+      help(uiText('⌘ steht unter Windows und Linux für Strg. Die Kürzel gelten bei Fokus auf der Karte.'));filter();return
     }
     if(section==='discussion'){discussion.render(this,body,kit());return}
     if(section==='transfer'){
       heading('Import');
-      row('file-input','MindMup importieren',()=>mindmup.choose(this,kit()),'Eine oder mehrere .mup-Dateien · Format 3');
+      row('file-input',uiText('MindMup importieren'),()=>mindmup.choose(this,kit()),uiText('Eine oder mehrere .mup-Dateien · Format 3'));
       heading('Export');
-      row('panels-top-left','Obsidian Canvas',()=>this.exportMap(),'Als native .canvas im Vault öffnen');
-      const scope=el(body,'select','labfield');scope.setAttribute('aria-label','Exportbereich');
-      el(scope,'option',null,'Gesamte sichtbare Karte').value='all';
-      if(this.activeFrame||this.pickedKeys().size)el(scope,'option',null,this.activeFrame?'Aktiver Frame':'Nur Auswahl').value='selection';
-      if(this.node)el(scope,'option',null,'Zweig mit Haftnotizen').value='branch';
-      help('Exportiert sichtbare Elemente. Ausgewählte Pfeile nehmen beide Endpunkte mit. Separate Notes und Kommentare bleiben privat.');
-      for(const [fmt,i,description] of [['svg','pen-tool','Skalierbare Grafik mit Text'],['png','image','Hochauflösendes Bild'],['pdf','file-text','Eine Seite als hochauflösendes Bild']])
+      row('panels-top-left','Obsidian Canvas',()=>this.exportMap(),uiText('Als native .canvas im Vault öffnen'));
+      const scope=el(body,'select','labfield');scope.setAttribute('aria-label',uiText('Exportbereich'));
+      el(scope,'option',null,uiText('Gesamte sichtbare Karte')).value='all';
+      if(this.activeFrame||this.pickedKeys().size)el(scope,'option',null,this.activeFrame?uiText('Aktiver Frame'):uiText('Nur Auswahl')).value='selection';
+      if(this.node)el(scope,'option',null,uiText('Zweig mit Haftnotizen')).value='branch';
+      help(uiText('Exportiert sichtbare Elemente. Ausgewählte Pfeile nehmen beide Endpunkte mit. Separate Notes und Kommentare bleiben privat.'));
+      for(const [fmt,i,description] of [['svg','pen-tool',uiText('Skalierbare Grafik mit Text')],['png','image',uiText('Hochauflösendes Bild')],['pdf','file-text',uiText('Eine Seite als hochauflösendes Bild')]])
         row(i,fmt.toUpperCase(),()=>output.exportFile(this,fmt,kit(),scope.value),description);
-      if(m.frames?.length)row('files','Frames als PDF',()=>output.exportFile(this,'frames',kit()),'Eine Seite je sichtbarem Frame · in Frame-Reihenfolge');
-      if(kit().mobile){help('Browser-Freigaben werden am Desktop erstellt.');return}
-      heading('Zusammenarbeit');
-      row('messages-square','Feedback im Browser',()=>guest.show(this,kit()),'Verschlüsselte Prüfdatei und Antwortimport');return
+      if(m.frames?.length)row('files',uiText('Frames als PDF'),()=>output.exportFile(this,'frames',kit()),uiText('Eine Seite je sichtbarem Frame · in Frame-Reihenfolge'));
+      if(kit().mobile){help(uiText('Browser-Freigaben werden am Desktop erstellt.'));return}
+      heading(uiText('Zusammenarbeit'));
+      row('messages-square',uiText('Feedback im Browser'),()=>guest.show(this,kit()),uiText('Verschlüsselte Prüfdatei und Antwortimport'));return
     }
     if(section==='check'){
       const issues=planning.check(this,title,styleFor,luminance);
-      heading(issues.length?issues.length+' Hinweise':'Keine Auffälligkeiten gefunden');
-      help('Prüft Seiten, Bilder, Verweise, Kontrast, Beschriftungen und Bildausschnitte. Probiere den Ablauf zusätzlich im Präsentationsmodus aus.');
+      heading(issues.length?issues.length+' Hinweise':uiText('Keine Auffälligkeiten gefunden'));
+      help(uiText('Prüft Seiten, Bilder, Verweise, Kontrast, Beschriftungen und Bildausschnitte. Probiere den Ablauf zusätzlich im Präsentationsmodus aus.'));
       for(const issue of issues){
         if(issue.node)row('locate',issue.name,()=>{this.ensureVisible(m,issue.node);this.select(issue.node)},issue.detail);
         else help(issue.name+' · '+issue.detail)
       }
-      row('play','Präsentation starten',()=>this.startTour());return
+      row('play',uiText('Präsentation starten'),()=>this.startTour());return
     }
     if(section==='lab'){
-      const go=(key,detail)=>row(labSections[key][1],labSections[key][0],()=>this.openLab(key),detail);
-      go('findAll','Karten, Knoten, Pfeile, Zettel und Notes · /');
-      row('sparkles','Kartenchat',()=>this.openLab('ai'),'Fragen, Vorschläge und Änderungen · ⇧ K');
-      row('code-xml','Texteditor',()=>this.openModel(true),'Text und Karte gleichzeitig bearbeiten · ⇧ E');
-      go('discussion','Kommentare, Gastfeedback und Erinnerungen');
-      row('command','Befehlsmenü',()=>this.palette(),'Kartenaktionen suchen · ⌘ K');
-      go('shortcuts','Nach Aktion oder Taste suchen · ?');
-      go('links','Vorkommen und verknüpfte Detailkarten');
-      go('analysis','Doppelte Titel, ähnliche Pfeile und isolierte Knoten');
-      go('media','Verwendung und identische Bilddateien prüfen');
-      const focus=row('focus',this.spotlight?'Fokus beenden':'Fokusmodus',()=>this.spotlight?this.leaveFocus():this.focusAround(),this.spotlight?'Gesamte Karte wieder anzeigen':this.node?'Nachbarn dieses Knotens · Z':'Zuerst einen Knoten auswählen');
+      const go=(key,detail)=>row(labSections[key][1],uiText(labSections[key][0]),()=>this.openLab(key),detail);
+      go('findAll',uiText('Karten, Knoten, Pfeile, Zettel und Notes · /'));
+      row('sparkles',uiText('Kartenchat'),()=>this.openLab('ai'),uiText('Fragen, Vorschläge und Änderungen · ⇧ K'));
+      row('code-xml',uiText('Texteditor'),()=>this.openModel(true),uiText('Text und Karte gleichzeitig bearbeiten · ⇧ E'));
+      go('discussion',uiText('Kommentare, Gastfeedback und Erinnerungen'));
+      row('command',uiText('Befehlsmenü'),()=>this.palette(),uiText('Kartenaktionen suchen · ⌘ K'));
+      go('shortcuts',uiText('Nach Aktion oder Taste suchen · ?'));
+      go('links',uiText('Vorkommen und verknüpfte Detailkarten'));
+      go('analysis',uiText('Doppelte Titel, ähnliche Pfeile und isolierte Knoten'));
+      go('media',uiText('Verwendung und identische Bilddateien prüfen'));
+      const focus=row('focus',this.spotlight?uiText('Fokus beenden'):uiText('Fokusmodus'),()=>this.spotlight?this.leaveFocus():this.focusAround(),this.spotlight?uiText('Gesamte Karte wieder anzeigen'):this.node?uiText('Nachbarn dieses Knotens · Z'):uiText('Zuerst einen Knoten auswählen'));
       focus.disabled=!this.node&&!this.spotlight;
-      heading('Gestalten');
+      heading(uiText('Gestalten'));
       const zoom=data.semanticZoom!==false;
-      row('scan-eye','Details beim Herauszoomen reduzieren',()=>{data.semanticZoom=!zoom;this.save()},zoom?'Aktiv · Auswahl bleibt sichtbar':'Aus').setAttribute('aria-pressed',String(zoom));
+      row('scan-eye',uiText('Details beim Herauszoomen reduzieren'),()=>{data.semanticZoom=!zoom;this.save()},zoom?uiText('Aktiv · Auswahl bleibt sichtbar'):uiText('Aus')).setAttribute('aria-pressed',String(zoom));
       const branch=data.moveChildren!==false;
-      row('git-branch','Unterknoten mitbewegen',()=>{data.moveChildren=!branch;this.save()},branch?'Aktiv · ⇧ ziehen bewegt nur den Elternknoten':'Aus · ⇧ ziehen bewegt den ganzen Zweig').setAttribute('aria-pressed',String(branch));
+      row('git-branch',uiText('Unterknoten mitbewegen'),()=>{data.moveChildren=!branch;this.save()},branch?uiText('Aktiv · ⇧ ziehen bewegt nur den Elternknoten'):uiText('Aus · ⇧ ziehen bewegt den ganzen Zweig')).setAttribute('aria-pressed',String(branch));
       const active=data.guides!==false;
-      row(active?'magnet':'move','Smart Guides',()=>{data.guides=!active;this.save()},active?'Aktiv · Mit ⌥ vorübergehend frei ziehen':'Aus · Zum Einrasten aktivieren').setAttribute('aria-pressed',String(active));
-      go('groups','Frame aufziehen · ⇧ F   /   Gruppieren · ⌘ G');
-      go('presets','Stile in allen Karten wiederverwenden');
-      heading('Zeigen und sichern');
-      go('tour','Ansichten und Reihenfolge festlegen');
-      go('check','Fehlende Dateien und Bildausschnitte prüfen');
-      go('transfer','MindMup, Canvas, SVG, PNG, PDF und Gastfeedback');
-      go('versions','Stände vergleichen und wiederherstellen');
-      row('hard-drive','Kartenspeicher',()=>this.p.storageInfo(),'Dateien und mögliche Konflikte prüfen');return
+      row(active?'magnet':'move',uiText('Smart Guides'),()=>{data.guides=!active;this.save()},active?uiText('Aktiv · Mit ⌥ vorübergehend frei ziehen'):uiText('Aus · Zum Einrasten aktivieren')).setAttribute('aria-pressed',String(active));
+      go('groups',uiText('Frame aufziehen · ⇧ F   /   Gruppieren · ⌘ G'));
+      go('presets',uiText('Stile in allen Karten wiederverwenden'));
+      heading(uiText('Zeigen und sichern'));
+      go('tour',uiText('Ansichten und Reihenfolge festlegen'));
+      go('check',uiText('Fehlende Dateien und Bildausschnitte prüfen'));
+      go('transfer',uiText('MindMup, Canvas, SVG, PNG, PDF und Gastfeedback'));
+      go('versions',uiText('Stände vergleichen und wiederherstellen'));
+      row('hard-drive',uiText('Kartenspeicher'),()=>this.p.storageInfo(),uiText('Dateien und mögliche Konflikte prüfen'));return
     }
     if(section==='findAll')return search.render(this,body,{el,btn,row,field,heading,mapMatches,normQuery});
     if(section==='groups'){
-      row('frame','Frame aufziehen',()=>this.startAreaFrame(),'Freie Fläche · ⇧ F');
+      row('frame',uiText('Frame aufziehen'),()=>this.startAreaFrame(),uiText('Freie Fläche · ⇧ F'));
       const frames=m.frames||[];
       if(frames.length){
         const nav=el(body,'div','framenav');
-        icon(nav,'chevron-left','Vorheriger Frame · Bild ↑',()=>this.stepFrame(-1));
+        icon(nav,'chevron-left',uiText('Vorheriger Frame · Bild ↑'),()=>this.stepFrame(-1));
         const i=frames.findIndex(o=>o.id===this.activeFrame);
         el(nav,'span',null,i<0?frames.length+' Frames':(i+1)+' / '+frames.length);
-        icon(nav,'chevron-right','Nächster Frame · Bild ↓',()=>this.stepFrame(1))
+        icon(nav,'chevron-right',uiText('Nächster Frame · Bild ↓'),()=>this.stepFrame(1))
       }
       if(this.frameMembers().length>=2&&!this.frameOfSelection()){
-        entry('Frame benennen','Frame '+((m.frames?.length||0)+1),'Gruppieren',s=>this.makeGroup(s))
-      }else help('Titel ziehen bewegt die Fläche mit ihrem Inhalt. Mit ⌥ verschiebst du nur die Fläche. ⌘ G gruppiert eine Auswahl.');
+        entry(uiText('Frame benennen'),'Frame '+((m.frames?.length||0)+1),uiText('Gruppieren'),s=>this.makeGroup(s))
+      }else help(uiText('Titel ziehen bewegt die Fläche mit ihrem Inhalt. Mit ⌥ verschiebst du nur die Fläche. ⌘ G gruppiert eine Auswahl.'));
       for(const g of m.frames||[]){
         const line=el(body,'div','labribbon');
-        if(!g.area)icon(line,g.closed?'chevron-right':'chevron-down',g.closed?'Aufklappen':'Einklappen',()=>this.foldGroup(g));
-        const link=row(g.area?'frame':'group',g.name,()=>this.visitFrame(g),g.area?Math.round(g.area.w)+' × '+Math.round(g.area.h):g.keys.length+' Elemente',line);
+        if(!g.area)icon(line,g.closed?'chevron-right':'chevron-down',g.closed?uiText('Aufklappen'):uiText('Einklappen'),()=>this.foldGroup(g));
+        const link=row(g.area?'frame':'group',g.name,()=>this.visitFrame(g),g.area?Math.round(g.area.w)+' × '+Math.round(g.area.h):g.keys.length+uiText(' Elemente'),line);
         link.setAttribute('aria-pressed',String(g.id===this.activeFrame));
-        icon(line,'pencil','Frame umbenennen',()=>{
+        icon(line,'pencil',uiText('Frame umbenennen'),()=>{
           if(g.area){this.visitFrame(g);this.nameArea(g);return}
-          const q=field('Neuer Name',g.name,line);q.focus();q.select();
+          const q=field(uiText('Neuer Name'),g.name,line);q.focus();q.select();
           let done=false;
           const finish=save=>{if(done)return;done=true;
             if(save&&q.value.trim()){this.remember();g.name=q.value.trim();this.save()}else q.remove()};
           q.onkeydown=e=>{if(['Enter','Escape'].includes(e.key))finish(e.key==='Enter')};
           q.onblur=()=>finish(true)
         });
-        icon(line,g.area?'trash-2':'ungroup',g.area?'Frame entfernen · Inhalt behalten':'Gruppe auflösen',()=>this.breakGroup(g))
+        icon(line,g.area?'trash-2':'ungroup',g.area?uiText('Frame entfernen · Inhalt behalten'):uiText('Gruppe auflösen'),()=>this.breakGroup(g))
       }
       return
     }
@@ -1898,93 +1903,93 @@ class MapView extends ClipboardView {
         heading(title(n));
         const linked=data.maps.find(a=>a.id===n.linkedMap);
         if(linked){
-          row('arrow-up-right',linked.name,()=>this.goToMap(linked),'Detailkarte öffnen');
+          row('arrow-up-right',linked.name,()=>this.goToMap(linked),uiText('Detailkarte öffnen'));
           const details=el(body,'details','portalpreview');
-          el(details,'summary',null,'Detailkarte hier ansehen');
+          el(details,'summary',null,uiText('Detailkarte hier ansehen'));
           details.ontoggle=()=>{
             if(details.open&&details.childElementCount===1)portal.preview(this,linked,details,{el,svg,title,styleFor,paths})
           };
-          row('unlink','Verweis lösen',()=>this.linkMap(n,null))
+          row('unlink',uiText('Verweis lösen'),()=>this.linkMap(n,null))
         }else{
-          row('file-plus-2','Neue Detailkarte',()=>this.newDetail(n),'Mit derselben Markdown-Seite als Startknoten');
-          const s=el(body,'select','labfield');s.setAttribute('aria-label','Bestehende Detailkarte');
-          el(s,'option',null,'Bestehende Karte verknüpfen …').value='';
+          row('file-plus-2',uiText('Neue Detailkarte'),()=>this.newDetail(n),uiText('Mit derselben Markdown-Seite als Startknoten'));
+          const s=el(body,'select','labfield');s.setAttribute('aria-label',uiText('Bestehende Detailkarte'));
+          el(s,'option',null,uiText('Bestehende Karte verknüpfen …')).value='';
           for(const other of data.maps)if(other!==m)el(s,'option',null,other.name).value=other.id;
           s.onchange=()=>{if(s.value)this.linkMap(n,data.maps.find(a=>a.id===s.value))}
         }
-        heading('Weitere Vorkommen');
+        heading(uiText('Weitere Vorkommen'));
         let total=0;
         for(const other of data.maps)if(other!==m)for(const obj of other.nodes){
           if(obj.path!==n.path&&normQuery(title(obj))!==normQuery(title(n)))continue;
-          row('file-text',other.name,()=>this.goToMap(other,obj.id),obj.path===n.path?'Dieselbe Seite · '+title(obj):'Gleicher Titel · '+obj.path);total++
+          row('file-text',other.name,()=>this.goToMap(other,obj.id),obj.path===n.path?uiText('Dieselbe Seite · ')+title(obj):uiText('Gleicher Titel · ')+obj.path);total++
         }
-        if(!total)help('In keiner anderen Karte gefunden.')
-      }else help('Wähle einen Knoten, um dessen Vorkommen zu sehen oder eine Detailkarte zu verknüpfen.');
-      heading('Verweise auf diese Karte');
+        if(!total)help(uiText('In keiner anderen Karte gefunden.'))
+      }else help(uiText('Wähle einen Knoten, um dessen Vorkommen zu sehen oder eine Detailkarte zu verknüpfen.'));
+      heading(uiText('Verweise auf diese Karte'));
       let any=false;
       for(const other of data.maps)for(const obj of other.nodes)if(obj.linkedMap===m.id){
         row('corner-up-left',title(obj),()=>this.goToMap(other,obj.id),other.name);any=true
       }
-      if(!any)help('Keine eingehenden Kartenverweise.');
+      if(!any)help(uiText('Keine eingehenden Kartenverweise.'));
       return
     }
     if(section==='presets'){
-      const labels={node:'Knoten',edge:'Verbindung',pin:'Haftnotiz'};
-      if(this.target)entry('Vorlage benennen','','Vorlage speichern',s=>this.savePreset(s));
-      if(this.target?.a)entry('Beziehungstyp benennen',this.target.label||'','Beziehungstyp speichern',name=>{
+      const labels={node:uiText('Knoten'),edge:uiText('Verbindung'),pin:uiText('Haftnotiz')};
+      if(this.target)entry(uiText('Vorlage benennen'),'',uiText('Vorlage speichern'),s=>this.savePreset(s));
+      if(this.target?.a)entry(uiText('Beziehungstyp benennen'),this.target.label||'',uiText('Beziehungstyp speichern'),name=>{
         (data.presets??=[]).push({id:id(),name,type:'edge',relation:true,style:styleFor(m,this.target)});this.save()
       });
-      else help('Wähle ein Objekt als Vorlage aus. Eine gespeicherte Vorlage lässt sich auch auf eine Mehrfachauswahl anwenden.');
-      heading('In allen Karten');
+      else help(uiText('Wähle ein Objekt als Vorlage aus. Eine gespeicherte Vorlage lässt sich auch auf eine Mehrfachauswahl anwenden.'));
+      heading(uiText('In allen Karten'));
       const kinds=new Set(items(m).filter(t=>this.pickedKeys().has(t.id)).map(kind));
       for(const v of data.presets||[]){
         const line=el(body,'div','labribbon');
-        const b=row('palette',v.name,()=>this.usePreset(v),v.relation?'Beziehung · setzt Text und Stil':labels[v.type],line);b.disabled=!kinds.has(v.type);
+        const b=row('palette',v.name,()=>this.usePreset(v),v.relation?uiText('Beziehung · setzt Text und Stil'):labels[v.type],line);b.disabled=!kinds.has(v.type);
         b.querySelector('.kk-icon').remove();miniStyle(b,v.style,v.type);
-        icon(line,'trash-2','Vorlage entfernen',()=>confirm(line,'Vorlage entfernen?',()=>{data.presets=data.presets.filter(o=>o.id!==v.id);this.save()}))
+        icon(line,'trash-2',uiText('Vorlage entfernen'),()=>confirm(line,uiText('Vorlage entfernen?'),()=>{data.presets=data.presets.filter(o=>o.id!==v.id);this.save()}))
       }
       return
     }
     if(section==='versions'){
-      row('archive','Lokales Kartenarchiv',()=>archive.show(this,kit()),'Mit Markdown-Seiten und Bildern · optional');
-      entry('Stand benennen','','Version sichern',s=>this.checkpoint(s));
-      help('Automatisch vor dem Ausschneiden und vor der ersten Änderung nach zehn Minuten. Die letzten zwölf automatischen Stände bleiben erhalten. Markdown-Dateien bleiben unverändert.');
+      row('archive',uiText('Lokales Kartenarchiv'),()=>archive.show(this,kit()),uiText('Mit Markdown-Seiten und Bildern · optional'));
+      entry(uiText('Stand benennen'),'',uiText('Version sichern'),s=>this.checkpoint(s));
+      help(uiText('Automatisch vor dem Ausschneiden und vor der ersten Änderung nach zehn Minuten. Die letzten zwölf automatischen Stände bleiben erhalten. Markdown-Dateien bleiben unverändert.'));
       const snapshots=(data.versions||[]).filter(v=>v.map===m.id);
-      if(!snapshots.length)heading('Noch keine Versionen');
+      if(!snapshots.length)heading(uiText('Noch keine Versionen'));
       for(const v of snapshots){
         const line=el(body,'div','versionitem');
         el(line,'strong',null,v.label);
         const state=v.state;
         el(line,'small',null,new Date(v.time).toLocaleString('de-DE')+' · '+state.nodes.length+' Knoten · '+state.edges.length+' Pfeile · '+(state.notes?.length||0)+' Notes');
         const actions=el(line,'div','labribbon');
-        icon(actions,'columns-2','Mit aktueller Karte vergleichen',()=>showComparison(this.app,state,m,['Gesicherte Version','Aktuelle Karte']));
-        btn(actions,'Als Kopie',()=>this.loadCheckpoint(v,true));
-        btn(actions,'Wiederherstellen',()=>confirm(actions,'Aktuellen Stand sichern und Version laden?',()=>this.loadCheckpoint(v,false)));
-        icon(actions,'trash-2','Version löschen',()=>confirm(actions,'Diesen Stand löschen?',()=>{data.versions=data.versions.filter(x=>x!==v);this.save()}))
+        icon(actions,'columns-2',uiText('Mit aktueller Karte vergleichen'),()=>showComparison(this.app,state,m,[uiText('Gesicherte Version'),uiText('Aktuelle Karte')]));
+        btn(actions,uiText('Als Kopie'),()=>this.loadCheckpoint(v,true));
+        btn(actions,uiText('Wiederherstellen'),()=>confirm(actions,uiText('Aktuellen Stand sichern und Version laden?'),()=>this.loadCheckpoint(v,false)));
+        icon(actions,'trash-2',uiText('Version löschen'),()=>confirm(actions,uiText('Diesen Stand löschen?'),()=>{data.versions=data.versions.filter(x=>x!==v);this.save()}))
       }
       return
     }
     if(section==='tour'){
       const shots=m.shots||[];
-      row('list-checks','Präsentationsprüfung',()=>this.openLab('check'),'Dateien, Verweise und Ausschnitte');
-      const start=row('play','Präsentation starten',()=>this.startTour(),shots.length>1?shots.length+' eigene Ansichten · F5':'Kino aus der Karte · F5');
+      row('list-checks',uiText('Präsentationsprüfung'),()=>this.openLab('check'),uiText('Dateien, Verweise und Ausschnitte'));
+      const start=row('play',uiText('Präsentation starten'),()=>this.startTour(),shots.length>1?shots.length+uiText(' eigene Ansichten · F5'):uiText('Kino aus der Karte · F5'));
       start.classList.add('kk-tourstart');
-      heading('Modus wählen');
-      for(const [mode,icon,name,hint] of deckModes)row(icon,name,()=>this.startTour(0,mode),hint);
-      help('Weiter mit Leertaste oder →, zurück mit ←. O öffnet die Gliederung, S die Einstellungen. B blendet die Steuerung aus, Esc beendet die Präsentation.');
-      heading('Eigene Kartentour');
-      help('Wähle Elemente aus oder positioniere die Karte und speichere den Ausschnitt. Die Pfeiltasten wechseln die Ansicht. Esc bringt dich zurück.');
-      const name=field('Name der Ansicht',this.target?objectTitle(m,this.target).slice(0,55):'');
-      row('scan','Auswahl speichern',()=>this.addShot(name.value,true),'Folgt den ausgewählten Objekten').disabled=!this.pickedKeys().size;
-      row('camera','Ausschnitt speichern',()=>this.addShot(name.value,false),'Behält den aktuellen Bereich bei');
-      if(shots.length)heading('Reihenfolge');
+      heading(uiText('Modus wählen'));
+      for(const [mode,icon,name,hint] of deckModes)row(icon,uiText(name),()=>this.startTour(0,mode),uiText(hint));
+      help(uiText('Weiter mit Leertaste oder →, zurück mit ←. O öffnet die Gliederung, S die Einstellungen. B blendet die Steuerung aus, Esc beendet die Präsentation.'));
+      heading(uiText('Eigene Kartentour'));
+      help(uiText('Wähle Elemente aus oder positioniere die Karte und speichere den Ausschnitt. Die Pfeiltasten wechseln die Ansicht. Esc bringt dich zurück.'));
+      const name=field(uiText('Name der Ansicht'),this.target?objectTitle(m,this.target).slice(0,55):'');
+      row('scan',uiText('Auswahl speichern'),()=>this.addShot(name.value,true),uiText('Folgt den ausgewählten Objekten')).disabled=!this.pickedKeys().size;
+      row('camera',uiText('Ausschnitt speichern'),()=>this.addShot(name.value,false),uiText('Behält den aktuellen Bereich bei'));
+      if(shots.length)heading(uiText('Reihenfolge'));
       shots.forEach((s,i)=>{
         const line=el(body,'div','labribbon');
         const move=d=>{this.remember();shots.splice(i,1);shots.splice(i+d,0,s);this.save()};
         row('play',(i+1)+' · '+s.name,()=>this.startTour(i,'map'),'',line);
-        icon(line,'arrow-up','Nach oben',()=>move(-1)).disabled=!i;
-        icon(line,'arrow-down','Nach unten',()=>move(1)).disabled=i===shots.length-1;
-        icon(line,'x','Ansicht entfernen',()=>{this.remember();shots.splice(i,1);this.save()})
+        icon(line,'arrow-up',uiText('Nach oben'),()=>move(-1)).disabled=!i;
+        icon(line,'arrow-down',uiText('Nach unten'),()=>move(1)).disabled=i===shots.length-1;
+        icon(line,'x',uiText('Ansicht entfernen'),()=>{this.remember();shots.splice(i,1);this.save()})
       });
       return
     }
@@ -1993,21 +1998,21 @@ class MapView extends ClipboardView {
     const button=(i,label,fn,small=true)=>iconButton(b,i,label,fn,label,small);
     if(this.trail?.length){
       const last=this.trail.at(-1),map=this.p.data.maps.find(a=>a.id===last.map);
-      button('arrow-left','Zurück zu '+(map?.name||'Karte'),()=>this.goBackMap())
+      button('arrow-left',uiText('Zurück zu ')+(map?.name||uiText('Karte')),()=>this.goBackMap())
     }
     if(this.spotlight){
       const s=this.spotlight;
       const n=this.m.nodes.find(o=>o.id===s.key);
-      button('focus','Fokus beenden',()=>this.leaveFocus(),false).classList.add('kk-active');
-      if(s.dim)btn(b,'Nur Umfeld',()=>this.focusAround(n),'Rest ausblenden · Z');
-      else btn(b,s.depth===1?'1 Ebene':'2 Ebenen',()=>this.focusAround(n,s.depth===1?2:1),'Nachbarschaft wechseln')
+      button('focus',uiText('Fokus beenden'),()=>this.leaveFocus(),false).classList.add('kk-active');
+      if(s.dim)btn(b,uiText('Nur Umfeld'),()=>this.focusAround(n),uiText('Rest ausblenden · Z'));
+      else btn(b,s.depth===1?uiText('1 Ebene'):uiText('2 Ebenen'),()=>this.focusAround(n,s.depth===1?2:1),uiText('Nachbarschaft wechseln'))
     }
-    button('search','Suche',()=>this.openLab('findAll'));
-    button('layout-grid','Werkzeuge',()=>this.openLab(this.panel==='lab'?null:'lab'),false).classList.toggle('kk-active',!!labSections[this.panel]);
-    button('presentation','Präsentation',()=>this.openLab('tour'))
+    button('search',uiText('Suche'),()=>this.openLab('findAll'));
+    button('layout-grid',uiText('Werkzeuge'),()=>this.openLab(this.panel==='lab'?null:'lab'),false).classList.toggle('kk-active',!!labSections[this.panel]);
+    button('presentation',uiText('Präsentation'),()=>this.openLab('tour'))
   }
   getViewType(){return TYPE}
-  getDisplayText(){return 'Konzeptkarten'}
+  getDisplayText(){return uiText('Konzeptkarten')}
   getIcon(){return 'workflow'}
   // Only transient view state. The map schema and Markdown files remain unchanged.
   get sel(){return this.singleKey}
@@ -2166,7 +2171,7 @@ class MapView extends ClipboardView {
       for(const [key,r] of boxes){
         if(r.x<=right&&r.x+r.w>=x&&r.y<=bottom&&r.y+r.h>=y)keys.add(key)
       }
-      caption.textContent=keys.size+' ausgewählt';
+      caption.textContent=keys.size+uiText(' ausgewählt');
       caption.style.top=this.oy+y*this.z<32?'5px':'-29px';
       this.highlightKeys(keys)
     };
@@ -2220,7 +2225,7 @@ class MapView extends ClipboardView {
     this.guideLayer=el(this.area,'div','guides');this.tourbar=el(this.area,'div','tourbar');
     this.tourbar.setAttribute('aria-live','polite');this.tourbar.onpointerdown=e=>{e.preventDefault();e.stopPropagation()};
     this.world=el(this.area,'div','world');this.annotations=el(this.area,'div','annotations');this.foot=el(this.area,'div','foot');
-    this.foot.setAttribute('role','toolbar');this.foot.setAttribute('aria-label','Kartennavigation');
+    this.foot.setAttribute('role','toolbar');
     this.hint=el(this.area,'div','modehint');this.hint.setAttribute('role','status');
     this.hand=false;this.pickSource=false;
     this.area.addEventListener('pointermove',e=>this.pointAt(e));
@@ -2242,7 +2247,6 @@ class MapView extends ClipboardView {
       if(!this.busy&&!this.editing)b.click()
     },true);
     this.tools=el(this.area,'div','tools');this.tools.setAttribute('role','toolbar');
-    this.tools.setAttribute('aria-label','Auswahl bearbeiten');
     this.flyout=el(this.area,'div','flyout');this.flyout.id='kk-options-'+id();
     const menuKeys=e=>{
       if(!['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Escape','Home','End'].includes(e.key)||e.target.matches('input'))return;
@@ -2255,7 +2259,7 @@ class MapView extends ClipboardView {
     };
     this.flyout.addEventListener('keydown',menuKeys);
     this.tools.addEventListener('keydown',e=>{if(!this.flyout.hidden)menuKeys(e)});
-    this.bar.setAttribute('role','toolbar');this.bar.setAttribute('aria-label','Kartenaktionen');
+    this.bar.setAttribute('role','toolbar');
     for(const strip of [this.bar,this.foot,this.tools])strip.addEventListener('keydown',e=>{
       if(!e.defaultPrevented)strips.keyboard(e)
     });
@@ -2513,7 +2517,7 @@ class MapView extends ClipboardView {
     if(target.a)box.style.width=Math.max(110,s.span)+'px';
     if(target.image)this.renderImage(box,target);
     const f=el(box,'textarea','inline');
-    if(!target.path&&!target.a){f.classList.add('kk-noteinput');f.placeholder='Notiz schreiben …';placeholder='Notiz schreiben …'}
+    if(!target.path&&!target.a){f.classList.add('kk-noteinput');f.placeholder=uiText('Notiz schreiben …');placeholder=uiText('Notiz schreiben …')}
     f.rows=1;f.value=value;f.placeholder=placeholder;f.setAttribute('aria-label',placeholder);
     f.maxLength=options.fresh?140:12000;f.spellcheck=true;
     const resize=()=>{
@@ -2604,7 +2608,7 @@ class MapView extends ClipboardView {
     if(k==='memo'&&(!t||t.path||t.a))return this.addPin(t);
     if(!t)return;
     const prop=t.path?'alias':t.a?'label':'text',old=t.path?title(t):t[prop]||'';
-    this.inline(t,old,t.path?'Kartentitel':t.a?'Beziehung':'Haftnotiz',(str,chain,leave)=>{
+    this.inline(t,old,t.path?uiText('Kartentitel'):t.a?uiText('Beziehung'):uiText('Haftnotiz'),(str,chain,leave)=>{
       if(str!==old){this.remember();t[prop]=str;this.p.save()}
       this.draw();if(!leave)this.focus();if(chain)this.create('child')
     },{empty:true})
@@ -2615,7 +2619,7 @@ class MapView extends ClipboardView {
     const edge={id:id(),a,b:n.id,label:''};
     this.remember();this.m.edges.push(edge);this.edgeOrigin=a;
     this.sel=edge.id;this.p.save();
-    this.inline(edge,'','Beziehung',(text,chain,leave)=>{
+    this.inline(edge,'',uiText('Beziehung'),(text,chain,leave)=>{
       edge.label=text;
       this.sel=leave?null:edge.id;this.p.save();this.draw();if(!leave)this.focus()
     },{empty:true})
@@ -2632,7 +2636,7 @@ class MapView extends ClipboardView {
     }
     if(!anchor)this.spotlight=null;
     this.preview=structuredClone(this.m);this.preview.pins.push(p);
-    this.inline(p,'','Haftnotiz',(text,chain,leave)=>{
+    this.inline(p,'',uiText('Haftnotiz'),(text,chain,leave)=>{
       this.remember();p.text=text;this.m.pins.push(p);this.sel=leave?null:p.id;
       this.p.save();this.draw();if(!leave){this.focus();this.reveal(this.pinRects.get(p.id))}
     })
@@ -2641,7 +2645,7 @@ class MapView extends ClipboardView {
     if(this.busy||this.editing||this.naming)return;
     const map=this.m;
     const f=el(this.bar,'input','mapname');f.maxLength=100;
-    f.placeholder='Name der Karte';f.setAttribute('aria-label',fresh?'Neue Karte benennen':'Karte umbenennen');
+    f.placeholder=uiText('Name der Karte');f.setAttribute('aria-label',fresh?uiText('Neue Karte benennen'):uiText('Karte umbenennen'));
     f.value=fresh?'':map.name;
     this.bar.querySelector('select').replaceWith(f);
     this.naming=true;
@@ -2667,7 +2671,7 @@ class MapView extends ClipboardView {
     const found=this.m.nodes.find(n=>n.path===file.path);
     if(found){
       for(const n of this.m.nodes)if(n.fold&&descendants(this.m,n).has(found.id))n.fold=false;
-      this.ensureVisible(this.m,found);this.select(found);new Notice('Notiz ist schon auf der Karte.');return;
+      this.ensureVisible(this.m,found);this.select(found);new Notice(uiText('Notiz ist schon auf der Karte.'));return;
     }
     this.remember();const n=add(this.m,file.path,parent,near,side);
     if(origin){n.x=Math.round(origin.x-W/2);n.y=Math.round(origin.y-H/2)}
@@ -2844,7 +2848,7 @@ class MapView extends ClipboardView {
   chooseImage(){
     if(this.busy||this.editing||this.playback)return;
     const modal=new Modal(this.app),box=modal.contentEl;
-    modal.setTitle('Bild einfügen');
+    modal.setTitle(uiText('Bild einfügen'));
     const picker=el(box,'input');picker.type='file';picker.hidden=true;picker.multiple=true;
     picker.accept=Object.values(imageTypes).join(',');
     const map=this.m;
@@ -2853,8 +2857,8 @@ class MapView extends ClipboardView {
       modal.close();if(this.m===map)this.importImages(files)
     };
     const actions=el(box,'div','imageactions');
-    btn(actions,'Vom Gerät …',()=>picker.click()).classList.add('mod-cta');
-    btn(actions,'Aus dem Vault …',()=>{
+    btn(actions,uiText('Vom Gerät …'),()=>picker.click()).classList.add('mod-cta');
+    btn(actions,uiText('Aus dem Vault …'),()=>{
       modal.close();
       new ImagePicker(this.app,f=>{if(this.m===map)this.importImages([f])}).open()
     });
@@ -2917,7 +2921,7 @@ class MapView extends ClipboardView {
     if(!node?.image)return;
     const file=mediaPath(node.image)&&this.app.vault.getAbstractFileByPath(node.image);
     const frame=el(parent,'div',slide?'slideimage':'nodeimage');
-    const fallback=()=>{frame.replaceChildren();el(frame,'span',null,'Bild nicht verfügbar')};
+    const fallback=()=>{frame.replaceChildren();el(frame,'span',null,uiText('Bild nicht verfügbar'))};
     if(!(file instanceof TFile)){fallback();return}
     const img=el(frame,'img');img.alt=title(node);img.draggable=false;img.decoding='async';
     img.onerror=fallback;img.src=this.app.vault.getResourcePath(file)
@@ -2933,39 +2937,39 @@ class MapView extends ClipboardView {
     };
     const sep=()=>el(f,'span','navsep');
     const create=fn=>{if(this.hand||this.connect||this.pickSource||this.binding)this.setMapHand(false);fn()};
-    add('mouse-pointer-2','Auswählen',()=>this.setMapHand(!this.hand&&!this.connect&&!this.pickSource&&!this.binding&&!this.placing),'Auswählen · V · Rahmen ziehen oder erneut klicken zum Verschieben',!this.hand&&!this.connect&&!this.pickSource&&!this.binding&&!this.placing);
-    add('hand','Verschieben',()=>this.setMapHand(!this.hand),'Hand · H · Ansicht verschieben',this.hand);
+    add('mouse-pointer-2',uiText('Auswählen'),()=>this.setMapHand(!this.hand&&!this.connect&&!this.pickSource&&!this.binding&&!this.placing),uiText('Auswählen · V · Rahmen ziehen oder erneut klicken zum Verschieben'),!this.hand&&!this.connect&&!this.pickSource&&!this.binding&&!this.placing);
+    add('hand',uiText('Verschieben'),()=>this.setMapHand(!this.hand),uiText('Hand · H · Ansicht verschieben'),this.hand);
     sep();
-    add('square-plus','Knoten erstellen',()=>create(()=>this.create('root')),'Freier Knoten · ⇧ Tab');
-    add('image-plus','Bild einfügen',()=>create(()=>this.chooseImage()),'Bild einfügen · Datei oder Vault');
-    add('sticky-note','Freie Haftnotiz',()=>this.beginPlacement('pin'),'Haftnotiz platzieren',this.placing==='pin').dataset.place='pin';
-    add('message-circle-plus','Kommentar platzieren',()=>this.beginPlacement('comment'),'Kommentar platzieren',this.placing==='comment').dataset.place='comment';
-    add('move-up-right','Verbindung hinzufügen',()=>this.link(),'Verbindung hinzufügen · L',!!this.connect||this.pickSource);
+    add('square-plus',uiText('Knoten erstellen'),()=>create(()=>this.create('root')),uiText('Freier Knoten · ⇧ Tab'));
+    add('image-plus',uiText('Bild einfügen'),()=>create(()=>this.chooseImage()),uiText('Bild einfügen · Datei oder Vault'));
+    add('sticky-note',uiText('Freie Haftnotiz'),()=>this.beginPlacement('pin'),uiText('Haftnotiz platzieren'),this.placing==='pin').dataset.place='pin';
+    add('message-circle-plus',uiText('Kommentar platzieren'),()=>this.beginPlacement('comment'),uiText('Kommentar platzieren'),this.placing==='comment').dataset.place='comment';
+    add('move-up-right',uiText('Verbindung hinzufügen'),()=>this.link(),uiText('Verbindung hinzufügen · L'),!!this.connect||this.pickSource);
     sep();
-    add('minus','Verkleinern',()=>{this.zoom(1/1.2);this.focus()});
-    this.zoomLabel=btn(f,'100 %',()=>{this.pauseMapTools();this.z===1?this.fit():this.zoom(1/this.z);this.focus()},'Originalgröße / einpassen');
+    add('minus',uiText('Verkleinern'),()=>{this.zoom(1/1.2);this.focus()});
+    this.zoomLabel=btn(f,'100 %',()=>{this.pauseMapTools();this.z===1?this.fit():this.zoom(1/this.z);this.focus()},uiText('Originalgröße / einpassen'));
     this.zoomLabel.classList.add('kk-zoom');
-    add('plus','Vergrößern',()=>{this.zoom(1.2);this.focus()});
-    add('maximize','Alles einpassen',()=>{this.pauseMapTools();this.fit();this.focus()},'Alles einpassen · 0');
+    add('plus',uiText('Vergrößern'),()=>{this.zoom(1.2);this.focus()});
+    add('maximize',uiText('Alles einpassen'),()=>{this.pauseMapTools();this.fit();this.focus()},uiText('Alles einpassen · 0'));
     this.modeHint()
   }
   modeHint(){
     const h=this.hint;h.replaceChildren();
     this.area.classList.toggle('kk-drawingframe',!!this.drawingFrame);
     if(this.drawingFrame){
-      h.hidden=false;el(h,'span',null,'Frame aufziehen oder zum Platzieren klicken');
-      btn(h,'Esc',()=>this.cancelMode(),'Abbrechen');return
+      h.hidden=false;el(h,'span',null,uiText('Frame aufziehen oder zum Platzieren klicken'));
+      btn(h,'Esc',()=>this.cancelMode(),uiText('Abbrechen'));return
     }
     if(this.placing){
-      h.hidden=false;el(h,'span',null,(this.placing==='pin'?'Haftnotiz':'Kommentar')+' per Klick platzieren');
-      btn(h,'Esc',()=>this.cancelMode(),'Abbrechen');return
+      h.hidden=false;el(h,'span',null,(this.placing==='pin'?uiText('Haftnotiz'):uiText('Kommentar'))+uiText(' per Klick platzieren'));
+      btn(h,'Esc',()=>this.cancelMode(),uiText('Abbrechen'));return
     }
     h.hidden=!this.binding&&!this.connect&&!this.pickSource;
     if(h.hidden)return;
-    const text=this.binding?'Knoten oder Linie zum Anheften wählen':this.pickSource?'Startknoten wählen':
-      'Zielknoten wählen';
+    const text=this.binding?uiText('Knoten oder Linie zum Anheften wählen'):this.pickSource?uiText('Startknoten wählen'):
+      uiText('Zielknoten wählen');
     el(h,'span',null,text);
-    btn(h,'Esc',()=>this.cancelMode(),'Abbrechen')
+    btn(h,'Esc',()=>this.cancelMode(),uiText('Abbrechen'))
   }
   fold(){
     if(!this.node||!this.m.nodes.some(n=>n.parent===this.sel))return;this.remember();this.node.fold=!this.node.fold;this.save()
@@ -2990,7 +2994,7 @@ class MapView extends ClipboardView {
     if(m.reminders)m.reminders=m.reminders.filter(r=>r.anchor!==n.id);
     if(this.freeNoteKey===n.id)this.freeNoteKey=this.freeNoteDraft=null;
     if(this.panel==='notes'){this.noteOverview=true;this.noteSearch=''}
-    this.save();new Notice('Note gelöscht · ⌘ Z zum Rückgängigmachen',3500)
+    this.save();new Notice(uiText('Note gelöscht · ⌘ Z zum Rückgängigmachen'),3500)
   }
   get noteVisibility(){
     const states=this.noteSections??=new Map(),key=this.m.id;
@@ -3029,28 +3033,28 @@ class MapView extends ClipboardView {
   }
   markNote(box,t){
     if(!this.noteAnchors?.has(t.id)||this.editing||this.connect||this.pickSource||this.binding||this.hand)return;
-    const b=iconButton(box,'notebook-pen','Notes öffnen',()=>this.showMapNotes(t),'Notes öffnen · T',true);
+    const b=iconButton(box,'notebook-pen',uiText('Notes öffnen'),()=>this.showMapNotes(t),uiText('Notes öffnen · T'),true);
     b.classList.add('kk-hasnote');b.onpointerdown=e=>{e.preventDefault();e.stopPropagation()}
   }
   async exportMapNotes(){
     const m=this.m;this.flushMapNotes();
-    if(!m.notes?.length){new Notice('Diese Karte enthält noch keine Notes.');return}
-    const start=(m.name||'Karte').replace(/[\\/:*?"<>|\[\]#^\r\n]/g,'-').replace(/^[. ]+|[. ]+$/g,'').slice(0,70)+' – Notes';
+    if(!m.notes?.length){new Notice(uiText('Diese Karte enthält noch keine Notes.'));return}
+    const start=(m.name||uiText('Karte')).replace(/[\\/:*?"<>|\[\]#^\r\n]/g,'-').replace(/^[. ]+|[. ]+$/g,'').slice(0,70)+' – Notes';
     const sections=m.notes.map(n=>{
       const t=n.anchor&&items(m).find(t=>t.id===n.anchor);
-      const h=t?noteTitle(m,t):n.title||'Freie Note';
+      const h=t?noteTitle(m,t):n.title||uiText('Freie Note');
       return '## '+h.replace(/\s+/g,' ')+'\n\n'+noteText(n.body,true).trim()
     });
     let path=start+'.md',i=2;
     try{
       while(this.app.vault.getAbstractFileByPath(path))path=start+' ('+(i++)+').md';
       const f=await this.app.vault.create(path,'# '+m.name+' – Notes\n\n'+sections.join('\n\n')+'\n');
-      new Notice('Export gespeichert unter '+f.path)
-    }catch(e){new Notice('Export fehlgeschlagen. '+e.message)}
+      new Notice(uiText('Export gespeichert unter ')+f.path)
+    }catch(e){new Notice(uiText('Export fehlgeschlagen. ')+e.message)}
   }
   noteFormat(card,ed,record){
     const row=el(card,'div','noteformat'),doc=ed.ownerDocument;
-    row.setAttribute('role','toolbar');row.setAttribute('aria-label','Note formatieren');
+    row.setAttribute('role','toolbar');row.setAttribute('aria-label',uiText('Note formatieren'));
     const actions=[];
     const sync=()=>{
       for(const [b,cmd,v] of actions){
@@ -3073,18 +3077,18 @@ class MapView extends ClipboardView {
       b.onmousedown=e=>e.preventDefault();actions.push([b,action,v])
     };
     const divider=()=>el(row,'span','notevr');
-    format('heading-1','Überschrift 1','formatBlock','h1');
-    format('heading-2','Überschrift 2','formatBlock','h2');divider();
-    format('bold','Fett','bold');format('italic','Kursiv','italic');format('underline','Unterstreichen','underline');
-    format('strikethrough','Durchstreichen','strikeThrough');divider();
-    format('list','Aufzählung','insertUnorderedList');format('list-ordered','Nummerierte Liste','insertOrderedList');divider();
-    const link=iconButton(row,'link','Link einfügen',()=>{
+    format('heading-1',uiText('Überschrift 1'),'formatBlock','h1');
+    format('heading-2',uiText('Überschrift 2'),'formatBlock','h2');divider();
+    format('bold',uiText('Fett'),'bold');format('italic',uiText('Kursiv'),'italic');format('underline',uiText('Unterstreichen'),'underline');
+    format('strikethrough',uiText('Durchstreichen'),'strikeThrough');divider();
+    format('list',uiText('Aufzählung'),'insertUnorderedList');format('list-ordered',uiText('Nummerierte Liste'),'insertOrderedList');divider();
+    const link=iconButton(row,'link',uiText('Link einfügen'),()=>{
       if(card.querySelector('.kk-linkrow'))return;
       ed.focus({preventScroll:true});
       const sel=doc.getSelection();if(!sel.rangeCount||!ed.contains(sel.anchorNode))return;
       const range=sel.getRangeAt(0).cloneRange();
       const bar=el(card,'div','linkrow'),input=el(bar,'input');
-      input.placeholder='https://…';input.setAttribute('aria-label','Linkziel');
+      input.placeholder='https://…';input.setAttribute('aria-label',uiText('Linkziel'));
       const current=sel.anchorNode.parentElement?.closest('a');
       if(current)input.value=current.href;
       const restore=()=>{
@@ -3092,7 +3096,7 @@ class MapView extends ClipboardView {
       };
       const save=()=>{
         const url=noteURL(input.value);
-        if(!url){input.setCustomValidity('Bitte eine vollständige Webadresse oder mailto-Adresse eingeben.');input.reportValidity();return}
+        if(!url){input.setCustomValidity(uiText('Bitte eine vollständige Webadresse oder mailto-Adresse eingeben.'));input.reportValidity();return}
         restore();
         if(current&&range.collapsed)range.selectNodeContents(current);
         if(range.collapsed){
@@ -3100,13 +3104,13 @@ class MapView extends ClipboardView {
         }
         sel.removeAllRanges();sel.addRange(range);cmd('createLink',url)
       };
-      iconButton(bar,'check','Link übernehmen',save,null,true);
-      if(current)iconButton(bar,'unlink','Link entfernen',()=>{restore();cmd('unlink')},null,true);
-      iconButton(bar,'x','Abbrechen',restore,null,true);
+      iconButton(bar,'check',uiText('Link übernehmen'),save,null,true);
+      if(current)iconButton(bar,'unlink',uiText('Link entfernen'),()=>{restore();cmd('unlink')},null,true);
+      iconButton(bar,'x',uiText('Abbrechen'),restore,null,true);
       input.oninput=()=>input.setCustomValidity('');
       input.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'||e.key==='Escape'){e.preventDefault();e.key==='Escape'?restore():save()}};
       input.focus()
-    },'Link einfügen · ⌘ K',true);link.onmousedown=e=>e.preventDefault();
+    },uiText('Link einfügen · ⌘ K'),true);link.onmousedown=e=>e.preventDefault();
     ed.onkeyup=ed.onmouseup=ed.onfocus=sync;
     ed.onpaste=e=>{e.preventDefault();cmd('insertText',e.clipboardData?.getData('text/plain')||'')};
     ed.ondrop=e=>e.preventDefault();
@@ -3134,27 +3138,27 @@ class MapView extends ClipboardView {
     const icon=(p,i,label,action)=>iconButton(p,i,label,action,label,true);
     const menu=el(panel,'div','notesmenu');menu.hidden=true;
     const option=(name,action)=>btn(menu,name,()=>{menu.hidden=true;action()});
-    const more=icon(header,'ellipsis','Notes-Einstellungen',()=>{menu.hidden=!menu.hidden});
+    const more=icon(header,'ellipsis',uiText('Notes-Einstellungen'),()=>{menu.hidden=!menu.hidden});
     more.setAttribute('aria-haspopup','true');
-    option(this.longNotes?'Vorschauen kürzen':'Vollständige Notes anzeigen',()=>{this.longNotes=!this.longNotes;this.inspector()});
-    option('Freie Note erstellen',()=>this.showMapNotes(null,true));
-    option('Alle Notes als Markdown exportieren',()=>this.exportMapNotes());
-    icon(header,'plus',draft?.anchor?'Note zur Auswahl schreiben':'Freie Note erstellen',()=>draft?.anchor?this.showMapNotes(target):this.showMapNotes(null,true));
-    icon(header,'x','Notes schließen',()=>this.togglePanel('notes'));
+    option(this.longNotes?uiText('Vorschauen kürzen'):uiText('Vollständige Notes anzeigen'),()=>{this.longNotes=!this.longNotes;this.inspector()});
+    option(uiText('Freie Note erstellen'),()=>this.showMapNotes(null,true));
+    option(uiText('Alle Notes als Markdown exportieren'),()=>this.exportMapNotes());
+    icon(header,'plus',draft?.anchor?uiText('Note zur Auswahl schreiben'):uiText('Freie Note erstellen'),()=>draft?.anchor?this.showMapNotes(target):this.showMapNotes(null,true));
+    icon(header,'x',uiText('Notes schließen'),()=>this.togglePanel('notes'));
     const tabs=el(panel,'div','notetabs');
-    const all=btn(tabs,'Alle Notes',()=>this.allMapNotes(),'Alle Notes dieser Karte');
-    all.setAttribute('aria-label','Alle Notes dieser Karte');
+    const all=btn(tabs,uiText('Alle Notes'),()=>this.allMapNotes(),uiText('Alle Notes dieser Karte'));
+    all.setAttribute('aria-label',uiText('Alle Notes dieser Karte'));
     all.setAttribute('aria-pressed',String(!active));
-    const selected=btn(tabs,'Zur Auswahl',()=>this.showMapNotes(chosen),'Note zum ausgewählten Objekt bearbeiten');
+    const selected=btn(tabs,uiText('Zur Auswahl'),()=>this.showMapNotes(chosen),uiText('Note zum ausgewählten Objekt bearbeiten'));
     selected.disabled=!chosen;selected.setAttribute('aria-pressed',String(!!target));
-    const deleteActive=option('Aktuelle Note löschen',()=>this.removeMapNote(active));
+    const deleteActive=option(uiText('Aktuelle Note löschen'),()=>this.removeMapNote(active));
     deleteActive.classList.add('kk-note-delete');deleteActive.hidden=!current;
     const search=el(panel,'div','notessearch');
     const glass=el(search,'span','icon');if(setIcon)setIcon(glass,'search');
-    const input=el(search,'input');input.type='search';input.placeholder='Notes und Beziehungen durchsuchen';input.setAttribute('aria-label',input.placeholder);
+    const input=el(search,'input');input.type='search';input.placeholder=uiText('Notes und Beziehungen durchsuchen');input.setAttribute('aria-label',input.placeholder);
     input.value=this.noteSearch||'';
     const visibility=this.noteVisibility,bar=el(panel,'div','notefilters');
-    bar.setAttribute('role','group');bar.setAttribute('aria-label','Sichtbare Notizarten');
+    bar.setAttribute('role','group');bar.setAttribute('aria-label',uiText('Sichtbare Notizarten'));
     const list=el(panel,'div','noteslist');
     let draftPending=!!draft;
     const toggle=(key,name,glyph)=>{
@@ -3174,13 +3178,13 @@ class MapView extends ClipboardView {
       return (hits,total,q)=>{
         b.setAttribute('aria-pressed',String(visibility[key]));
         badge.textContent=String(q?hits:total);
-        b.title=name+(visibility[key]?' ausblenden':' einblenden')+' · '+(q?hits+' von ':'')+total;
+        b.title=name+(visibility[key]?uiText(' ausblenden'):uiText(' einblenden'))+' · '+(q?hits+uiText(' von '):'')+total;
         b.setAttribute('aria-description',b.title)
       }
     };
-    const syncNotes=toggle('notes','Notes','notebook-pen'),syncEdges=toggle('edges','Beziehungen','git-fork'),syncPins=toggle('pins','Haftnotizen','sticky-note');
+    const syncNotes=toggle('notes','Notes','notebook-pen'),syncEdges=toggle('edges',uiText('Beziehungen'),'git-fork'),syncPins=toggle('pins',uiText('Haftnotizen'),'sticky-note');
     const regular=el(list,'section','regularnotes'),relations=el(list,'section','relationnotes');
-    const normalHead=el(regular,'div','othernotes','Notes'),edgeHead=el(relations,'div','othernotes','Beziehungen');
+    const normalHead=el(regular,'div','othernotes','Notes'),edgeHead=el(relations,'div','othernotes',uiText('Beziehungen'));
     if(target?.a)list.prepend(relations);
     const activeKind=target?.a?'edges':'notes';
     const linked=new Set(entries.map(n=>n.anchor));
@@ -3200,7 +3204,7 @@ class MapView extends ClipboardView {
     };
     const ordered=active?[active,...entries.filter(x=>x!==active)]:entries;
     for(const n of ordered){
-      const t=byId.get(n.anchor),name=t?noteTitle(m,t,names):n.title||'Freie Note';
+      const t=byId.get(n.anchor),name=t?noteTitle(m,t,names):n.title||uiText('Freie Note');
       const card=el(t?.a?relations:regular,'article','notecard'),hot=n===active;
       const head=el(card,'div','notetop');
       const heading=el(head,'h3',null,name);
@@ -3210,27 +3214,27 @@ class MapView extends ClipboardView {
         if(m.notes?.includes(n))this.removeMapNote(n);
         else if(n===draft)this.allMapNotes()
       };
-      const erase=icon(head,'trash-2','Note löschen',remove);
+      const erase=icon(head,'trash-2',uiText('Note löschen'),remove);
       erase.classList.add('kk-erasenote');
-      const moreNote=icon(head,'ellipsis','Aktionen für Note',()=>{
+      const moreNote=icon(head,'ellipsis',uiText('Aktionen für Note'),()=>{
         const open=extras.hidden;
         for(const box of list.querySelectorAll('.kk-noteextras'))box.hidden=true;
         for(const b of list.querySelectorAll('.kk-notetop button[aria-expanded]'))b.setAttribute('aria-expanded','false');
         extras.hidden=!open;menu.hidden=true;moreNote.setAttribute('aria-expanded',String(open));
         if(open)extras.scrollIntoView?.({block:'nearest'})
       });
-      moreNote.setAttribute('aria-expanded','false');moreNote.title='Aktionen für '+name;
-      const remind=btn(extras,'Erinnerung setzen',()=>{this.flushMapNotes();discussion.remind(this,n.id,kit())});
+      moreNote.setAttribute('aria-expanded','false');moreNote.title=uiText('Aktionen für ')+name;
+      const remind=btn(extras,uiText('Erinnerung setzen'),()=>{this.flushMapNotes();discussion.remind(this,n.id,kit())});
       remind.hidden=n===draft;
-      if(!hot)btn(extras,'Note bearbeiten',()=>activate(n,t));
-      if(t?.path)btn(extras,'Obsidian-Seite öffnen',()=>{extras.hidden=true;this.openNote(t)});
-      if(t)btn(extras,'Auf Karte zeigen',()=>activate(n,t));
+      if(!hot)btn(extras,uiText('Note bearbeiten'),()=>activate(n,t));
+      if(t?.path)btn(extras,uiText('Obsidian-Seite öffnen'),()=>{extras.hidden=true;this.openNote(t)});
+      if(t)btn(extras,uiText('Auf Karte zeigen'),()=>activate(n,t));
       const del=btn(extras,'',remove);del.classList.add('kk-note-delete');
       const caption=el(del,'span');
       // Keep the draft and saved actions in sync without replacing the editor.
       const refreshDelete=saved=>{
         remind.hidden=!saved;
-        const label=saved?'Note löschen':'Entwurf verwerfen';
+        const label=saved?uiText('Note löschen'):uiText('Entwurf verwerfen');
         erase.setAttribute('aria-label',label);erase.title=label+' · '+(n.title||name);
         caption.textContent=label;del.title=label;del.setAttribute('aria-label',label)
       };
@@ -3244,7 +3248,7 @@ class MapView extends ClipboardView {
         const preview=el(card,'div','notepreview');
         if(!this.longNotes)preview.classList.add('kk-short');
         showNote(preview,n.body);
-        if(!preview.textContent.trim())preview.textContent='Zum Schreiben anklicken …';
+        if(!preview.textContent.trim())preview.textContent=uiText('Zum Schreiben anklicken …');
         card.tabIndex=0;
         card.onclick=e=>{e.preventDefault();activate(n,t)};
         card.onkeydown=e=>{if(e.target===card&&(e.key==='Enter'||e.key===' ')){e.preventDefault();activate(n,t)}};
@@ -3253,11 +3257,11 @@ class MapView extends ClipboardView {
       card.classList.add('kk-currentnote');
       let changed=false,free;
       if(!t){
-        free=el(head,'input','freetitle');heading.remove();free.placeholder='Titel der Note';free.value=n.title||'';
-        free.setAttribute('aria-label','Titel der Note');free.maxLength=180;
+        free=el(head,'input','freetitle');heading.remove();free.placeholder=uiText('Titel der Note');free.value=n.title||'';
+        free.setAttribute('aria-label',uiText('Titel der Note'));free.maxLength=180;
       }
       const ed=el(card,'div','noteeditor');ed.setAttribute('contenteditable','true');ed.setAttribute('role','textbox');
-      ed.setAttribute('aria-multiline','true');ed.setAttribute('aria-label','Note bearbeiten');ed.spellcheck=true;
+      ed.setAttribute('aria-multiline','true');ed.setAttribute('aria-label',uiText('Note bearbeiten'));ed.spellcheck=true;
       ed.dataset.hint='Notiz schreiben …';showNote(ed,n.body);
       const record=()=>{
         if(this.m!==m||!panel.contains(ed)||this.editing)return;
@@ -3277,7 +3281,7 @@ class MapView extends ClipboardView {
         n.body=body;n.title=label;
         if(t&&contentChanged){this.paint();this.quick()}
         if(n===draft&&draftPending){draftPending=false;filter()}
-        if(free)erase.title='Note löschen · '+(label.trim()||'Freie Note');
+        if(free)erase.title=uiText('Note löschen · ')+(label.trim()||uiText('Freie Note'));
         win.clearTimeout(this.noteTimer);
         this.noteTimer=win.setTimeout(()=>this.flushMapNotes(),150)
       };
@@ -3311,18 +3315,18 @@ class MapView extends ClipboardView {
         const b=btn(results,'',()=>{
           this.flushMapNotes();this.spotlight=null;this.ensureVisible(m,edge);
           this.showMapNotes(edge)
-        },'Note hinzufügen · '+caption);
-        b.classList.add('kk-writenote');b.setAttribute('aria-label','Note hinzufügen · '+caption);
+        },uiText('Note hinzufügen · ')+caption);
+        b.classList.add('kk-writenote');b.setAttribute('aria-label',uiText('Note hinzufügen · ')+caption);
         el(b,'span',null,caption);
         const plus=el(b,'span','icon');if(setIcon)setIcon(plus,'plus')
       }
-      if(rendered<filtered.length)btn(results,'Weitere Beziehungen anzeigen',showEdges).classList.add('kk-loadmore')
+      if(rendered<filtered.length)btn(results,uiText('Weitere Beziehungen anzeigen'),showEdges).classList.add('kk-loadmore')
     };
     unnoted.ontoggle=()=>{if(!rendered)showEdges()};
     const stickies=[],pinned=el(list,'section','stickylist');
-    const pinHead=el(pinned,'div','othernotes','Haftnotizen');
+    const pinHead=el(pinned,'div','othernotes',uiText('Haftnotizen'));
     for(const pin of m.pins){
-      const anchor=byId.get(pin.anchor),label=anchor?noteTitle(m,anchor):'Freie Haftnotiz';
+      const anchor=byId.get(pin.anchor),label=anchor?noteTitle(m,anchor):uiText('Freie Haftnotiz');
       const card=el(pinned,'article','stickcard'),head=el(card,'div','pinhead');
       const i=el(head,'span','icon');if(setIcon)setIcon(i,'sticky-note');
       el(head,'strong',null,label);
@@ -3332,24 +3336,24 @@ class MapView extends ClipboardView {
         this.ensureVisible(m,pin);this.select(pin);
         const box=this.pinRects.get(pin.id);if(box)this.panCenter(center(box))
       };
-      const morePin=icon(head,'ellipsis','Aktionen für Haftnotiz',()=>{
+      const morePin=icon(head,'ellipsis',uiText('Aktionen für Haftnotiz'),()=>{
         const open=extras.hidden;
         for(const x of list.querySelectorAll('.kk-noteextras'))x.hidden=true;
         extras.hidden=!open;menu.hidden=true;
         if(open)extras.scrollIntoView?.({block:'nearest'})
       });
-      morePin.title='Haftnotiz · '+label;
-      btn(extras,'Auf Karte zeigen',showPin);
-      btn(extras,'Haftnotiz bearbeiten',()=>{showPin();this.edit()});
-      btn(extras,'Haftnotiz löschen',()=>{
+      morePin.title=uiText('Haftnotiz · ')+label;
+      btn(extras,uiText('Auf Karte zeigen'),showPin);
+      btn(extras,uiText('Haftnotiz bearbeiten'),()=>{showPin();this.edit()});
+      btn(extras,uiText('Haftnotiz löschen'),()=>{
         if(!m.pins.includes(pin))return;
         this.flushMapNotes();this.remember();m.pins=m.pins.filter(x=>x!==pin);this.cleanGroups();
         if(this.sel===pin.id)this.sel=null;
         if(this.batch?.has(pin.id))this.assignKeys(new Set([...this.batch].filter(k=>k!==pin.id)));
         if(this.binding===pin.id)this.binding=null;
-        this.save();new Notice('Haftnotiz gelöscht · ⌘ Z zum Rückgängigmachen',3500)
+        this.save();new Notice(uiText('Haftnotiz gelöscht · ⌘ Z zum Rückgängigmachen'),3500)
       }).classList.add('kk-note-delete');
-      el(card,'div','notepreview',pin.text||'Leere Haftnotiz');
+      el(card,'div','notepreview',pin.text||uiText('Leere Haftnotiz'));
       card.tabIndex=0;card.onclick=showPin;
       card.onkeydown=e=>{if(e.target===card&&['Enter',' '].includes(e.key)){e.preventDefault();showPin()}};
       stickies.push({card,showPin,text:(label+' '+pin.text).toLocaleLowerCase()})
@@ -3369,7 +3373,7 @@ class MapView extends ClipboardView {
       }
       filtered=q?bare.filter(row=>matches(row.text,terms)):bare;
       results.replaceChildren();rendered=0;without=filtered.length;
-      summary.textContent='Ohne Note · '+without;
+      summary.textContent=uiText('Ohne Note · ')+without;
       unnoted.hidden=!without;
       if(q||!visibility.notes&&!visibility.pins)unnoted.open=true;
       else if(unnoted.dataset.search)unnoted.open=false;
@@ -3381,8 +3385,8 @@ class MapView extends ClipboardView {
         if(!pin.card.hidden)shown.pins++
       }
       normalHead.textContent='Notes · '+hits.notes;
-      edgeHead.textContent='Beziehungen · '+(hits.edges+without);
-      pinHead.textContent='Haftnotizen · '+hits.pins;
+      edgeHead.textContent=uiText('Beziehungen · ')+(hits.edges+without);
+      pinHead.textContent=uiText('Haftnotizen · ')+hits.pins;
       normalHead.hidden=draftPending&&activeKind==='notes'&&!hits.notes;
       regular.hidden=!shown.notes;
       relations.hidden=!visibility.edges||!(shown.edges+without);
@@ -3390,8 +3394,8 @@ class MapView extends ClipboardView {
       syncNotes(hits.notes,totalNotes,q);syncPins(hits.pins,m.pins.length,q);syncEdges(hits.edges+without,m.edges.length,q);
       deleteActive.hidden=!visibility[activeKind]||!active||draftPending;
       empty.hidden=!(regular.hidden&&relations.hidden&&pinned.hidden);
-      empty.textContent=!visibility.notes&&!visibility.pins&&!visibility.edges?'Alle Bereiche sind eingeklappt. Wähle oben einen Bereich aus.':
-        q?(hits.notes+hits.pins+hits.edges+without?'Treffer im eingeklappten Bereich.':'Keine passenden Einträge.'):
+      empty.textContent=!visibility.notes&&!visibility.pins&&!visibility.edges?uiText('Alle Bereiche sind eingeklappt. Wähle oben einen Bereich aus.'):
+        q?(hits.notes+hits.pins+hits.edges+without?uiText('Treffer im eingeklappten Bereich.'):uiText('Keine passenden Einträge.')):
         'Keine Einträge in der aktuellen Auswahl. Wähle einen Knoten oder Pfeil und drücke T für eine Note.';
     };
     input.oninput=filter;input.onkeydown=e=>{
@@ -3417,7 +3421,7 @@ class MapView extends ClipboardView {
     if(!t?.path)return;this.flushMapNotes();
     if(this.p.pages){await this.p.pending;await this.p.pages.flush()}
     const f=this.app.vault.getAbstractFileByPath(t.path);
-    if(f instanceof TFile)this.app.workspace.getLeaf('tab').openFile(f);else new Notice('Notiz fehlt.');
+    if(f instanceof TFile)this.app.workspace.getLeaf('tab').openFile(f);else new Notice(uiText('Notiz fehlt.'));
   }
   switchTo(m,travel=false){
     this.stopPlacement();this.connect=null;this.commentPoint=null;this.threadId=null;
@@ -3435,7 +3439,7 @@ class MapView extends ClipboardView {
   async exportMap(){
     try{
       const data=nativeCanvas(this.m,this.rect);
-      const slug=this.m.name.replace(/[\\/:*?"<>|\[\]#^]/g,'-').replace(/^[. ]+|[. ]+$/g,'').slice(0,68)||'Konzeptkarte';
+      const slug=this.m.name.replace(/[\\/:*?"<>|\[\]#^]/g,'-').replace(/^[. ]+|[. ]+$/g,'').slice(0,68)||uiText('Konzeptkarte');
       let path=slug+'.canvas',i=2;
       while(this.app.vault.getAbstractFileByPath(path))path=slug+' ('+(i++)+').canvas';
       const f=await this.app.vault.create(path,JSON.stringify(data,null,2));
@@ -3739,16 +3743,16 @@ class MapView extends ClipboardView {
   initOverview(){
     const mini=this.mini=el(this.area,'div','mini');
     const head=el(mini,'div','minihead');
-    this.miniToggle=iconButton(head,'map','Minimap ein- oder ausblenden',()=>this.toggleOverview(),'Minimap · M',true);
+    this.miniToggle=iconButton(head,'map',uiText('Minimap ein- oder ausblenden'),()=>this.toggleOverview(),'Minimap · M',true);
     this.miniToggle.setAttribute('aria-expanded','true');
     el(head,'span','minititle','Minimap');
-    this.miniLocate=iconButton(head,'locate-fixed','Zur Auswahl springen',()=>{
+    this.miniLocate=iconButton(head,'locate-fixed',uiText('Zur Auswahl springen'),()=>{
       const t=this.target,r=this.frameBoxes?.get(this.activeFrame)||this.groupBox||this.rect.get(t?.id)||this.pinRects.get(t?.id);
       const p=r?center(r):this.curves.get(t?.id)?.label;
       if(p){this.pauseMapTools();this.panCenter(p);this.focus()}
-    },'Zur Auswahl springen',true);
-    iconButton(head,'maximize','Karte einpassen',()=>{this.pauseMapTools();this.fit();this.focus()},'Alles einpassen · 0',true);
-    iconButton(head,'chevron-down','Minimap einklappen',()=>this.toggleOverview(),'Minimap einklappen · M',true);
+    },uiText('Zur Auswahl springen'),true);
+    iconButton(head,'maximize',uiText('Karte einpassen'),()=>{this.pauseMapTools();this.fit();this.focus()},uiText('Alles einpassen · 0'),true);
+    iconButton(head,'chevron-down',uiText('Minimap einklappen'),()=>this.toggleOverview(),uiText('Minimap einklappen · M'),true);
     const panel=this.miniPanel=el(mini,'div','minipanel');
     panel.title='Klicken zum Zentrieren · Ziehen zum Navigieren · Scrollen zum Zoomen';
     this.miniSvg=svg(panel,'svg',{width:'100%',height:'100%','aria-hidden':'true'});
@@ -4021,7 +4025,7 @@ class MapView extends ClipboardView {
         const anchor=b.classList.contains('kk-away')?f.moreButton:b;
         this.menuX=anchor.offsetLeft+anchor.offsetWidth/2;
         const item=(text,action,selected=false)=>{
-          const a=btn(p,text,()=>{this.closeMenu();this.focus();action()});
+          const a=btn(p,uiText(text),()=>{this.closeMenu();this.focus();action()});
           actionRow(a,text);
           if(selected)a.classList.add('kk-selected');return a
         };
@@ -4042,7 +4046,7 @@ class MapView extends ClipboardView {
           const ch=btn(pal,'',()=>set(key,v),v);ch.style.backgroundColor=v;ch.setAttribute('aria-label',v);
           if(v===s[key])ch.classList.add('kk-current')
         }
-        const custom=el(p,'label','custom','Eigene Farbe');
+        const custom=el(p,'label','custom',uiText('Eigene Farbe'));
         const col=el(custom,'input');col.type='color';col.value=s[key];col.onchange=()=>set(key,col.value)
       });
       const swatch=el(b,'span','barcolor');swatch.style.backgroundColor=s[key]
@@ -4050,19 +4054,19 @@ class MapView extends ClipboardView {
     if(this.batch){
       const selected=items(m).filter(o=>this.batch.has(o.id));
       const boxes=selected.filter(o=>!o.a);
-      const count=el(f,'span','batchcount',selected.length+' ausgewählt');count.setAttribute('role','status');
+      const count=el(f,'span','batchcount',selected.length+uiText(' ausgewählt'));count.setAttribute('role','status');
       divide();
-      colors('fill','Auswahl färben','paint-bucket');
-      colors('fg','Textfarbe','baseline');
+      colors('fill',uiText('Auswahl färben'),'paint-bucket');
+      colors('fg',uiText('Textfarbe'),'baseline');
       const bold=selected.every(o=>styleFor(m,o).bold);
-      tool('bold','Fett',()=>set('bold',!bold),bold);
+      tool('bold',uiText('Fett'),()=>set('bold',!bold),bold);
       if(boxes.length>=2){
         divide();
         const g=this.frameOfSelection();
-        if(g)tool('ungroup','Gruppe auflösen',()=>this.breakGroup(g));
-        else tool('group','Gruppieren · ⌘ G',()=>this.makeGroup());
-        menu('align-horizontal-justify-start','Ausrichten und verteilen',item=>{
-          for(const [axis,how,text] of [['x','start','Linksbündig'],['x','center','Mittig untereinander'],['x','end','Rechtsbündig'],['y','start','Oben ausrichten'],['y','center','Mittig nebeneinander'],['y','end','Unten ausrichten'],['x','space','Horizontal verteilen'],['y','space','Vertikal verteilen']]){
+        if(g)tool('ungroup',uiText('Gruppe auflösen'),()=>this.breakGroup(g));
+        else tool('group',uiText('Gruppieren · ⌘ G'),()=>this.makeGroup());
+        menu('align-horizontal-justify-start',uiText('Ausrichten und verteilen'),item=>{
+          for(const [axis,how,text] of [['x','start',uiText('Linksbündig')],['x','center',uiText('Mittig untereinander')],['x','end',uiText('Rechtsbündig')],['y','start',uiText('Oben ausrichten')],['y','center',uiText('Mittig nebeneinander')],['y','end',uiText('Unten ausrichten')],['x','space',uiText('Horizontal verteilen')],['y','space',uiText('Vertikal verteilen')]]){
             if(how!=='space'||boxes.length>2){
               const b=item(text,()=>this.arrangeBatch(axis,how));
               b.prepend(swatchIcon(b,'arrange',axis+'-'+how))
@@ -4071,18 +4075,18 @@ class MapView extends ClipboardView {
         })
       }
       divide();
-      tool('copy-plus','Auswahl duplizieren · ⌘ D',()=>this.duplicateSelection());
-      tool('scan','Auswahl einpassen',()=>{this.pauseMapTools();this.fit(this.groupBox);this.focus()});
-      tool('trash-2','Auswahl aus Karte entfernen',()=>this.removeBatch()).classList.add('kk-remove-edge');
-      tool('x','Auswahl aufheben',()=>this.finishSelection(new Set()));
+      tool('copy-plus',uiText('Auswahl duplizieren · ⌘ D'),()=>this.duplicateSelection());
+      tool('scan',uiText('Auswahl einpassen'),()=>{this.pauseMapTools();this.fit(this.groupBox);this.focus()});
+      tool('trash-2',uiText('Auswahl aus Karte entfernen'),()=>this.removeBatch()).classList.add('kk-remove-edge');
+      tool('x',uiText('Auswahl aufheben'),()=>this.finishSelection(new Set()));
       this.finishToolbar();return
     }
-    colors(t.a?'border':'bg',t.a?'Linienfarbe':'Füllfarbe',t.a?'pen-line':'paint-bucket');
+    colors(t.a?'border':'bg',t.a?uiText('Linienfarbe'):uiText('Füllfarbe'),t.a?'pen-line':'paint-bucket');
     if(t.a){
-      graphicMenu('ends','Pfeilrichtung','arrow-left-right');
-      const lineMenu=menu('minus','Linienart',item=>{
-        choiceGroup(p,'dash','Linienart',s.dash,v=>set('dash',v));
-        choiceGroup(p,'route','Verlauf',s.route,v=>{
+      graphicMenu('ends',uiText('Pfeilrichtung'),'arrow-left-right');
+      const lineMenu=menu('minus',uiText('Linienart'),item=>{
+        choiceGroup(p,'dash',uiText('Linienart'),s.dash,v=>set('dash',v));
+        choiceGroup(p,'route',uiText('Verlauf'),s.route,v=>{
           this.remember();t.style??={};t.style.route=v;delete t.c1;delete t.c2;delete t.bendSpan;delete t.fixedBend;originalBends.delete(t);this.save()
         });
         if(t.c1||t.c2){
@@ -4100,27 +4104,27 @@ class MapView extends ClipboardView {
       });
       toolSample(lineMenu,'dash',s.dash);
       const weights=[1,2,3.5,5,8];
-      const widthButton=menu('circle','Linienstärke',()=>{
-        choiceGroup(p,'width','Linienstärke',s.width,v=>set('width',v),false,weights.map(v=>[v,v+' px']));
-        const r=el(p,'label','exactwidth','Eigene Stärke');
+      const widthButton=menu('circle',uiText('Linienstärke'),()=>{
+        choiceGroup(p,'width',uiText('Linienstärke'),s.width,v=>set('width',v),false,weights.map(v=>[v,v+' px']));
+        const r=el(p,'label','exactwidth',uiText('Eigene Stärke'));
         const i=el(r,'input'),out=el(r,'output',null,s.width+' px');
-        Object.assign(i,{type:'range',min:1,max:10,step:.5,value:s.width});i.setAttribute('aria-label','Eigene Stärke');
+        Object.assign(i,{type:'range',min:1,max:10,step:.5,value:s.width});i.setAttribute('aria-label',uiText('Eigene Stärke'));
         i.oninput=()=>{out.textContent=i.value+' px'};i.onchange=()=>set('width',Number(i.value))
       });
-      toolSample(widthButton,'width',s.width);widthButton.title='Linienstärke · '+s.width+' px';
+      toolSample(widthButton,'width',s.width);widthButton.title=uiText('Linienstärke · ')+s.width+' px';
       const fast=el(f,'div','fastlines');
-      choiceGroup(fast,'dash','Strichmuster',s.dash,v=>set('dash',v),true);
-      choiceGroup(fast,'width','Linienstärke',s.width,v=>set('width',v),true,weights.map(v=>[v,v+' px']));
+      choiceGroup(fast,'dash',uiText('Strichmuster'),s.dash,v=>set('dash',v),true);
+      choiceGroup(fast,'width',uiText('Linienstärke'),s.width,v=>set('width',v),true,weights.map(v=>[v,v+' px']));
     }
     divide();
-    const font=menu('type','Schriftart',item=>{
-      for(const [v,text] of [['inherit','Standard'],['system-ui','System'],['Georgia, serif','Georgia'],['ui-monospace, monospace','Monospace']]){
+    const font=menu('type',uiText('Schriftart'),item=>{
+      for(const [v,text] of [['inherit',uiText('Standard')],['system-ui','System'],['Georgia, serif','Georgia'],['ui-monospace, monospace','Monospace']]){
         const b=item(text,()=>set('family',v),v===(s.family||'inherit'));
         b.style.fontFamily=v;b.classList.add('kk-fontsample');b.setAttribute('aria-pressed',String(v===(s.family||'inherit')))
       }
     });
     font.textContent='Aa';font.style.fontFamily=s.family||'inherit';
-    const size=menu('type','Schriftgröße',item=>{
+    const size=menu('type',uiText('Schriftgröße'),item=>{
       for(const v of [10,12,14,15,16,18,20,24,28,32,36,40]){
         const b=item(v+' px',()=>set('size',v),s.size===v);
         b.setAttribute('aria-label',v+' px');b.setAttribute('aria-pressed',String(s.size===v));
@@ -4128,29 +4132,31 @@ class MapView extends ClipboardView {
       }
     });
     size.textContent=s.size+' ▾';size.classList.add('kk-size');
-    colors('fg','Textfarbe','baseline');
-    tool('bold','Fett',()=>toggle('bold'),s.bold);
-    tool('italic','Kursiv',()=>toggle('italic'),s.italic);
-    graphicMenu('align','Textausrichtung','align-'+s.align);
-    tool('list','Zeilen als Liste',()=>toggle('list'),s.list);
+    colors('fg',uiText('Textfarbe'),'baseline');
+    tool('bold',uiText('Fett'),()=>toggle('bold'),s.bold);
+    tool('italic',uiText('Kursiv'),()=>toggle('italic'),s.italic);
+    graphicMenu('align',uiText('Textausrichtung'),'align-'+s.align);
+    tool('list',uiText('Zeilen als Liste'),()=>toggle('list'),s.list);
     divide();
     if(t.path||t.a){
       const exists=!!m.notes?.some(n=>n.anchor===t.id&&noteText(n.body).trim());
       const note=tool('notebook-pen','Notes · T',()=>this.showMapNotes(t),exists);
-      note.setAttribute('aria-pressed',String(exists));note.title=exists?'Note öffnen · T':'Note hinzufügen · T'
+      note.setAttribute('aria-pressed',String(exists));note.title=exists?uiText('Note öffnen · T'):uiText('Note hinzufügen · T')
     }
     if(t.path){
       const lit=!!this.spotlight?.dim&&this.spotlight.key===t.id;
-      const focus=tool('focus',lit?'Hervorhebung beenden · Esc':'Umfeld hervorheben · ⇧ Z',()=>this.highlight(t),lit);
+      const focus=tool('focus',lit?uiText('Hervorhebung beenden · Esc'):uiText('Umfeld hervorheben · ⇧ Z'),()=>this.highlight(t),lit);
       focus.setAttribute('aria-pressed',String(lit));
-      tool('move-up-right','Verbindung hinzufügen · L',()=>this.link()).classList.add('kk-add-edge');
+      const link=tool('move-up-right',uiText('Verbindung hinzufügen · L'),()=>this.link());
+      link.classList.add('kk-add-edge');
+      link.setAttribute('aria-pressed',String(this.connect===t.id))
     }
-    if(t.path||t.a)tool('sticky-note','Haftnotiz anheften · N',()=>this.addPin(t));
-    else tool(t.anchor?'pin-off':'pin',t.anchor?'Lösen':'Anheften',()=>{this.binding=t.id;if(t.anchor)this.bindTo(null);else{this.draw();this.focus()}});
-    tool('message-circle','Kommentieren',()=>this.composeComment(),!!m.comments?.some(c=>!c.done&&c.anchor===t.id));
-    if(t.a)tool('trash-2','Verbindung entfernen',()=>this.drop()).classList.add('kk-remove-edge');
-    tool('sliders-horizontal','Stil · S',()=>this.togglePanel('object'),this.panel==='object');
-    menu('ellipsis','Weitere Aktionen',item=>{
+    if(t.path||t.a)tool('sticky-note',uiText('Haftnotiz anheften · N'),()=>this.addPin(t));
+    else tool(t.anchor?'pin-off':'pin',t.anchor?uiText('Lösen'):uiText('Anheften'),()=>{this.binding=t.id;if(t.anchor)this.bindTo(null);else{this.draw();this.focus()}});
+    tool('message-circle',uiText('Kommentieren'),()=>this.composeComment(),!!m.comments?.some(c=>!c.done&&c.anchor===t.id));
+    if(t.a)tool('trash-2',uiText('Verbindung entfernen'),()=>this.drop()).classList.add('kk-remove-edge');
+    tool('sliders-horizontal',uiText('Stil · S'),()=>this.togglePanel('object'),this.panel==='object');
+    menu('ellipsis',uiText('Weitere Aktionen'),item=>{
       item('Text bearbeiten',()=>this.edit());
       item('Duplizieren · ⌘ D',()=>this.duplicateSelection());
       if(this.p.clip?.text)item('Beschriftung einfügen · ⇧ ⌘ V',()=>this.pasteLabel());
@@ -4175,7 +4181,7 @@ class MapView extends ClipboardView {
     this.finishToolbar()
   }
   finishToolbar(){
-    strips.install(this.tools,'Weitere Bearbeitungswerkzeuge',iconButton,require('obsidian').Menu);
+    strips.install(this.tools,uiText('Weitere Bearbeitungswerkzeuge'),iconButton,require('obsidian').Menu);
     strips.arrange(this.tools,this.area.clientWidth-18);
     this.positionTools()
   }
@@ -4211,13 +4217,13 @@ class MapView extends ClipboardView {
       box.title=n.path;box.dataset.key=n.id;fade(box,n.id);
       if(n.image){box.classList.add('kk-media');this.renderImage(box,n);box.classList.toggle('kk-onlyimage',!!n.hideCaption)}
       rich(box,title(n),s,'node');this.markNote(box,n);this.showPortal(box,n);
-      if(!this.model&&!this.preview&&!this.app.vault.getAbstractFileByPath(n.path))el(box,'small','missing','Datei fehlt');
+      if(!this.model&&!this.preview&&!this.app.vault.getAbstractFileByPath(n.path))el(box,'small','missing',uiText('Datei fehlt'));
       if(n.fold)el(box,'span','fold',String(descendants(m,n,tree).size-1)+'  ›');
       box.onpointerdown=e=>this.drag(e,n);
       box.oncontextmenu=e=>{if(this.editing||this.hand||this.connect||this.pickSource)return;e.preventDefault();this.sel=n.id;this.panel='object';this.draw()};
       boxes.push([n,box,s]);
       if(n.id===this.sel&&!this.pickSource&&!this.connect&&!this.binding&&!this.editing)for(const side of [-1,1]){
-        const b=btn(box,'+',()=>this.create('child',side),side===-1?'Kind links anlegen':'Kind rechts anlegen');
+        const b=btn(box,'+',()=>this.create('child',side),side===-1?uiText('Kind links anlegen'):uiText('Kind rechts anlegen'));
         b.setAttribute('aria-label',b.title);b.classList.add('kk-plus',side===-1?'kk-left':'kk-right');
         b.onpointerdown=e=>e.stopPropagation()
       }
@@ -4248,7 +4254,7 @@ class MapView extends ClipboardView {
       if(t.label||chosen||this.noteAnchors.has(t.id)){
         const label=el(w,'div','edge');label.dataset.key=t.id;fade(label,t.id);label.style.left=c.label.x+'px';label.style.top=c.label.y+'px';
         label.title='Ziehen verschiebt den Text auf dem Pfeil. Doppelklick bearbeitet ihn.';
-        rich(label,t.label||(chosen?'Beschriften':''),s,'edge');this.markNote(label,t);label.classList.toggle('kk-chosen',chosen);
+        rich(label,t.label||(chosen?uiText('Beschriften'):''),s,'edge');this.markNote(label,t);label.classList.toggle('kk-chosen',chosen);
         labels.push([t.id,label]);
         label.onpointerdown=e=>this.drag(e,t,'label')
       }
@@ -4256,14 +4262,14 @@ class MapView extends ClipboardView {
         const stretch=el(w,'div','handle');stretch.classList.add('kk-stretch');this.mapGrips={c,stretch,controls:[]};
         const dot=plus(c.q,mul(vectors[c.end],Math.max(22,24/this.z)));
         stretch.style.left=dot.x+'px';stretch.style.top=dot.y+'px';
-        stretch.title='Ziehen verändert die Länge und verschiebt den Zielast';
+        stretch.title=uiText('Ziehen verändert die Länge und verschiebt den Zielast');
         stretch.onpointerdown=e=>this.drag(e,t,'length');
         for(const [key,base,control,portKey] of [['c1',c.p,c.u,'startPort'],['c2',c.q,c.v,'endPort']]){
           const guide=svg(svgLayer,'line',{x1:base.x,y1:base.y,x2:control.x,y2:control.y,stroke:'#e4863e','stroke-width':1.5,'stroke-dasharray':'4 4'});
           for(const [mode,pos] of [[key,control],[portKey,base]]){
             const handle=el(w,'div','handle');handle.style.left=pos.x+'px';handle.style.top=pos.y+'px';
             if(mode===key)this.mapGrips.controls.push({mode,base,control,b:handle,line:guide});
-            handle.title=mode===key?'Kurve ziehen':'Anschluss verschieben · ⌥ frei · Doppelklick für Automatik';
+            handle.title=mode===key?uiText('Kurve ziehen'):uiText('Anschluss verschieben · ⌥ frei · Doppelklick für Automatik');
             handle.classList.toggle('kk-socket',mode!==key);
             handle.onpointerdown=e=>this.drag(e,t,mode)
           }
@@ -4277,7 +4283,7 @@ class MapView extends ClipboardView {
       box.style.left=p.x+'px';box.style.top=p.y+'px';box.classList.toggle('kk-chosen',this.sel===t.id);
       fade(box,t.id);if(t.anchor)box.classList.add('kk-pinned');
       box.classList.toggle('kk-blank',!t.text);
-      rich(box,t.text||'Doppelklick zum Schreiben …',t.text?s:{...s,list:false,underline:false,strike:false},'pin');box.onpointerdown=e=>this.drag(e,t);
+      rich(box,t.text||uiText('Doppelklick zum Schreiben …'),t.text?s:{...s,list:false,underline:false,strike:false},'pin');box.onpointerdown=e=>this.drag(e,t);
       box.oncontextmenu=e=>{if(this.editing||this.hand||this.connect||this.pickSource)return;e.preventDefault();this.sel=t.id;this.panel='object';this.draw()};
       pins.push([t.id,p,s.span,box])
     }
@@ -4285,7 +4291,7 @@ class MapView extends ClipboardView {
     for(const [key,p,span,box] of pins)this.pinRects.set(key,{x:p.x-span/2,y:p.y,w:span,h:box.offsetHeight||62});
     this.drawGroups();this.placeMapGrips();this.drawTethers();this.drawSelection();this.renderOverview();annotations.rebuild(this,{el,iconButton});if(this.connect)this.ghost();
     if(!ns.length&&!m.pins.length&&!this.frameBoxes.size&&!this.bubbles?.length){
-      const x=el(w,'div','empty','Tab für deine erste Notiz · I für eine vorhandene Notiz');
+      const x=el(w,'div','empty',uiText('Tab für deine erste Notiz · I für eine vorhandene Notiz'));
       x.style.left=(this.area.clientWidth/2-this.ox)/this.z+'px';x.style.top=(this.area.clientHeight/2-this.oy)/this.z+'px'
     }
   }
@@ -4315,12 +4321,12 @@ class MapView extends ClipboardView {
     if(!this.storageButton)return;
     const warn=!!(this.p.storageError||this.p.readWarnings.size||this.p.storage.warnings.length);
     const visible=warn||!!this.p.offline;
-    const label=warn?'Speicher prüfen':'Offline · lokal';
+    const label=warn?uiText('Speicher prüfen'):uiText('Offline · lokal');
     const changed=this.storageButton.hidden===visible||this.storageButton.textContent!==label;
     if(changed)this.storageButton.textContent=label;
     this.storageButton.hidden=!visible;
     if(changed)strips.arrange(this.bar,this.contentEl.clientWidth);
-    this.storageButton.title=this.p.storageError||[...this.p.storage.warnings,...this.p.readWarnings.values()].join('\n')||'Kartenspeicher'
+    this.storageButton.title=this.p.storageError||[...this.p.storage.warnings,...this.p.readWarnings.values()].join('\n')||uiText('Kartenspeicher')
   }
   draw(){
     if(this.model){this.paint();return}
@@ -4329,44 +4335,47 @@ class MapView extends ClipboardView {
     if(this.spotlight&&!this.m.nodes.some(n=>n.id===this.spotlight.key))this.spotlight=null;
     if(this.spotlight?.dim&&this.node&&this.node.id!==this.spotlight.key)this.spotlight={...this.spotlight,key:this.node.id};
     const b=this.bar,f=this.foot,m=this.m,t=this.target;
+    b.setAttribute('aria-label',uiText('Kartenaktionen'));
+    f.setAttribute('aria-label',uiText('Kartennavigation'));
+    this.tools.setAttribute('aria-label',uiText('Auswahl bearbeiten'));
     const doc=b.ownerDocument,prior=doc.activeElement;
     const returnFocus=prior!==this.area&&this.boardTarget(prior);
     b.replaceChildren();f.replaceChildren();
-    const s=el(b,'select','maps');s.setAttribute('aria-label','Karte wechseln');
+    const s=el(b,'select','maps');s.setAttribute('aria-label',uiText('Karte wechseln'));
     for(const a of this.p.data.maps){const opt=el(s,'option',null,a.name);opt.value=a.id;opt.selected=a===m}
     s.onchange=()=>this.switchTo(this.p.data.maps.find(x=>x.id===s.value));
     const top=(...args)=>iconButton(b,...args);
-    this.storageButton=btn(b,'Speicher prüfen',()=>this.p.storageInfo());
+    this.storageButton=btn(b,uiText('Speicher prüfen'),()=>this.p.storageInfo());
     this.storageButton.classList.add('kk-storagewarning');this.updateStorageStatus();
-    top('pencil','Karte umbenennen',()=>this.nameMap(false),'Karte umbenennen',true);
-    top('plus','Neue Karte',()=>this.nameMap(true),'Neue Karte erstellen',true);
+    top('pencil',uiText('Karte umbenennen'),()=>this.nameMap(false),uiText('Karte umbenennen'),true);
+    top('plus',uiText('Neue Karte'),()=>this.nameMap(true),uiText('Neue Karte erstellen'),true);
     el(b,'span','divider');
-    this.undoButton=top('undo-2','Rückgängig',()=>this.restore(this.undo,this.redo),'Rückgängig · ⌘ Z',true);this.undoButton.disabled=!this.undo.length;
-    this.redoButton=top('redo-2','Wiederholen',()=>this.restore(this.redo,this.undo),'Wiederholen · ⇧ ⌘ Z',true);this.redoButton.disabled=!this.redo.length;
+    this.undoButton=top('undo-2',uiText('Rückgängig'),()=>this.restore(this.undo,this.redo),uiText('Rückgängig · ⌘ Z'),true);this.undoButton.disabled=!this.undo.length;
+    this.redoButton=top('redo-2',uiText('Wiederholen'),()=>this.restore(this.redo,this.undo),uiText('Wiederholen · ⇧ ⌘ Z'),true);this.redoButton.disabled=!this.redo.length;
     el(b,'span','divider');
-    top('square-plus','Knoten',()=>this.create('root'),'Freier Knoten · ⇧ Tab');
-    top('file-plus-2','Seite einfügen',()=>this.pick(),'Vorhandene Obsidian-Seite einfügen · I',true);
-    top('image-plus','Bild einfügen',()=>this.chooseImage(),'Bild einfügen · Datei oder Vault',true);
+    top('square-plus',uiText('Knoten'),()=>this.create('root'),uiText('Freier Knoten · ⇧ Tab'));
+    top('file-plus-2',uiText('Seite einfügen'),()=>this.pick(),uiText('Vorhandene Obsidian-Seite einfügen · I'),true);
+    top('image-plus',uiText('Bild einfügen'),()=>this.chooseImage(),uiText('Bild einfügen · Datei oder Vault'),true);
     top('notebook-tabs','Notes',()=>this.panel==='notes'&&this.noteOverview&&!this.noteSearch?this.togglePanel('notes'):this.allMapNotes(),'Notes · T').classList.toggle('kk-active',this.panel==='notes'&&!!this.noteOverview);
-    top('sticky-note','Haftnotiz',()=>this.beginPlacement('pin'),'Frei platzierbare Haftnotiz').dataset.place='pin';
-    this.commentToggle=top('messages-square','Kommentarvorschauen',()=>this.toggleComments(),'Kommentarvorschauen ein- oder ausblenden',true);
+    top('sticky-note',uiText('Haftnotiz'),()=>this.beginPlacement('pin'),uiText('Frei platzierbare Haftnotiz')).dataset.place='pin';
+    this.commentToggle=top('messages-square',uiText('Kommentarvorschauen'),()=>this.toggleComments(),uiText('Kommentarvorschauen ein- oder ausblenden'),true);
     this.commentToggle.setAttribute('aria-pressed',String(!!this.showComments));
     this.commentToggle.classList.toggle('kk-active',!!this.showComments);
-    top('workflow','Anordnen',()=>{this.remember();layout(m,this.rect);this.save();this.fit()});
+    top('workflow',uiText('Anordnen'),()=>{this.remember();layout(m,this.rect);this.save();this.fit()});
     el(b,'span','spacer');this.labBar(b);
-    top('git-fork','Graph-Links',async()=>{
+    top('git-fork',uiText('Graph-Links'),async()=>{
       if(!this.p.pages){new Publish(this).open();return}
       this.flushMapNotes();await this.p.pending;
-      if(await this.p.pages.flush(true))new Notice('Markdown-Seiten sind aktuell.')
-    },'Notes, Kommentare und Graph-Links erneut abgleichen');
-    top('arrow-right-left','Import & Export',()=>this.openLab('transfer'),'MindMup, Canvas, SVG, PNG und PDF');
-    top('palette','Design',()=>this.togglePanel('theme'),'Karte gestalten').classList.toggle('kk-active',this.panel==='theme');
+      if(await this.p.pages.flush(true))new Notice(uiText('Markdown-Seiten sind aktuell.'))
+    },uiText('Notes, Kommentare und Graph-Links erneut abgleichen'));
+    top('arrow-right-left',uiText('Import & Export'),()=>this.openLab('transfer'),uiText('MindMup, Canvas, SVG, PNG und PDF'));
+    top('palette','Design',()=>this.togglePanel('theme'),uiText('Karte gestalten')).classList.toggle('kk-active',this.panel==='theme');
     this.renderMapDock();
     if(this.chat&&this.chat.id!==this.m.id){this.chat.abort?.abort();this.chat=null}
     if(this.panel!=='ai'&&this.chat?.abort)this.chat.abort.abort();
     this.inspector();
-    strips.install(b,'Weitere Kartenaktionen',iconButton,require('obsidian').Menu);
-    strips.install(f,'Weitere Kartenwerkzeuge',iconButton,require('obsidian').Menu);
+    strips.install(b,uiText('Weitere Kartenaktionen'),iconButton,require('obsidian').Menu);
+    strips.install(f,uiText('Weitere Kartenwerkzeuge'),iconButton,require('obsidian').Menu);
     strips.arrange(b,this.contentEl.clientWidth);
     strips.arrange(f,this.area.clientWidth-18);
     this.syncOverviewSize();this.paint();this.transform();this.quick();this.liveSelection();
@@ -4383,13 +4392,13 @@ class MapView extends ClipboardView {
     panel.hidden=!this.panel;if(!this.panel)return;
     const all=this.panel==='theme',k=all?(this.category||'node'):kind(t),type=k==='root'?'node':k;
     const header=el(panel,'div','panelhead');
-    el(header,'strong',null,all?'Kartendesign':({node:'Knoten',edge:'Verbindung',pin:'Haftnotiz'})[k]);
-    iconButton(header,'x','Schließen',()=>this.togglePanel(this.panel),null,true);
+    el(header,'strong',null,all?uiText('Kartendesign'):({node:uiText('Knoten'),edge:uiText('Verbindung'),pin:uiText('Haftnotiz')})[k]);
+    iconButton(header,'x',uiText('Schließen'),()=>this.togglePanel(this.panel),null,true);
     const section=x=>el(panel,'div','section',x);
     const row=name=>{const r=el(panel,'div','setting');el(r,'span',null,name);return r};
     const options=(host,entries,current,cb)=>{
       const s=el(host,'select','choice');
-      for(const [key,name] of entries){const o=el(s,'option',null,name);o.value=key;o.selected=current===key}
+      for(const [key,name] of entries){const o=el(s,'option',null,uiText(name));o.value=key;o.selected=current===key}
       s.onchange=()=>cb(s.value);return s
     };
     const palette=['#ffffff','#193447','#155a55','#ddf3e8','#e5efff','#fce0d4','#fff0b5','#ebe2fe','#be434a','#3777cc'];
@@ -4407,24 +4416,24 @@ class MapView extends ClipboardView {
     };
     if(all){
       const {mode,paper}=canvasColors(this);
-      const scheme=options(row('Darstellung'),[['obsidian','Obsidian'],['system','System'],['custom','Feste Farbe']],mode,v=>{
+      const scheme=options(row(uiText('Darstellung')),[['obsidian','Obsidian'],['system','System'],['custom',uiText('Feste Farbe')]],mode,v=>{
         this.remember();m.theme.surface=v;delete m.theme.lockPalette;
         if(v==='custom')m.theme.paper??=paper;
         this.save()
       });
-      scheme.setAttribute('aria-label','Darstellung der Karte');
-      el(panel,'div','hint','Obsidian und System folgen dem jeweiligen Gerät. Eine feste Farbe gilt auf allen Geräten.');
-      const lock=btn(row('Geräteabgleich'),mode==='custom'?'Farben fixiert':'Hintergrund fixieren',()=>{
+      scheme.setAttribute('aria-label',uiText('Darstellung der Karte'));
+      el(panel,'div','hint',uiText('Obsidian und System folgen dem jeweiligen Gerät. Eine feste Farbe gilt auf allen Geräten.'));
+      const lock=btn(row(uiText('Geräteabgleich')),mode==='custom'?uiText('Farben fixiert'):uiText('Hintergrund fixieren'),()=>{
         this.remember();
         m.theme.lockPalette=true;
         m.theme.surface='custom';m.theme.paper=paper;this.save()
-      },'Aktuellen Hintergrund dieser Karte auf allen Geräten beibehalten');
+      },uiText('Aktuellen Hintergrund dieser Karte auf allen Geräten beibehalten'));
       lock.disabled=mode==='custom';
-      color('paper','Hintergrund',paper,v=>{m.theme.surface='custom';m.theme.paper=v;scheme.value='custom'});
-      btn(row('Punktraster'),m.theme.plain?'Aus':'Ein',()=>{this.remember();m.theme.plain=!m.theme.plain;this.save()});
-      section('Standardwerte');
-      options(panel,[['node','Knoten'],['root','Hauptthemen'],['edge','Verbindungen'],['pin','Haftnotizen']],k,v=>{this.category=v;this.inspector()});
-      el(panel,'div','hint','Individuelle Einstellungen haben Vorrang.')
+      color('paper',uiText('Hintergrund'),paper,v=>{m.theme.surface='custom';m.theme.paper=v;scheme.value='custom'});
+      btn(row(uiText('Punktraster')),m.theme.plain?uiText('Aus'):uiText('Ein'),()=>{this.remember();m.theme.plain=!m.theme.plain;this.save()});
+      section(uiText('Standardwerte'));
+      options(panel,[['node',uiText('Knoten')],['root',uiText('Hauptthemen')],['edge',uiText('Verbindungen')],['pin',uiText('Haftnotizen')]],k,v=>{this.category=v;this.inspector()});
+      el(panel,'div','hint',uiText('Individuelle Einstellungen haben Vorrang.'))
     }
     const dummy=k==='edge'?{a:'a',tree:true}:k==='pin'?{}:{path:'x',parent:k==='root'?null:'p'};
     const s=styleFor(m,all?dummy:t);
@@ -4446,45 +4455,45 @@ class MapView extends ClipboardView {
       const control=options(r,entries,s[key],value=>set(key,key==='shadow'?Number(value):value));
       control.hidden=true;control.setAttribute('aria-label',label);
       const list=choiceGroup(r,key,label,s[key],value=>{control.value=String(value);control.onchange() },true);
-      list.title=entries.find(([v])=>v===s[key])?.[1]||label
+      list.title=uiText(entries.find(([v])=>v===s[key])?.[1])||label
     };
     if(!all&&t.image){
-      section('Bild');
-      btn(row('Beschriftung'),t.hideCaption?'Aus':'Ein',()=>{this.remember();t.hideCaption=!t.hideCaption;this.save()});
-      btn(row('Original'),'Bild öffnen',()=>{
+      section(uiText('Bild'));
+      btn(row(uiText('Beschriftung')),t.hideCaption?uiText('Aus'):uiText('Ein'),()=>{this.remember();t.hideCaption=!t.hideCaption;this.save()});
+      btn(row('Original'),uiText('Bild öffnen'),()=>{
         const f=this.app.vault.getAbstractFileByPath(t.image);
-        if(f instanceof TFile)this.app.workspace.getLeaf('tab').openFile(f);else new Notice('Bild fehlt.')
+        if(f instanceof TFile)this.app.workspace.getLeaf('tab').openFile(f);else new Notice(uiText('Bild fehlt.'))
       })
     }
     if(k==='edge'){
-      section('Pfeil');
-      select('ends','Richtung');
-      select('dash','Linie');
-      select('route','Verlauf');
-      range('width','Stärke',1,10,.5);
+      section(uiText('Pfeil'));
+      select('ends',uiText('Richtung'));
+      select('dash',uiText('Linie'));
+      select('route',uiText('Verlauf'));
+      range('width',uiText('Stärke'),1,10,.5);
       if(!all)el(panel,'div','hint','Ziehe die Linie für einen Bogen, die runden Griffe für die Krümmung und die eckigen für den Anschluss. Die Raute verschiebt den Zielast und ändert die Länge. Ziehe den Text entlang der Linie.')
     }
-    section('Farben');
-    for(const [key,label] of [['bg',k==='edge'?'Textfläche':'Füllung'],['fg','Text'],['border',k==='edge'?'Pfeil':'Rahmen']])color(key,label,s[key],v=>change(key,v));
-    section('Schrift');
+    section(uiText('Farben'));
+    for(const [key,label] of [['bg',k==='edge'?uiText('Textfläche'):uiText('Füllung')],['fg','Text'],['border',k==='edge'?uiText('Pfeil'):uiText('Rahmen')]])color(key,label,s[key],v=>change(key,v));
+    section(uiText('Schrift'));
     const strip=el(panel,'div','strip');
-    for(const [key,icon,name] of [['bold','bold','Fett'],['italic','italic','Kursiv'],['underline','underline','Unterstreichen'],['strike','strikethrough','Durchstreichen'],['list','list','Aufzählung']]){
+    for(const [key,icon,name] of [['bold','bold',uiText('Fett')],['italic','italic',uiText('Kursiv')],['underline','underline',uiText('Unterstreichen')],['strike','strikethrough',uiText('Durchstreichen')],['list','list',uiText('Aufzählung')]]){
       const b=iconButton(strip,icon,name,()=>set(key,!s[key]),name,true);b.classList.toggle('kk-active',!!s[key]);b.setAttribute('aria-pressed',String(!!s[key]))
     }
-    select('align','Ausrichtung');
-    range('size','Schriftgröße',10,40);
-    section('Form');
-    range('span',k==='edge'?'Max. Breite':'Breite',100,500,2);
-    if(k!=='edge')range('width','Randstärke',0,10,.5);
-    range('radius','Eckradius',0,55);range('pad','Innenabstand',0,36);
-    select('shadow','Schatten');
+    select('align',uiText('Ausrichtung'));
+    range('size',uiText('Schriftgröße'),10,40);
+    section(uiText('Form'));
+    range('span',k==='edge'?uiText('Max. Breite'):uiText('Breite'),100,500,2);
+    if(k!=='edge')range('width',uiText('Randstärke'),0,10,.5);
+    range('radius',uiText('Eckradius'),0,55);range('pad',uiText('Innenabstand'),0,36);
+    select('shadow',uiText('Schatten'));
     const actions=el(panel,'div','actions');
-    if(!all&&t.path)btn(actions,'Elternknoten einfügen',()=>this.create('parent'),'P');
+    if(!all&&t.path)btn(actions,uiText('Elternknoten einfügen'),()=>this.create('parent'),'P');
     if(!all){
-      btn(actions,'Stil kopieren',()=>{this.stamp={k,style:structuredClone(s)};this.inspector();new Notice('Stil kopiert')});
-      btn(actions,'Einfügen',()=>{this.remember();t.style=structuredClone(this.stamp.style);this.save()}).disabled=this.stamp?.k!==k
+      btn(actions,uiText('Stil kopieren'),()=>{this.stamp={k,style:structuredClone(s)};this.inspector();new Notice(uiText('Stil kopiert'))});
+      btn(actions,uiText('Einfügen'),()=>{this.remember();t.style=structuredClone(this.stamp.style);this.save()}).disabled=this.stamp?.k!==k
     }
-    btn(actions,'Stil zurücksetzen',()=>{this.remember();if(all)delete m.theme[k];else delete t.style;this.save()});
+    btn(actions,uiText('Stil zurücksetzen'),()=>{this.remember();if(all)delete m.theme[k];else delete t.style;this.save()});
     const sig=String(this.panel)+k;
     panel.scrollTop=this.panelKey===sig?old:0;this.panelKey=sig;
   }
@@ -4780,11 +4789,13 @@ class Karten extends Plugin {
     catch(e){new Notice('Konzeptkarten konnte nicht starten. '+e.message,0);throw e}
     if(this.storage.legacyBackup)new Notice('Übernahme geprüft. '+this.data.maps.length+' Karten im Ordner '+MAP_DIR+'. Original gesichert.',8000);
     if(this.storage.warnings.length)new Notice(this.storage.warnings.join('\n'),0);
-    this.addCommand({id:'storage',name:'Speicherstatus prüfen',callback:()=>this.storageInfo()});
+    this.preferences=preferences(this,require('obsidian'));
     presenter.register(this,ItemView,{el,btn,noteText});
     this.registerView(TYPE,leaf=>new MapView(leaf,this));
-    registerNavigation(this,{Menu:require('obsidian').Menu,FuzzySuggestModal,Notice,mapPath});
-    this.watchMaps();discussion.init(this,Notice);
+    const {Menu,Platform}=require('obsidian');
+    this.watchMaps();
+    this.navigation=registerNavigation(this,{Menu,Platform,ItemView,setIcon,FuzzySuggestModal,Notice,mapPath});
+    discussion.init(this,Notice);
     this.app.workspace.onLayoutReady?.(()=>{
       if(this.stopped)return;
       this.pages=new PageMirror(this,{title,noteText,styleFor},msg=>new Notice('Seitenabgleich unvollständig.\n'+msg,9000));
@@ -4813,9 +4824,9 @@ class Karten extends Plugin {
         const {files}=await this.storage.io.list(MAP_DIR);
         for(const m of this.data.maps)queue(mapPath(m.id));
         for(const path of files)queue(path)
-      }catch(e){new Notice('Kartenordner nicht lesbar. '+e.message)}
+      }catch(e){new Notice(uiText('Kartenordner nicht lesbar. ')+e.message)}
     };
-    this.addCommand({id:'refresh-maps',name:'Kartendateien erneut prüfen',callback:scan});
+    this.scanMaps=scan;
     this.offline=this.resumeOffline=globalThis.window?.navigator?.onLine===false;
     if(globalThis.window)for(const event of ['offline','online']){
       this.registerDomEvent?.(window,event,()=>{
@@ -4880,6 +4891,7 @@ class Karten extends Plugin {
     }finally{
       this.reading=false;
       if(!this.stopped){
+        this.navigation?.refresh();
         for(const v of this.views())v.updateStorageStatus();
         this.scheduleRead(this.views().some(v=>v.deferRefresh())?300:50)
       }
@@ -5023,37 +5035,37 @@ class Karten extends Plugin {
   }
   storageInfo(){
     const modal=new Modal(this.app),box=modal.contentEl;
-    modal.setTitle('Kartenspeicher');
-    if(this.offline)el(box,'p',null,'Offline · Du arbeitest lokal. Sobald die Verbindung zurückkehrt, prüft Konzeptkarten den Kartenordner erneut. Den Upload übernimmt dein Sync-Dienst.');
+    modal.setTitle(uiText('Kartenspeicher'));
+    if(this.offline)el(box,'p',null,uiText('Offline · Du arbeitest lokal. Sobald die Verbindung zurückkehrt, prüft Konzeptkarten den Kartenordner erneut. Den Upload übernimmt dein Sync-Dienst.'));
     const active=this.data.active;
-    el(box,'p',null,'Die Dateien liegen im Vault. Neuere Kartendateien werden nach einer Eingabe automatisch geladen. Für den Transport zwischen Geräten ist ein separater Sync-Dienst erforderlich.');
+    el(box,'p',null,uiText('Die Dateien liegen im Vault. Neuere Kartendateien werden nach einer Eingabe automatisch geladen. Für den Transport zwischen Geräten ist ein separater Sync-Dienst erforderlich.'));
     for(const text of [...this.storage.warnings,...this.readWarnings.values(),this.storageError].filter(Boolean))el(box,'p','storageproblem',text);
     for(const m of this.data.maps){
       const row=el(box,'div','storageitem');
       const revision=this.storage.entries.get(m.id)?.revision;
       el(row,'strong',null,m.name+(active===m.id?' · geöffnet':''));
-      el(row,'small',null,revision?'Stand '+revision:'Noch nicht gespeichert');
+      el(row,'small',null,revision?uiText('Stand ')+revision:uiText('Noch nicht gespeichert'));
       el(row,'code',null,mapPath(m.id));
-      if(this.readWarnings.has(mapPath(m.id))||this.storage.recovered.has(m.id))btn(row,'Stände vergleichen',async()=>{
+      if(this.readWarnings.has(mapPath(m.id))||this.storage.recovered.has(m.id))btn(row,uiText('Stände vergleichen'),async()=>{
         try{
           const preview=await this.previewConflict(m.id),local=JSON.parse(preview.local),disk=preview.entry;
           modal.close();
-          showComparison(this.app,local.map,disk.map,['Hier geöffnet','Datei im Vault'],{
+          showComparison(this.app,local.map,disk.map,[uiText('Hier geöffnet'),uiText('Datei im Vault')],{
             detail:'Die Vault-Datei bleibt an ihrem Ort ('+disk.versions.length+' Versionen). Der geöffnete Stand wird als eigene Karte gesichert ('+local.versions.length+' Versionen). Beide verweisen auf dieselben Markdown-Seiten.',
             run:()=>this.keepBoth(preview)
           })
         }catch(e){new Notice('Vergleich nicht möglich. '+e.message)}
       })
     }
-    el(box,'p',null,'Sicherungsordner im Vault');
+    el(box,'p',null,uiText('Sicherungsordner im Vault'));
     el(box,'code','storagepath',this.storage.base+'/recovery');
-    if(this.storageError)btn(box,'Speichern erneut versuchen',async()=>{modal.close();await this.save();this.storageInfo()})
+    if(this.storageError)btn(box,uiText('Speichern erneut versuchen'),async()=>{modal.close();await this.save();this.storageInfo()})
     modal.open()
   }
   storageStatus(error){
     const changed=this.storageError!==error;
     this.storageError=error;
-    if(changed&&error)new Notice('Karte nicht vollständig gespeichert. '+error,12000);
+    if(changed&&error)new Notice(uiText('Karte nicht vollständig gespeichert. ')+error,12000);
     if(changed)for(const l of this.app.workspace.getLeavesOfType?.(TYPE)||[])l.view?.updateStorageStatus?.()
   }
   save(){
@@ -5065,6 +5077,7 @@ class Karten extends Plugin {
       this.queued=this.storage.snapshot(this.data)
     }
     catch(e){this.storageStatus(e.message);return this.pending}
+    this.navigation?.refresh();
     if(this.writing)return this.pending;
     this.writing=true;
     this.pending=this.pending.then(async()=>{
@@ -5078,7 +5091,10 @@ class Karten extends Plugin {
     });
     return this.pending
   }
-  async show(){
+  show(){
+    return this.openingEditor??=this.openEditor().finally(()=>{this.openingEditor=null})
+  }
+  async openEditor(){
     const w=this.app.workspace;let l=w.getLeavesOfType(TYPE)[0];
     if(!l){l=w.getLeaf('tab');await l.setViewState({type:TYPE,active:true})}
     await w.revealLeaf(l);

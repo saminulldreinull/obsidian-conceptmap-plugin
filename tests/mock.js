@@ -1,5 +1,5 @@
 'use strict';
-module.exports=async({main,data,clipboard})=>{
+module.exports=async({main,data,clipboard,setup})=>{
 const files=new Map();
 class TFile{constructor(path,body){this.path=path;this.body=body;this.extension=path.split('.').pop()}}
 class ItemView{registerDomEvent(t,k,f,c){t.addEventListener(k,f,c)} constructor(leaf){this.navigation=true;this.contentEl=document.querySelector('main');this.app=leaf.app}}
@@ -23,6 +23,7 @@ const app={vault:{on(){},read:async f=>f.body,process:async(f,fn)=>f.body=fn(f.b
 for(const n of data.maps[0].nodes)files.set(n.path,new TFile(n.path,'# '+n.path));
 require('./vault.js').install(app,data,window);
 window.files=files;
+setup?.(lib,app);
 let module={};new Function('module','require',main)(module,name=>name==='electron'?{clipboard}:lib);
 return (async()=>{const p=new module.exports();await p.onload();window.v=p.factory({app});await window.v.onOpen()})();
 

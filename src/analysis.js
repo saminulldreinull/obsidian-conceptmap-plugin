@@ -1,4 +1,5 @@
 'use strict';
+const {uiText}=require('./locale');
 function analyze(m,title,styleFor){
   const connected=new Set(),pairs=new Map(),titles=new Map(),duplicates=[],parallel=[];
   const normalized=s=>s.normalize('NFC').trim().toLowerCase().replace(/\s+/g,' ');
@@ -56,8 +57,8 @@ function show(v,ui){
   function preview(a,b){
     try{
       const before=JSON.stringify(m),merged=combine(m,a.id,b.id,validateMap);
-      compare(v.app,m,merged,['Aktuell','Nach Zusammenführen'],{
-        label:'Zusammenführen',detail:'Behalten wird '+a.path+'. Auch die Datei '+b.path+' bleibt im Vault. Verbindungen, Notes und Kommentare wechseln zum ersten Knoten. Ein zweiter Elternpfeil wird zum Querverweis.',
+      compare(v.app,m,merged,[uiText('Aktuell'),uiText('Nach Zusammenführen')],{
+        label:uiText('Zusammenführen'),detail:uiText('Behalten wird ')+a.path+uiText('. Auch die Datei ')+b.path+uiText(' bleibt im Vault. Verbindungen, Notes und Kommentare wechseln zum ersten Knoten. Ein zweiter Elternpfeil wird zum Querverweis.'),
         run:()=>{
           if(v.m!==m||JSON.stringify(m)!==before||v.busy||v.editing||v.tracking||v.live||!v.p.data.maps.includes(m))throw Error('Ansicht geändert. Bitte erneut prüfen.');
           v.checkpoint('Vor Zusammenführen',m,true,true);v.remember();
@@ -68,15 +69,15 @@ function show(v,ui){
   }
   const picked=v.pickedKeys(),pair=m.nodes.filter(n=>picked.has(n.id));
   if(pair.length===2){
-    heading('Auswahl zusammenführen');
-    for(const a of pair)row('merge',title(a)+' behalten',()=>preview(a,pair.find(n=>n!==a)),a.path)
+    heading(uiText('Auswahl zusammenführen'));
+    for(const a of pair)row('merge',title(a)+uiText(' behalten'),()=>preview(a,pair.find(n=>n!==a)),a.path)
   }
-  heading('Gleiche Titel · '+duplicates.length);
-  help('Öffne den Vergleich oder wähle zwei Knoten aus, um die Zielseite selbst festzulegen.');
-  for(const [a,b] of duplicates)row('columns-2',title(a),()=>preview(a,b),a.path===b.path?'Gleiche Seite':'Verschiedene Markdown-Seiten');
-  heading('Gleichartige Pfeile · '+parallel.length);
-  for(const e of parallel)row('move-up-right',e.label||'Ohne Titel',()=>focus(e),'Auf Karte zeigen');
-  heading('Ohne Verbindung · '+isolated.length);
+  heading(uiText('Gleiche Titel · ')+duplicates.length);
+  help(uiText('Öffne den Vergleich oder wähle zwei Knoten aus, um die Zielseite selbst festzulegen.'));
+  for(const [a,b] of duplicates)row('columns-2',title(a),()=>preview(a,b),a.path===b.path?uiText('Gleiche Seite'):uiText('Verschiedene Markdown-Seiten'));
+  heading(uiText('Gleichartige Pfeile · ')+parallel.length);
+  for(const e of parallel)row('move-up-right',e.label||uiText('Ohne Titel'),()=>focus(e),uiText('Auf Karte zeigen'));
+  heading(uiText('Ohne Verbindung · ')+isolated.length);
   for(const n of isolated)row('locate',title(n),()=>focus(n),n.path)
 }
 module.exports={analyze,combine,show};

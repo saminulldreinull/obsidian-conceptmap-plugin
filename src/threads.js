@@ -1,4 +1,5 @@
 'use strict';
+const {uiText}=require('./locale');
 // Replies belong to their root. No second anchor, no independent resolved state.
 function validateThreads(comments=[]){
  const seen=new Set();
@@ -21,7 +22,7 @@ function validateThreads(comments=[]){
 function activity(c){return c.replies?.at(-1)?.at??c.at}
 function count(c){
  const n=c.replies?.length||0;
- return n===1?'1 Antwort':n+' Antworten'
+ return n===1?uiText('1 Antwort'):n+uiText(' Antworten')
 }
 function renderThread(v,card,c,api,fmt,author){
  const {btn,el,id,iconButton}=api;
@@ -35,7 +36,7 @@ function renderThread(v,card,c,api,fmt,author){
   return next
  };
  const fresh=()=>m===v.m&&card.isConnected&&m.comments.includes(c);
- const toggle=btn(card,(active?'▾ ':'▸ ')+count(c)+(drafts.has(key)?' · Entwurf':''),()=>{
+ const toggle=btn(card,(active?'▾ ':'▸ ')+count(c)+(drafts.has(key)?uiText(' · Entwurf'):''),()=>{
   v.threadId=active?null:c.id;rerender()
  });
  toggle.classList.add('kk-threadtoggle');toggle.setAttribute('aria-expanded',String(active));
@@ -46,7 +47,7 @@ function renderThread(v,card,c,api,fmt,author){
    const item=el(list,'div','reply');
    const head=el(item,'div','replyhead');
    el(head,'strong',null,r.author);el(head,'small',null,fmt(r.at));
-   icon(head,'trash-2','Antwort löschen',()=>{
+   icon(head,'trash-2',uiText('Antwort löschen'),()=>{
     if(!fresh()||!c.replies.includes(r))return;
     v.remember();c.replies=c.replies.filter(x=>x!==r);v.save()
    });
@@ -55,7 +56,7 @@ function renderThread(v,card,c,api,fmt,author){
  }
  const actions=el(card,'div','labribbon');
  if(!c.done){
-  const reply=btn(actions,'Antworten',()=>{
+  const reply=btn(actions,uiText('Antworten'),()=>{
    v.threadId=c.id;
    const box=rerender()?.querySelector('textarea');
    if(box){const field=author.value.trim()?box:v.side.querySelector('.kk-composer input');field.focus();field.scrollIntoView?.({block:'nearest'})}
@@ -63,8 +64,8 @@ function renderThread(v,card,c,api,fmt,author){
   reply.classList.add('kk-answer');reply.hidden=active;
   if(active){
    const field=el(card,'textarea','commenttext');
-   field.placeholder='Antwort schreiben …';field.maxLength=4000;
-   field.setAttribute('aria-label','Antwort an '+c.author);
+   field.placeholder=uiText('Antwort schreiben …');field.maxLength=4000;
+   field.setAttribute('aria-label',uiText('Antwort an ')+c.author);
    field.value=drafts.get(key)||'';
    const send=()=>{
     if(!fresh()||c.done)return;
@@ -78,7 +79,7 @@ function renderThread(v,card,c,api,fmt,author){
     drafts.delete(key);v.save();
     v.side.querySelector('.kk-threadfocus .kk-reply:last-child')?.scrollIntoView?.({block:'nearest'})
    };
-   const submit=btn(card,'Antwort senden',send,'Antwort senden · ⌘ / Strg + Enter');
+   const submit=btn(card,uiText('Antwort senden'),send,uiText('Antwort senden · ⌘ / Strg + Enter'));
    submit.classList.add('mod-cta','kk-sendreply');
    field.oninput=()=>{
     if(field.value)drafts.set(key,field.value);else drafts.delete(key);

@@ -1,6 +1,13 @@
-# Konzeptkarten 0.25.0
+# Konzeptkarten 0.26.0
 
 Obsidian-Plugin für Concept Maps mit Markdown-Knoten, frei formbaren Pfeilen, Notes, Haftnotizen und Präsentationen. Das Repository enthält den Plugin-Code, die Dokumentation und synthetische Testdaten. Die interaktiven Karten bleiben im jeweiligen Vault.
+
+## Neu in 0.26.0
+
+- **Kartenübersicht** – Das Symbol mit den verbundenen Kästchen öffnet Editor und Kartenliste. Die Übersicht hat einen eigenen Reiter links. Das Ordnersymbol führt weiter zum Dateiexplorer. Karten dieses Vaults lassen sich filtern, mit dem Stern anheften und per Eingabetaste öffnen. Über „+“ erstellst du eine Karte. „Karten durchsuchen“ sucht auch in den Inhalten.
+- **Einstellungen** – Unter Einstellungen → Konzeptkarten kannst du das Symbol und das automatische Öffnen der Übersicht unabhängig abschalten. Der Befehl „Kartenübersicht öffnen“ bleibt verfügbar. Die Anzeigesprache folgt Obsidian oder lässt sich auf Deutsch oder Englisch stellen. Vorlieben und Favoriten gelten pro Vault und Gerät. Kartendaten und Textmodell behalten ihre Sprache.
+- **Verbindungen** – Der Pfeil in der Auswahlleiste ist neutral. Die untere Werkzeugleiste zeigt den aktiven Verbindungsmodus. Esc beendet ihn.
+- **Obsidian Canvas** – Die Übersicht zeigt interaktive Konzeptkarten. Native .canvas-Dateien bleiben im Dateiexplorer. Zum Öffnen nativer Canvas-Exporte in Obsidian muss das Canvas-Kernplugin aktiviert sein.
 
 ## Neu in 0.25.0
 

@@ -1,4 +1,5 @@
 'use strict';
+const {uiText}=require('./locale');
 module.exports=(Base,{Notice,id,title,items,defaults,clamp,pinPos,validateMap})=>class ClipboardView extends Base {
   // Keep the rich payload in this vault's plugin instance. The OS gets only
   // readable captions and an opaque token, never hidden notes or file paths.
@@ -38,9 +39,9 @@ module.exports=(Base,{Notice,id,title,items,defaults,clamp,pinPos,validateMap})=
     const ends=m.nodes.filter(n=>needed.has(n.id)&&!keys.has(n.id));
     const positions=new Map(pins.map(p=>[p.id,pinPos(p,this.rect,this.curves)]));
     const only=this.target;
-    const captions=only?[only.path?title(only):only.a?only.label||'Verbindung':only.text]:frame?[frame.name]:[
+    const captions=only?[only.path?title(only):only.a?only.label||uiText('Verbindung'):only.text]:frame?[frame.name]:[
       ...nodes.filter(n=>explicit.has(n.id)).map(title),
-      ...edges.filter(e=>explicit.has(e.id)||explicit.has(e.a)&&explicit.has(e.b)).map(e=>e.label||'Verbindung'),
+      ...edges.filter(e=>explicit.has(e.id)||explicit.has(e.a)&&explicit.has(e.b)).map(e=>e.label||uiText('Verbindung')),
       ...pins.filter(p=>explicit.has(p.id)||explicit.has(p.anchor)).map(p=>p.text),
       ...frames.filter(g=>g.keys.every(k=>explicit.has(k))).map(g=>g.name)];
     return structuredClone({token:id(),source:m.id,nodes,edges,pins,notes,frames,ends,positions,text:captions.join('\n')})
@@ -122,19 +123,19 @@ module.exports=(Base,{Notice,id,title,items,defaults,clamp,pinPos,validateMap})=
     const clip=this.captureClip();if(!clip)return false;
     if(event?!this.writeClip(event,clip):keyboard&&!this.writeSelection(clip))return false;
     this.p.clip=clip;this.focus();
-    new Notice('Kopiert · ⌘ V zum Einfügen',1400);return true
+    new Notice(uiText('Kopiert · ⌘ V zum Einfügen'),1400);return true
   }
   cutClip(event){
     const clip=this.captureClip();if(!clip)return;
     const written=event?this.writeClip(event,clip):this.writeSelection(clip);
-    if(!written){new Notice('Zwischenablage nicht verfügbar. Die Auswahl bleibt erhalten.');return}
+    if(!written){new Notice(uiText('Zwischenablage nicht verfügbar. Die Auswahl bleibt erhalten.'));return}
     const keys=new Set([...clip.nodes,...clip.edges,...clip.pins].map(t=>t.id));
     this.p.clip=clip;
     this.removeBatch(keys,clip);
     // Only the very first paste into the unchanged source can safely move
     // original IDs, cross-boundary edges, frames and presentation references.
     clip.move={before:this.undo.at(-1),after:JSON.stringify(this.m)};
-    new Notice('Ausgeschnitten · ⌘ V zum Einfügen · ⌘ Z zum Wiederherstellen',2300)
+    new Notice(uiText('Ausgeschnitten · ⌘ V zum Einfügen · ⌘ Z zum Wiederherstellen'),2300)
   }
   moveClip(clip,here){
     const next=structuredClone(clip.move.before);
@@ -183,7 +184,7 @@ module.exports=(Base,{Notice,id,title,items,defaults,clamp,pinPos,validateMap})=
     for(const n of add.nodes)delete n.parent;
     for(const old of clip.edges){
       const a=ids.get(old.a),b=ids.get(old.b);
-      if(!a||!b||a===b){new Notice('Zum Einfügen zwei verschiedene Zielknoten auswählen.');return}
+      if(!a||!b||a===b){new Notice(uiText('Zum Einfügen zwei verschiedene Zielknoten auswählen.'));return}
       const e=copy('edges',old);e.a=a;e.b=b;
       if(e.tree&&byId.has(a)&&byId.has(b))byId.get(b).parent=a;
       else if(e.tree){
@@ -245,7 +246,7 @@ module.exports=(Base,{Notice,id,title,items,defaults,clamp,pinPos,validateMap})=
     this.save();
     const box=area?.area||this.groupBox||this.rect.get(this.sel)||this.pinRects.get(this.sel);
     if(box&&box.w*this.z<this.area.clientWidth-70&&box.h*this.z<this.area.clientHeight-100)this.reveal(box);
-    if(add.nodes.length)new Notice('Kopie mit denselben Markdown-Seiten · Rückgängig mit ⌘ Z',2300)
+    if(add.nodes.length)new Notice(uiText('Kopie mit denselben Markdown-Seiten · Rückgängig mit ⌘ Z'),2300)
   }
   duplicateSelection(){this.pasteClip(this.captureClip(),true)}
   pasteLabel(){
