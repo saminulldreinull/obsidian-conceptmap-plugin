@@ -4314,8 +4314,11 @@ class MapView extends ClipboardView {
   updateStorageStatus(){
     if(!this.storageButton)return;
     const warn=!!(this.p.storageError||this.p.readWarnings.size||this.p.storage.warnings.length);
-    const changed=this.storageButton.hidden===warn;
-    this.storageButton.hidden=!warn;
+    const visible=warn||!!this.p.offline;
+    const label=warn?'Speicher prüfen':'Offline · lokal';
+    const changed=this.storageButton.hidden===visible||this.storageButton.textContent!==label;
+    if(changed)this.storageButton.textContent=label;
+    this.storageButton.hidden=!visible;
     if(changed)strips.arrange(this.bar,this.contentEl.clientWidth);
     this.storageButton.title=this.p.storageError||[...this.p.storage.warnings,...this.p.readWarnings.values()].join('\n')||'Kartenspeicher'
   }
@@ -4529,6 +4532,8 @@ function validateMap(m){
 function validateDocument(doc,path){
   if(doc?.format!==FORMAT||!Number.isSafeInteger(doc.revision)||doc.revision<1||!Array.isArray(doc.versions))
     throw Error('Unbekanntes Kartenformat in '+path);
+  if(doc.ancestors!==undefined&&(!Array.isArray(doc.ancestors)||doc.ancestors.length>25||doc.revision===1&&doc.ancestors.length||
+      doc.ancestors.some(h=>typeof h!=='string'||!/^[a-f0-9]{64}$/.test(h))))throw Error('Ungültiger Kartenverlauf.');
   validateMap(doc.map);
   if(mapPath(doc.map.id)!==path)throw Error('Karten-ID und Dateiname passen nicht zusammen.');
   for(const v of doc.versions){
@@ -4565,6 +4570,7 @@ class MapStorage {
     this.plugin=plugin;this.app=plugin.app;this.vault=this.app.vault;this.io=this.vault.adapter;
     this.base=plugin.manifest?.dir||this.vault.configDir+'/plugins/konzeptkarten';
     this.config=this.base+'/data.json';
+    this.seeds=new Map()
     this.entries=new Map();this.warnings=[];this.recovered=new Map()
   }
   async ensure(path){
@@ -4578,6 +4584,35 @@ class MapStorage {
     await this.io.write(path,raw);
     if(await this.io.read(path)!==raw)throw Error('Sicherung konnte nicht geprüft werden.');
     return path
+  }
+  // The vault-local index contains only a checksum and a recovery filename.
+  async offlinePayload(key,digest){
+    const seed=this.app.loadLocalStorage('konzeptkarten:offline:'+key);
+    if(!seed||seed.digest!==digest||typeof seed.name!=='string'||!seed.name.startsWith('offline-'+key+'-')||
+        !/^[a-zA-Z0-9_-]+\.json$/.test(seed.name))return;
+    const raw=await this.io.read(this.base+'/recovery/'+seed.name);
+    if(await reconciliation.hash(raw)!==digest)throw Error('Offline-Sicherung weicht ab.');
+    const doc=JSON.parse(raw);
+    validateDocument(doc,mapPath(key));
+    migrate(doc.map);
+    return JSON.stringify({map:doc.map,versions:doc.versions})
+  }
+  async pinBaseline(key,old,parents){
+    if(!old||!this.plugin.offline)return;
+    const index='konzeptkarten:offline:'+key;
+    let digest=this.seeds.get(key);
+    if(!digest){
+      const prior=this.app.loadLocalStorage(index);
+      if(this.plugin.resumeOffline&&prior&&JSON.parse(old.raw).ancestors?.includes(prior.digest)&&await this.offlinePayload(key,prior.digest)){
+        digest=prior.digest
+      }else{
+        digest=parents[0];
+        const copy=await this.backup(old.raw,'offline-'+key);
+        this.app.saveLocalStorage(index,{digest,name:copy.split('/').pop()})
+      }
+      this.seeds.set(key,digest)
+    }
+    if(!parents.includes(digest))parents.splice(23,1,digest)
   }
   async create(path,text){
     if(await this.io.exists(path))throw Error('Datei ist bereits vorhanden. '+path);
@@ -4699,10 +4734,16 @@ class MapStorage {
       const path=mapPath(key),revision=(old?.revision||0)+1;
       let next;
       try{
-        next=encodeDocument(payload,revision,await reconciliation.ancestry(old));
+        const parents=await reconciliation.ancestry(old);
+        try{await this.pinBaseline(key,old,parents)}
+        catch(e){
+          const warning='Offline-Sicherung prüfen · '+key+' · '+e.message;
+          if(!this.warnings.includes(warning)){this.warnings.push(warning);new Notice(warning,9000)}
+        }
+        next=encodeDocument(payload,revision,parents);
         if(old)await this.replace(path,old.raw,next);
         else await this.create(path,next);
-        this.entries.set(key,{revision,raw:next,payload,parent:old&&{raw:old.raw,payload:old.payload}});this.recovered.delete(key)
+        this.entries.set(key,{revision,raw:next,payload,history:reconciliation.history(old,parents[0],parents)});this.recovered.delete(key)
       }catch(e){
         let recovery=this.recovered.get(key);
         try{
@@ -4767,13 +4808,26 @@ class Karten extends Plugin {
       queue(old);queue(file.path);
       this.renameLinks(file,old)
     }));
-    this.addCommand({id:'refresh-maps',name:'Kartendateien erneut prüfen',callback:async()=>{
+    const scan=async()=>{
       try{
         const {files}=await this.storage.io.list(MAP_DIR);
         for(const m of this.data.maps)queue(mapPath(m.id));
         for(const path of files)queue(path)
       }catch(e){new Notice('Kartenordner nicht lesbar. '+e.message)}
-    }})
+    };
+    this.addCommand({id:'refresh-maps',name:'Kartendateien erneut prüfen',callback:scan});
+    this.offline=this.resumeOffline=globalThis.window?.navigator?.onLine===false;
+    if(globalThis.window)for(const event of ['offline','online']){
+      this.registerDomEvent?.(window,event,()=>{
+        if(this.stopped)return;
+        this.offline=event==='offline';
+        for(const v of this.views())v.updateStorageStatus();
+        if(!this.offline){
+          this.resumeOffline=false;this.storage.seeds.clear();
+          return scan()
+        }
+      })
+    }
   }
   onunload(){
     this.stopped=true;clearTimeout(this.pages?.timer);clearTimeout(this.archiveTimer);for(const v of this.views()){v.keepDraft();v.chat?.abort?.abort()}clearTimeout(this.readTimer);this.incoming?.clear()
@@ -4834,24 +4888,17 @@ class Karten extends Plugin {
   async mergeIncoming(key,path,old,entry){
     if(!old||old.raw===entry.raw)return false;
     const current=()=>JSON.stringify(recordsOf(this.data).get(key));
-    const local=current(),base=await reconciliation.common(old,entry,local);
+    const local=current(),base=await reconciliation.common(old,entry,local,digest=>this.storage.offlinePayload(key,digest));
     const changed=()=>this.stopped||this.writing||this.incoming.has(path)||this.storage.entries.get(key)!==old||
       this.views().some(v=>v.deferRefresh())||current()!==local;
     if(changed()){this.incoming.add(path);throw Error('Stand erneut prüfen.')}
-    if(!base){
-      const remote=JSON.parse(entry.raw);
-      if(Array.isArray(remote.ancestors)&&entry.revision>old.revision&&
-         !remote.ancestors.includes(await reconciliation.hash(old.raw))&&entry.revision-old.revision<=remote.ancestors.length)
-        throw Error('Abweichender Verlauf. Beide Stände separat prüfen.');
-      if(changed()){this.incoming.add(path);throw Error('Stand erneut prüfen.')}
-      return false
-    }
+    if(!base)return false;
     const result=reconciliation.merge(JSON.parse(base),JSON.parse(local),entry);
     // LiveSync may already have applied the complete three-way merge without
     // changing the revision. Accept only the verified result and do not echo it.
     const payload=JSON.stringify(result);
     let accepted=entry;
-    if(entry.payload!==payload){
+    if(entry.payload!==payload||entry.revision<old.revision){
       const revision=Math.max(old.revision,entry.revision)+1;
       const parents=await reconciliation.ancestry(entry);
       const other=await reconciliation.hash(old.raw);
@@ -4863,7 +4910,9 @@ class Karten extends Plugin {
       if(this.stopped||this.writing||this.storage.entries.get(key)!==old||current()!==local||this.views().some(v=>v.deferRefresh())){
         this.incoming.add(path);throw Error('Stand erneut prüfen.')
       }
-      accepted={...result,revision,raw}
+      const history=reconciliation.history(old,other,parents);
+      history.set(parents[0],entry.payload);
+      accepted={...result,revision,raw,history}
     }
     this.acceptMap(accepted,path,true);
     this.storage.recovered.delete(key);
@@ -4889,11 +4938,7 @@ class Karten extends Plugin {
     }
     migrate(map);
     const payload=JSON.stringify({map,versions});
-    const next={revision,raw,payload};
-    // Keep only one predecessor, including when a filesystem event arrived
-    // before LiveSync finished resolving concurrent changes on this device.
-    if(old&&revision>old.revision)next.parent={raw:old.raw,payload:old.payload};
-    if(old&&revision===old.revision)next.parent=old.parent;
+    const next={revision,raw,payload,history:entry.history};
     if(!reviewed&&old?.payload===payload){this.storage.entries.set(key,next);return}
     const previous=data.maps[index],prevVersions=data.versions;
     if(index<0)data.maps.push(map);else data.maps[index]=map;
@@ -4979,6 +5024,7 @@ class Karten extends Plugin {
   storageInfo(){
     const modal=new Modal(this.app),box=modal.contentEl;
     modal.setTitle('Kartenspeicher');
+    if(this.offline)el(box,'p',null,'Offline · Du arbeitest lokal. Sobald die Verbindung zurückkehrt, prüft Konzeptkarten den Kartenordner erneut. Den Upload übernimmt dein Sync-Dienst.');
     const active=this.data.active;
     el(box,'p',null,'Die Dateien liegen im Vault. Neuere Kartendateien werden nach einer Eingabe automatisch geladen. Für den Transport zwischen Geräten ist ein separater Sync-Dienst erforderlich.');
     for(const text of [...this.storage.warnings,...this.readWarnings.values(),this.storageError].filter(Boolean))el(box,'p','storageproblem',text);

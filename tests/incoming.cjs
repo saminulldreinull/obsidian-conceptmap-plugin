@@ -9,9 +9,10 @@ const file=path('politik');
 const wait=n=>new Promise(r=>setTimeout(r,n));
 async function device(store){
   const events={},views=[],commands={},app={vault:{on(k,fn){events[k]=fn},getAbstractFileByPath(){}},workspace:{getLeavesOfType:()=>views}};
-  connect(app,store);
+  connect(app,store,store.local??=new Map());
   class Plugin{
     constructor(){this.app=app}
+    registerDomEvent(target,k,f){events[k]=f}
     registerEvent(){} addCommand(c){commands[c.id]=c.callback} addRibbonIcon(){}
     registerView(k,f){this.factory=f}
   }
@@ -25,10 +26,66 @@ async function device(store){
   client.events=events;client.commands=commands;client.viewsForTest=views;
   return client
 }
+async function disconnected(){
+  const flush=async client=>{
+    clearTimeout(client.readTimer);client.readTimer=null;await client.readChanges()
+  };
+  const A=disk(demo),B=disk(demo);
+  let a=await device(A);
+  const b=await device(B);
+  assert.equal(A.files.get(file),B.files.get(file));
+  a.events.offline();b.events.offline();
+  for(let i=1;i<=35;i++){
+    a.data.maps[0].nodes[0].x=i;
+    await a.save();
+    if(i===27){
+      a.onunload();
+      Object.defineProperty(window.navigator,'onLine',{configurable:true,value:false});
+      a=await device(A);assert(a.offline);
+      delete window.navigator.onLine
+    }
+  }
+  for(let i=1;i<=3;i++){
+    b.data.maps[0].nodes[1].y=-i;
+    await b.save()
+  }
+  assert.equal([...A.files.keys()].filter(p=>p.includes('/recovery/offline-')).length,1);
+  assert.equal(JSON.parse(A.files.get(file)).ancestors.length,24);
+  assert.notEqual(b.data.maps[0].nodes[0].x,35);
+  a.onunload();a=await device(A);
+  // A missed file event is recovered by the online scan alone.
+  A.files.set(file,B.files.get(file));await a.events.online();await flush(a);
+  assert.equal(a.readWarnings.size,0,[...a.readWarnings.values()].join());
+  assert.equal(a.data.maps[0].nodes[0].x,35);assert.equal(a.data.maps[0].nodes[1].y,-3);
+  assert.equal(JSON.parse(A.files.get(file)).revision,37);
+  B.files.set(file,A.files.get(file));B.writes.length=0;
+  await b.events.online();await flush(b);
+  assert.equal(JSON.stringify(a.data.maps[0]),JSON.stringify(b.data.maps[0]));assert.deepEqual(B.writes,[]);
+  console.log('PASS offline: 35 vs 3 edits, restart offline and online, bounded history, rescan, independent edits and no echo');
+  a.events.offline();b.events.offline();
+  a.data.maps[0].nodes[0].x=74;b.data.maps[0].nodes[0].x=86;
+  await a.save();await b.save();
+  const prior=A.files.get(file),remote=B.files.get(file);
+  A.files.set(file,remote);await a.events.online();await flush(a);
+  assert(a.readWarnings.has(file));assert.equal(A.files.get(a.storage.entries.get('politik').copy),prior);
+  await a.keepBoth(await a.previewConflict('politik'));
+  assert.equal(A.files.get(file),remote);
+  assert(a.data.maps.some(m=>m.nodes[0]?.x===74));assert(a.data.maps.some(m=>m.nodes[0]?.x===86));
+  a.onunload();b.onunload();
+  console.log('PASS offline: same node edited twice, recovery and keep both');
+  const C=disk(demo),c=await device(C);
+  const unknown=JSON.parse(C.files.get(file));
+  unknown.revision+=80;unknown.map.name='Unknown';unknown.ancestors=['f'.repeat(64)];
+  C.files.set(file,JSON.stringify(unknown));await c.events.online();await flush(c);
+  assert(c.readWarnings.has(file));assert.notEqual(c.data.maps[0].name,unknown.map.name);
+  c.onunload();
+  console.log('PASS unrelated high revision cannot supersede local work');
+}
 async function run(){
   const dom=new JSDOM('<main></main>');
   global.window=dom.window;global.document=window.document;
   Object.defineProperties(window.HTMLElement.prototype,{clientWidth:{get(){return 1180}},clientHeight:{get(){return 610}}});
+  await disconnected();
   // Real watcher path after two editors have saved independently from one baseline.
   const shared=disk(demo),writer=await device(shared),reader=await device(shared);
   const original=writer.data.maps[0];

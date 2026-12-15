@@ -69,21 +69,37 @@ async function ancestry(old){
   const prev=JSON.parse(old.raw).ancestors;
   return [await hash(old.raw),...Array.isArray(prev)?prev.slice(0,23):[]]
 }
-async function common(old,entry,local){
-  if(!old||old.raw===entry.raw||entry.revision<old.revision)return;
-  const remote=JSON.parse(entry.raw);
-  if(!Array.isArray(remote.ancestors))return;
-  if(entry.revision>old.revision&&remote.ancestors.includes(await hash(old.raw))){
+// Keep recent payloads without chaining complete entries (and their raw files).
+function history(old,digest,parents){
+  const keep=new Map();
+  if(!old)return keep;
+  let size=0;
+  for(const key of parents){
+    const value=key===digest?old.payload:old.history?.get(key);
+    if(!value||keep.has(key))continue;
+    size+=value.length;
+    if(keep.size&&size>4000000)break;
+    keep.set(key,value)
+  }
+  return keep
+}
+async function common(old,entry,local,load){
+  if(!old||old.raw===entry.raw)return;
+  const remote=JSON.parse(entry.raw).ancestors||[],previous=JSON.parse(old.raw).ancestors||[];
+  const digest=await hash(old.raw);
+  entry.history=history(old,digest,remote);
+  if(entry.revision>old.revision&&remote.includes(digest)){
     if(local!==old.payload)return old.payload;
     return
   }
-  if(old.parent){
-    const previous=JSON.parse(old.raw).ancestors;
-    const digest=await hash(old.parent.raw);
-    if(Array.isArray(previous)&&previous[0]===digest&&remote.ancestors.includes(digest))return old.parent.payload
-  }
+  if(entry.revision<old.revision&&previous.includes(await hash(entry.raw)))
+    throw Error('Ältere Revision. Beide Stände separat prüfen.');
+  const shared=previous.find(key=>remote.includes(key));
+  const base=shared&&(old.history?.get(shared)||await load?.(shared));
+  if(base)return base;
+  if(entry.revision>old.revision)throw Error('Abweichender Verlauf. Beide Stände separat prüfen.')
 }
-module.exports={merge,ancestry,common,hash,hashBytes};
+module.exports={merge,ancestry,common,history,hash,hashBytes};
 
 return module.exports;})();
 __modules["pages"]=(()=>{const module={exports:{}};
@@ -3026,34 +3042,51 @@ function keepLegacyBends(m){
 }
 const tipAngles={left:0,right:180,top:90,bottom:-90};
 const cubicAt=(a,b,c,d,t)=>plus(plus(mul(a,(1-t)**3),mul(b,3*t*(1-t)**2)),plus(mul(c,3*t*t*(1-t)),mul(d,t**3)));
-// A short normal lead and a smooth shoulder at each end. Preserve the middle
-// of the original cubic exactly, so handles, labels and attached pins agree.
-function connector(p,u,v,q,start,end,width,la=0,lb=0){
-  const gap=Math.hypot(q.x-p.x,q.y-p.y);
-  const a=vectors[start],b=vectors[end],travel=minus(q,p);
-  const dot=(x,y)=>x.x*y.x+x.y*y.y;
-  const clearance=Math.min(...[dot(travel,a),-dot(travel,b),gap].filter(n=>n>0),gap);
-  const lead=Math.min(10+width*1.6,Math.max(0,clearance-la-lb)*.15);
-  const pos=t=>cubicAt(p,u,v,q,t);
-  const tangent=t=>mix(mix(minus(u,p),minus(v,u),t),mix(minus(v,u),minus(q,v),t),t);
-  const pointText=x=>x.x+' '+x.y;
-  const C=(x,y,z)=>' C '+pointText(x)+' '+pointText(y)+' '+pointText(z);
-  const straight=(x,n)=>Math.abs(x.x*n.y-x.y*n.x)<1e-7&&dot(x,n)>=lead;
-  if(!la&&!lb&&straight(minus(u,p),a)&&straight(minus(v,q),b))
-    return {path:'M '+pointText(p)+C(u,v,q),at:pos};
-  const cut=.24,mid=1-2*cut;
-  const shoulder=(base,n,t,sign,trim)=>{
-    const from=plus(base,mul(n,lead+trim)),to=pos(t),d=mul(tangent(t),sign);
-    const reach=dot(minus(to,base),n),slope=dot(d,n);
-    const pull=Math.min(cut,slope>0?Math.max(0,(reach-lead-trim)/slope):cut);
-    const grip=plus(from,mul(n,Math.min(lead*1.6,Math.max(lead*.5,(reach-lead)*.55))));
-    const back=minus(to,mul(d,pull));
-    return {from,grip,back,to,d,sample:r=>r<.06?mix(base,from,r/.06):cubicAt(from,grip,back,to,(r-.06)/(cut-.06))}
+function connector(p,u,v,q){
+  const pair=a=>a.x+' '+a.y;
+  return {path:'M '+pair(p)+' C '+pair(u)+' '+pair(v)+' '+pair(q),at:t=>cubicAt(p,u,v,q,t)}
+}
+// Dragging the whole line shifts its midpoint by the exact pointer delta.
+// Two cubics meet with a shared derivative there. The outer controls lie on
+// the socket normals so changes to either handle cannot kink the arrow neck.
+function bentTurn(A,B,n,m,mid,c1,c2){
+  const length=p=>Math.hypot(p.x,p.y);
+  const a=minus(mid,A),b=minus(mid,B);
+  const grip=(start,v,d)=>{
+    const l=length(d),projection=d.x*v.x+d.y*v.y;
+    return plus(start,mul(v,clamp(projection*.55,l*.16,l*.46)))
   };
-  const x=shoulder(p,a,cut,1,la),y=shoulder(q,b,1-cut,-1,lb);
-  const path='M '+pointText(plus(p,mul(a,la)))+' L '+pointText(x.from)+C(x.grip,x.back,x.to)+
-    C(plus(x.to,mul(x.d,mid)),plus(y.to,mul(y.d,mid)),y.to)+C(y.back,y.grip,y.from)+' L '+pointText(plus(q,mul(b,lb)));
-  return {path,at:t=>t<cut?x.sample(t):t>1-cut?y.sample(1-t):pos(t)}
+  let tangent=plus(mul(minus(B,A),1/6),mul(minus(c2,c1),1/8));
+  const size=length(tangent),limit=.46*Math.min(length(a),length(b));
+  if(size>limit)tangent=mul(tangent,limit/size);
+  const first=connector(A,grip(A,n,a),minus(mid,tangent),mid);
+  const last=connector(mid,plus(mid,tangent),grip(B,m,b),B);
+  return {path:first.path+last.path.slice(last.path.indexOf(' C ')),at:t=>t<.5?first.at(2*t):last.at(2*t-1)}
+}
+// A direct connector has a straight middle and two circular fillets. The
+// controls on either side of each join share the same tangent. All projected
+// control points stay in travel order, even after trimming two arrowheads.
+function directTurn(A,B,n,run){
+  const chord=minus(B,A),length=Math.hypot(chord.x,chord.y);
+  const reach=Math.min(run*.46,length*.23);
+  const x=plus(A,mul(n,reach)),y=minus(B,mul(n,reach));
+  const mid=minus(y,x),span=Math.hypot(mid.x,mid.y);
+  const d=mul(mid,1/span);
+  const cosine=Math.sqrt((1+clamp(n.x*d.x+n.y*d.y,0,1))/2);
+  const k=4*cosine/(3*(1+cosine));
+  const l=plus(x,mul(d,reach)),h=minus(y,mul(d,reach));
+  const p=plus(A,mul(n,k*reach)),u=minus(l,mul(d,k*reach));
+  const v=plus(h,mul(d,k*reach)),q=minus(B,mul(n,k*reach));
+  const tangent=Math.sqrt(Math.max(0,1-cosine*cosine))/cosine;
+  const arc=2*reach*(tangent<1e-6?1:Math.atan(tangent)/tangent);
+  return elbows(A,p,u,l,h,v,q,B,arc,span-2*reach)
+}
+function elbows(A,p,u,l,h,v,q,B,arc,straight){
+  const fmt=p=>p.x+' '+p.y;
+  const path='M '+fmt(A)+' C '+fmt(p)+' '+fmt(u)+' '+fmt(l)+' L '+fmt(h)+' C '+fmt(v)+' '+fmt(q)+' '+fmt(B);
+  const f=arc/(2*arc+Math.max(0,straight));
+  const at=t=>t<=f?cubicAt(A,p,u,l,t/f):t>=1-f?cubicAt(h,v,q,B,(t-1+f)/f):mix(l,h,(t-f)/(1-2*f));
+  return {path,at}
 }
 // Two rounded elbows for opposing ports in a shallow corridor. A single
 // cubic spends most of its bend in the last few pixels on steep diagonals.
@@ -3064,11 +3097,7 @@ function shallowTurn(A,B,n,run,cross){
   const l=plus(first,mul(side,w)),h=minus(last,mul(side,w));
   const p=plus(A,mul(n,k*r)),u=minus(l,mul(side,k*w));
   const v=plus(h,mul(side,k*w)),q=minus(B,mul(n,k*r));
-  const fmt=p=>p.x+' '+p.y;
-  const path='M '+fmt(A)+' C '+fmt(p)+' '+fmt(u)+' '+fmt(l)+' L '+fmt(h)+' C '+fmt(v)+' '+fmt(q)+' '+fmt(B);
-  const arc=(r+w)*Math.PI/4,f=arc/(2*arc+Math.max(0,cross-2*w));
-  const at=t=>t<=f?cubicAt(A,p,u,l,t/f):t>=1-f?cubicAt(h,v,q,B,(t-1+f)/f):mix(l,h,(t-f)/(1-2*f));
-  return {path,at}
+  return elbows(A,p,u,l,h,v,q,B,(r+w)*Math.PI/4,cross-2*w)
 }
 // Normalize SVG distances so the visible shaft always begins and ends with
 // a full dash. An estimate chooses the count only. SVG measures the actual path.
@@ -3086,16 +3115,18 @@ function dashPattern(at,style){
 }
 // The geometric hit path reaches both ports. Visible ink ends at the broad
 // base of each triangle, with a solid neck even when the path is dashed.
-function arrowShaft(p,u,v,q,start,end,style,ghostSize){
+function arrowShaft(p,u,v,q,start,end,style,ghostSize,c1,c2){
   const n=vectors[start],m=vectors[end],span=minus(q,p);
   const gap=Math.hypot(span.x,span.y),dot=(a,b)=>a.x*b.x+a.y*b.y;
   const headA=['start','both'].includes(style.ends),headB=['end','both'].includes(style.ends);
   const facing=dot(n,m)===-1,along=dot(n,span);
-  const room=facing&&along>0?Math.min(gap,along):gap;
+  const across=-dot(m,span);
+  const corner=dot(n,m)===0&&along>0&&across>0;
+  const room=corner?Math.min(along,across):facing&&along>0?Math.min(gap,along):gap;
   const length=Math.min(ghostSize??(8+style.width*1.6),room*(headA&&headB ? .24 : .46));
   const cross=Math.abs(n.x*span.y-n.y*span.x);
-  const auto=!style.manual&&style.route!=='straight';
-  const narrow=auto&&facing&&along>0&&cross>along;
+  const auto=!style.manual;
+  const narrow=facing&&along>0&&cross>along;
   const neck=Math.min(room*(headA&&headB ? .105 : .14),length*.58,narrow?Math.max(1,room*.105):Infinity);
   const offset=length+neck,la=headA?offset:0,lb=headB?offset:0;
   const A=plus(p,mul(n,la)),B=plus(q,mul(m,lb));
@@ -3105,12 +3136,36 @@ function arrowShaft(p,u,v,q,start,end,style,ghostSize){
     const min=Math.max(0,Math.min(reach*.49,Math.hypot(B.x-A.x,B.y-A.y)*.4,110));
     return plus(x,mul(normal,Math.max(0,min-projection)))
   };
-  const U=grip(u,A,n),V=grip(v,B,m);
-  const shaft=narrow&&reach>0?shallowTurn(A,B,n,reach,cross):auto?connector(A,U,V,B,start,end,style.width):connector(p,u,v,q,start,end,style.width,la,lb);
+  // The straight-line editor handles are on the chord. The visible curve
+  // must nevertheless approach custom (including non-facing) ports normally.
+  const projected=(x,base,normal)=>plus(base,mul(normal,dot(minus(x,base),normal)));
+  const U=grip(projected(u,A,n),A,n),V=grip(projected(v,B,m),B,m);
+  let shaft;
+  if(corner){
+    // One monotone quarter-turn instead of two opposing bends in a tight gap.
+    const k=.55228475;
+    shaft=connector(A,plus(A,mul(n,(along-la)*k)),plus(B,mul(m,(across-lb)*k)),B)
+  }else if(facing&&reach>1e-6&&along>0&&style.route==='straight'){
+    shaft=cross<1e-6?{path:'M '+A.x+' '+A.y+' L '+B.x+' '+B.y,at:t=>mix(A,B,t)}:directTurn(A,B,n,reach)
+  }else if(narrow&&reach>0)shaft=shallowTurn(A,B,n,reach,cross);
+  else shaft=connector(A,U,V,B);
   const fmt=p=>p.x+' '+p.y;
-  const path=(la?'M '+fmt(p)+' L '+shaft.path.slice(2):shaft.path)+(lb?' L '+fmt(q):'');
   const f=gap?Math.min(.2,la/gap):0,g=gap?Math.min(.2,lb/gap):0;
-  const at=t=>t<=0?p:t>=1?q:!auto?shaft.at(t):t<f?mix(p,A,t/f):t>1-g?mix(B,q,(t-1+g)/g):shaft.at((t-f)/(1-f-g));
+  if(!auto){
+    const mid=plus(shaft.at((.5-f)/(1-f-g)),mul(plus(c1,c2),.375));
+    // Give bare endpoints a small normal lead too, without shortening the
+    // visible line or moving an attached label when the line is dragged.
+    const lead=Math.min(4,room*.07);
+    const begin=headA?A:plus(A,mul(n,lead)),endPoint=headB?B:plus(B,mul(m,lead));
+    const bend=bentTurn(begin,endPoint,n,m,mid,c1,c2);
+    const before=headA?0:Math.min(.1,lead/(gap||1)),after=headB?0:Math.min(.1,lead/(gap||1));
+    const path=(before?'M '+fmt(A)+' L '+bend.path.slice(2):bend.path)+(after?' L '+fmt(B):'');
+    const param=t=>t<.5?(t-before)/(1-2*before):.5+(t-.5)/(1-2*after);
+    shaft={path,at:t=>t<before?mix(A,begin,t/before):t>1-after?mix(endPoint,B,(t-1+after)/after):bend.at(param(t))}
+  }
+  const path=(la?'M '+fmt(p)+' L '+shaft.path.slice(2):shaft.path)+(lb?' L '+fmt(q):'');
+  const param=t=>auto?(t-f)/(1-f-g):t<.5?(t-f)/(1-2*f):.5+(t-.5)/(1-2*g);
+  const at=t=>t<=0?p:t>=1?q:t<f?mix(p,A,t/f):t>1-g?mix(B,q,(t-1+g)/g):shaft.at(param(t));
   const half=Math.min(length*.46,style.width/2);
   const points='0,0 '+(-length)+','+(-length*.48)+' '+(-length)+','+(-half)+' '+(-offset)+','+(-half)+' '+
     (-offset)+','+half+' '+(-length)+','+half+' '+(-length)+','+length*.48;
@@ -3120,11 +3175,25 @@ function curve(m,e,rect,rank=0,ghostSize){
   const a=rect.get(e.a),b=rect.get(e.b),delta=minus(center(b),center(a));
   const gx=Math.abs(delta.x)-(a.w+b.w)/2,gy=Math.abs(delta.y)-(a.h+b.h)/2;
   const vertical=gx<=0&&gy>0||(gx>0&&gy>0?gy>gx*1.18:gx<=0&&gy<=0&&Math.abs(delta.y)>Math.abs(delta.x)*1.25);
-  const start=e.startPort?.side||(vertical?(delta.y>0?'bottom':'top'):(delta.x>=0?'right':'left'));
-  const end=e.endPort?.side||(vertical?(delta.y>0?'top':'bottom'):(delta.x>=0?'left':'right'));
-  // Slide automatic sockets along the straight part of the border in tight diagonals.
-  const shift=clamp(1-(vertical?gy:gx)/120,0,1)*.34;
-  const slide=(r,sign)=>.5+shift*clamp(sign*(vertical?delta.x/r.w:delta.y/r.h),-1,1);
+  const horizontalSide=delta.x>=0?'right':'left',verticalSide=delta.y>0?'bottom':'top';
+  const opposite={top:'bottom',bottom:'top',left:'right',right:'left'};
+  const primary=vertical?verticalSide:horizontalSide;
+  const axis=vertical?'x':'y',size=vertical?'w':'h',run=vertical?gy:gx;
+  const free=!e.startPort&&!e.endPort&&!rank;
+  // Prefer one bend when both borders are accessible and the natural exit
+  // would otherwise demand a tight S. Independent of the edge's direction.
+  const corner=free&&gx>0&&gy>0&&Math.abs(delta[axis])>run*.95;
+  const start=e.startPort?.side||(corner?(delta.y>0?horizontalSide:verticalSide):primary);
+  const end=e.endPort?.side||opposite[corner?(delta.y>0?verticalSide:horizontalSide):primary];
+  const shift=clamp(1-run/120,0,1);
+  const slide=(r,sign)=>{
+    if(corner)return .5;
+    const distance=sign*delta[axis]/r[size];
+    // For narrow gaps move toward a common normal. Never pass the other
+    // socket, including on nodes of different sizes.
+    const weight=free ? .5*shift*shift*(3-2*shift):.34*shift;
+    return .5+weight*clamp(distance,-1,1)
+  };
   const p=port(a,start,e.startPort?e.startPort.t:slide(a,1),a.radius),q=port(b,end,e.endPort?e.endPort.t:slide(b,-1),b.radius);
   const s=styleFor(m,e),gap=Math.hypot(p.x-q.x,p.y-q.y);
   const sideGap=vertical?gy:gx;
@@ -3143,7 +3212,7 @@ function curve(m,e,rect,rank=0,ghostSize){
   let v=s.route==='straight'?mix(p,q,2/3):plus(q,mul(vectors[end],d));
   u=plus(u,c1);v=plus(v,c2);
   s.manual=!!(rank||c1.x||c1.y||c2.x||c2.y);
-  const ink=arrowShaft(p,u,v,q,start,end,ghostSize?{...s,width:ghostSize*2.4/13,ends:'end'}:s,ghostSize);
+  const ink=arrowShaft(p,minus(u,c1),minus(v,c2),q,start,end,ghostSize?{...s,width:ghostSize*2.4/13,ends:'end'}:s,ghostSize,c1,c2);
   return {p,q,u,v,manual:s.manual,...ink,label:ink.at(e.at??.5),start,end,c1,c2};
 }
 function paths(m,rect){
@@ -7957,8 +8026,11 @@ class MapView extends ClipboardView {
   updateStorageStatus(){
     if(!this.storageButton)return;
     const warn=!!(this.p.storageError||this.p.readWarnings.size||this.p.storage.warnings.length);
-    const changed=this.storageButton.hidden===warn;
-    this.storageButton.hidden=!warn;
+    const visible=warn||!!this.p.offline;
+    const label=warn?'Speicher prüfen':'Offline · lokal';
+    const changed=this.storageButton.hidden===visible||this.storageButton.textContent!==label;
+    if(changed)this.storageButton.textContent=label;
+    this.storageButton.hidden=!visible;
     if(changed)strips.arrange(this.bar,this.contentEl.clientWidth);
     this.storageButton.title=this.p.storageError||[...this.p.storage.warnings,...this.p.readWarnings.values()].join('\n')||'Kartenspeicher'
   }
@@ -8172,6 +8244,8 @@ function validateMap(m){
 function validateDocument(doc,path){
   if(doc?.format!==FORMAT||!Number.isSafeInteger(doc.revision)||doc.revision<1||!Array.isArray(doc.versions))
     throw Error('Unbekanntes Kartenformat in '+path);
+  if(doc.ancestors!==undefined&&(!Array.isArray(doc.ancestors)||doc.ancestors.length>25||doc.revision===1&&doc.ancestors.length||
+      doc.ancestors.some(h=>typeof h!=='string'||!/^[a-f0-9]{64}$/.test(h))))throw Error('Ungültiger Kartenverlauf.');
   validateMap(doc.map);
   if(mapPath(doc.map.id)!==path)throw Error('Karten-ID und Dateiname passen nicht zusammen.');
   for(const v of doc.versions){
@@ -8208,6 +8282,7 @@ class MapStorage {
     this.plugin=plugin;this.app=plugin.app;this.vault=this.app.vault;this.io=this.vault.adapter;
     this.base=plugin.manifest?.dir||this.vault.configDir+'/plugins/konzeptkarten';
     this.config=this.base+'/data.json';
+    this.seeds=new Map()
     this.entries=new Map();this.warnings=[];this.recovered=new Map()
   }
   async ensure(path){
@@ -8221,6 +8296,35 @@ class MapStorage {
     await this.io.write(path,raw);
     if(await this.io.read(path)!==raw)throw Error('Sicherung konnte nicht geprüft werden.');
     return path
+  }
+  // The vault-local index contains only a checksum and a recovery filename.
+  async offlinePayload(key,digest){
+    const seed=this.app.loadLocalStorage('konzeptkarten:offline:'+key);
+    if(!seed||seed.digest!==digest||typeof seed.name!=='string'||!seed.name.startsWith('offline-'+key+'-')||
+        !/^[a-zA-Z0-9_-]+\.json$/.test(seed.name))return;
+    const raw=await this.io.read(this.base+'/recovery/'+seed.name);
+    if(await reconciliation.hash(raw)!==digest)throw Error('Offline-Sicherung weicht ab.');
+    const doc=JSON.parse(raw);
+    validateDocument(doc,mapPath(key));
+    migrate(doc.map);
+    return JSON.stringify({map:doc.map,versions:doc.versions})
+  }
+  async pinBaseline(key,old,parents){
+    if(!old||!this.plugin.offline)return;
+    const index='konzeptkarten:offline:'+key;
+    let digest=this.seeds.get(key);
+    if(!digest){
+      const prior=this.app.loadLocalStorage(index);
+      if(this.plugin.resumeOffline&&prior&&JSON.parse(old.raw).ancestors?.includes(prior.digest)&&await this.offlinePayload(key,prior.digest)){
+        digest=prior.digest
+      }else{
+        digest=parents[0];
+        const copy=await this.backup(old.raw,'offline-'+key);
+        this.app.saveLocalStorage(index,{digest,name:copy.split('/').pop()})
+      }
+      this.seeds.set(key,digest)
+    }
+    if(!parents.includes(digest))parents.splice(23,1,digest)
   }
   async create(path,text){
     if(await this.io.exists(path))throw Error('Datei ist bereits vorhanden. '+path);
@@ -8342,10 +8446,16 @@ class MapStorage {
       const path=mapPath(key),revision=(old?.revision||0)+1;
       let next;
       try{
-        next=encodeDocument(payload,revision,await reconciliation.ancestry(old));
+        const parents=await reconciliation.ancestry(old);
+        try{await this.pinBaseline(key,old,parents)}
+        catch(e){
+          const warning='Offline-Sicherung prüfen · '+key+' · '+e.message;
+          if(!this.warnings.includes(warning)){this.warnings.push(warning);new Notice(warning,9000)}
+        }
+        next=encodeDocument(payload,revision,parents);
         if(old)await this.replace(path,old.raw,next);
         else await this.create(path,next);
-        this.entries.set(key,{revision,raw:next,payload,parent:old&&{raw:old.raw,payload:old.payload}});this.recovered.delete(key)
+        this.entries.set(key,{revision,raw:next,payload,history:reconciliation.history(old,parents[0],parents)});this.recovered.delete(key)
       }catch(e){
         let recovery=this.recovered.get(key);
         try{
@@ -8410,13 +8520,26 @@ class Karten extends Plugin {
       queue(old);queue(file.path);
       this.renameLinks(file,old)
     }));
-    this.addCommand({id:'refresh-maps',name:'Kartendateien erneut prüfen',callback:async()=>{
+    const scan=async()=>{
       try{
         const {files}=await this.storage.io.list(MAP_DIR);
         for(const m of this.data.maps)queue(mapPath(m.id));
         for(const path of files)queue(path)
       }catch(e){new Notice('Kartenordner nicht lesbar. '+e.message)}
-    }})
+    };
+    this.addCommand({id:'refresh-maps',name:'Kartendateien erneut prüfen',callback:scan});
+    this.offline=this.resumeOffline=globalThis.window?.navigator?.onLine===false;
+    if(globalThis.window)for(const event of ['offline','online']){
+      this.registerDomEvent?.(window,event,()=>{
+        if(this.stopped)return;
+        this.offline=event==='offline';
+        for(const v of this.views())v.updateStorageStatus();
+        if(!this.offline){
+          this.resumeOffline=false;this.storage.seeds.clear();
+          return scan()
+        }
+      })
+    }
   }
   onunload(){
     this.stopped=true;clearTimeout(this.pages?.timer);clearTimeout(this.archiveTimer);for(const v of this.views()){v.keepDraft();v.chat?.abort?.abort()}clearTimeout(this.readTimer);this.incoming?.clear()
@@ -8477,24 +8600,17 @@ class Karten extends Plugin {
   async mergeIncoming(key,path,old,entry){
     if(!old||old.raw===entry.raw)return false;
     const current=()=>JSON.stringify(recordsOf(this.data).get(key));
-    const local=current(),base=await reconciliation.common(old,entry,local);
+    const local=current(),base=await reconciliation.common(old,entry,local,digest=>this.storage.offlinePayload(key,digest));
     const changed=()=>this.stopped||this.writing||this.incoming.has(path)||this.storage.entries.get(key)!==old||
       this.views().some(v=>v.deferRefresh())||current()!==local;
     if(changed()){this.incoming.add(path);throw Error('Stand erneut prüfen.')}
-    if(!base){
-      const remote=JSON.parse(entry.raw);
-      if(Array.isArray(remote.ancestors)&&entry.revision>old.revision&&
-         !remote.ancestors.includes(await reconciliation.hash(old.raw))&&entry.revision-old.revision<=remote.ancestors.length)
-        throw Error('Abweichender Verlauf. Beide Stände separat prüfen.');
-      if(changed()){this.incoming.add(path);throw Error('Stand erneut prüfen.')}
-      return false
-    }
+    if(!base)return false;
     const result=reconciliation.merge(JSON.parse(base),JSON.parse(local),entry);
     // LiveSync may already have applied the complete three-way merge without
     // changing the revision. Accept only the verified result and do not echo it.
     const payload=JSON.stringify(result);
     let accepted=entry;
-    if(entry.payload!==payload){
+    if(entry.payload!==payload||entry.revision<old.revision){
       const revision=Math.max(old.revision,entry.revision)+1;
       const parents=await reconciliation.ancestry(entry);
       const other=await reconciliation.hash(old.raw);
@@ -8506,7 +8622,9 @@ class Karten extends Plugin {
       if(this.stopped||this.writing||this.storage.entries.get(key)!==old||current()!==local||this.views().some(v=>v.deferRefresh())){
         this.incoming.add(path);throw Error('Stand erneut prüfen.')
       }
-      accepted={...result,revision,raw}
+      const history=reconciliation.history(old,other,parents);
+      history.set(parents[0],entry.payload);
+      accepted={...result,revision,raw,history}
     }
     this.acceptMap(accepted,path,true);
     this.storage.recovered.delete(key);
@@ -8532,11 +8650,7 @@ class Karten extends Plugin {
     }
     migrate(map);
     const payload=JSON.stringify({map,versions});
-    const next={revision,raw,payload};
-    // Keep only one predecessor, including when a filesystem event arrived
-    // before LiveSync finished resolving concurrent changes on this device.
-    if(old&&revision>old.revision)next.parent={raw:old.raw,payload:old.payload};
-    if(old&&revision===old.revision)next.parent=old.parent;
+    const next={revision,raw,payload,history:entry.history};
     if(!reviewed&&old?.payload===payload){this.storage.entries.set(key,next);return}
     const previous=data.maps[index],prevVersions=data.versions;
     if(index<0)data.maps.push(map);else data.maps[index]=map;
@@ -8622,6 +8736,7 @@ class Karten extends Plugin {
   storageInfo(){
     const modal=new Modal(this.app),box=modal.contentEl;
     modal.setTitle('Kartenspeicher');
+    if(this.offline)el(box,'p',null,'Offline · Du arbeitest lokal. Sobald die Verbindung zurückkehrt, prüft Konzeptkarten den Kartenordner erneut. Den Upload übernimmt dein Sync-Dienst.');
     const active=this.data.active;
     el(box,'p',null,'Die Dateien liegen im Vault. Neuere Kartendateien werden nach einer Eingabe automatisch geladen. Für den Transport zwischen Geräten ist ein separater Sync-Dienst erforderlich.');
     for(const text of [...this.storage.warnings,...this.readWarnings.values(),this.storageError].filter(Boolean))el(box,'p','storageproblem',text);

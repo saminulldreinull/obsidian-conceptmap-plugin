@@ -1,4 +1,4 @@
-# Kartenspeicher in Konzeptkarten 0.24.0
+# Kartenspeicher in Konzeptkarten 0.25.0
 
 ## Automatische Markdown-Abschnitte
 
@@ -42,9 +42,15 @@ Neu angelegte Karten erscheinen in der Auswahl. Bleibt ein Dateiereignis aus, ö
 
 ## Abgleich getrennter Änderungen
 
-Neue Schreibvorgänge führen eine begrenzte Liste von SHA-256-Prüfsummen früherer Dateistände mit. Diese dient der Zuordnung, nicht der Authentifizierung. Der Editor vergleicht bei einem eingehenden Stand den gemeinsamen Ausgangszustand mit beiden Fassungen. Der Editor merkt sich den unmittelbaren Vorgänger auch dann, wenn ein anderer Prozess die Datei geschrieben hat. Hat LiveSync zwei Fassungen unter derselben Revisionsnummer schon korrekt zusammengeführt, aktualisiert sich der Editor ohne erneuten Schreibvorgang. Dafür muss das Ergebnis mit dem eigenen Vergleich der drei Stände übereinstimmen. Bei zwei unabhängig bearbeiteten Objekten kann der Editor eine gemeinsame Revision erzeugen. Vor dem Schreiben prüft er den gelesenen Dateitext erneut.
+Neue Schreibvorgänge führen eine begrenzte Liste von SHA-256-Prüfsummen früherer Dateistände mit. Diese dient der Zuordnung, nicht der Authentifizierung. Der Editor vergleicht bei einem eingehenden Stand den gemeinsamen Ausgangszustand mit beiden Fassungen. Der Editor behält einen begrenzten Verlauf im Arbeitsspeicher. Eine höhere Revisionsnummer allein reicht für die Übernahme einer geänderten Datei nicht aus. Hat LiveSync zwei Fassungen unter derselben Revisionsnummer schon korrekt zusammengeführt, aktualisiert sich der Editor ohne erneuten Schreibvorgang. Dafür muss das Ergebnis mit dem eigenen Vergleich der drei Stände übereinstimmen. Bei zwei unabhängig bearbeiteten Objekten kann der Editor eine gemeinsame Revision erzeugen. Vor dem Schreiben prüft er den gelesenen Dateitext erneut.
 
 Das gilt für Kartendateien mit bekannten IDs, etwa für zwei verschiedene Knoten. Abweichungen am selben Objekt, konkurrierende Reihenfolgen, unklare Abstammung oder nicht auflösbare Verweise erfordern eine Prüfung. Nach dem Neustart kann die gemeinsame Basis fehlen. Der Mechanismus verarbeitet den regulären Dateipfad, keine beliebig benannten Konfliktkopien eines Sync-Anbieters. Er bietet keinen Buchstabenabgleich in Markdown-Dateien und ersetzt weder ein Backup noch einen Übertragungsdienst.
+
+## Offline arbeiten
+
+Meldet Obsidian die Netzwerkverbindung als getrennt, zeigt die Leiste „Offline · lokal“. Das ist kein Erreichbarkeitstest des Servers. Bei der ersten Offline-Änderung einer vorhandenen Karte sichert das Plugin den Ausgangsstand im Unterordner `recovery` des Plugin-Verzeichnisses. Die lokale Geräteablage enthält dafür nur Dateinamen und Prüfsumme. Die Sicherung enthält die Karte im Klartext wie die lokale Kartendatei selbst. Den Sicherungsordner von der Synchronisation ausschließen. Ältere Sicherungen bleiben erhalten.
+
+Die Liste der Vorgänger behält beim Offline-Speichern einen Platz für diesen Ausgangsstand. So lässt sich eine Abzweigung auch nach zahlreichen Änderungen und einem Neustart noch zuordnen, sofern die Gegenseite den gemeinsamen Stand ebenfalls kennt. Beim Online-Ereignis liest das Plugin das Kartenverzeichnis erneut ein. Später eintreffende Dateien werden wie sonst über die Vault-Ereignisse geprüft. Ob die Übertragung abgeschlossen ist, zeigt der jeweilige Sync-Dienst an.
 
 ## Sichere Umstellung
 

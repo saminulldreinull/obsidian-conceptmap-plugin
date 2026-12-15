@@ -1,6 +1,12 @@
-# Konzeptkarten 0.24.0
+# Konzeptkarten 0.25.0
 
 Obsidian-Plugin für Concept Maps mit Markdown-Knoten, frei formbaren Pfeilen, Notes, Haftnotizen und Präsentationen. Das Repository enthält den Plugin-Code, die Dokumentation und synthetische Testdaten. Die interaktiven Karten bleiben im jeweiligen Vault.
+
+## Neu in 0.25.0
+
+- **Pfeile** – Gerade Verbindungen erhalten abgerundete Übergänge. Auch bei einer von Hand gebogenen Linie läuft der Schaft im rechten Winkel auf die gewählte Seite zu. Beim Verschieben eines Endes schwächt sich eine freie Biegung ab. Fixierte Kurven bleiben erhalten.
+- **Offline arbeiten** – Bei erkanntem Verbindungsverlust sichert die erste Änderung an einer vorhandenen Karte ihren Ausgangsstand lokal. Beim Wiederverbinden prüft der Editor den Kartenordner erneut. Für die Dateiübertragung ist ein Sync-Dienst erforderlich.
+- **Konflikte** – Änderungen an getrennten Objekten können auch über mehrere Speichervorgänge hinweg zusammengeführt werden. Bei widersprüchlichen Änderungen hilft „Speicher prüfen“ → „Stände vergleichen“ → „Beide behalten“.
 
 ## Neu in 0.24.0
 

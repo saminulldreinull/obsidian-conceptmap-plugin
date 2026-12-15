@@ -65,18 +65,34 @@ async function ancestry(old){
   const prev=JSON.parse(old.raw).ancestors;
   return [await hash(old.raw),...Array.isArray(prev)?prev.slice(0,23):[]]
 }
-async function common(old,entry,local){
-  if(!old||old.raw===entry.raw||entry.revision<old.revision)return;
-  const remote=JSON.parse(entry.raw);
-  if(!Array.isArray(remote.ancestors))return;
-  if(entry.revision>old.revision&&remote.ancestors.includes(await hash(old.raw))){
+// Keep recent payloads without chaining complete entries (and their raw files).
+function history(old,digest,parents){
+  const keep=new Map();
+  if(!old)return keep;
+  let size=0;
+  for(const key of parents){
+    const value=key===digest?old.payload:old.history?.get(key);
+    if(!value||keep.has(key))continue;
+    size+=value.length;
+    if(keep.size&&size>4000000)break;
+    keep.set(key,value)
+  }
+  return keep
+}
+async function common(old,entry,local,load){
+  if(!old||old.raw===entry.raw)return;
+  const remote=JSON.parse(entry.raw).ancestors||[],previous=JSON.parse(old.raw).ancestors||[];
+  const digest=await hash(old.raw);
+  entry.history=history(old,digest,remote);
+  if(entry.revision>old.revision&&remote.includes(digest)){
     if(local!==old.payload)return old.payload;
     return
   }
-  if(old.parent){
-    const previous=JSON.parse(old.raw).ancestors;
-    const digest=await hash(old.parent.raw);
-    if(Array.isArray(previous)&&previous[0]===digest&&remote.ancestors.includes(digest))return old.parent.payload
-  }
+  if(entry.revision<old.revision&&previous.includes(await hash(entry.raw)))
+    throw Error('Ältere Revision. Beide Stände separat prüfen.');
+  const shared=previous.find(key=>remote.includes(key));
+  const base=shared&&(old.history?.get(shared)||await load?.(shared));
+  if(base)return base;
+  if(entry.revision>old.revision)throw Error('Abweichender Verlauf. Beide Stände separat prüfen.')
 }
-module.exports={merge,ancestry,common,hash,hashBytes};
+module.exports={merge,ancestry,common,history,hash,hashBytes};
