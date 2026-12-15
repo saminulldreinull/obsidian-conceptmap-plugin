@@ -1,7 +1,7 @@
 {
   "name":"konzeptkarten",
   "private":true,
-  "version":"0.26.0",
+  "version":"0.27.0",
   "scripts":{"build":"node scripts/build.cjs","test":"node scripts/build.cjs --check && node --check main.js && cd tests && for suite in *.cjs; do node \"$suite\" || exit 1; done"},
   "devDependencies":{"jsdom":"26.1.0"}
 }

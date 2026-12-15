@@ -2,11 +2,11 @@
 const {uiText}=require('./locale');
 const actions=require('./actions');
 const discussion=(m,session)=>(m.comments||[]).map(c=>({
-  anchor:session.names.get(c.anchor),text:c.text,done:!!c.done,replies:c.replies?.map(r=>r.text)
+  anchor:session.names.get(c.anchor),text:c.text,at:c.at,done:!!c.done,replies:c.replies?.map(r=>({text:r.text,at:r.at}))
 }));
 const caption=file=>file.split('/').pop().replace(/\.md$/i,'');
 function scope(v,s){
-  return JSON.stringify([s.service,s.include,!!s.comments,s.only?[...v.pickedKeys()].sort():null,s.extra||[]])
+  return JSON.stringify([s.service,s.include,!!s.comments,s.only?[...v.pickedKeys()].sort():null,s.extra||[],s.attachments?.map(a=>a.token)||[]])
 }
 function current(v,s,session){
   const selected=v.pickedKeys();
@@ -26,7 +26,7 @@ function current(v,s,session){
     for(const p of map.pins)if(!ids.has(p.anchor))delete p.anchor;
     map.notes=map.notes.filter(n=>ids.has(n.anchor))
   }
-  if(s.comments)map.comments=map.comments.filter(c=>ids.has(c.anchor));
+  if(s.comments)map.comments=map.comments.filter(c=>c.anchor&&ids.has(c.anchor));
   map.name='Auswahl';
   map.selected=map.selected.filter(k=>[...map.nodes,...map.frames,...map.edges,...map.pins||[]].some(n=>n.id===k));
   if(!map.selected.length)throw Error('Bitte Elemente auswählen. Für Haftnotizen zusätzlich Notes freigeben.');

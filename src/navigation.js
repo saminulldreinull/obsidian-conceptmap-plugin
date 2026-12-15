@@ -50,7 +50,13 @@ module.exports=function registerNavigation(plugin,api){
   ['commands','Alle Kartenbefehle','command',()=>open(v=>v.palette())]
  ];
  const run=id=>actions.find(a=>a[0]===id)[3];
- const sidebar=registerSidebar(plugin,api,{visit,create:run('new-map'),transfer:run('transfer'),search:run('search')});
+ const menu=require('./map-menu').menuFor(plugin,api,visit);
+ plugin.registerObsidianProtocolHandler?.('konzeptkarten',args=>{
+  if(!/^[a-zA-Z0-9_-]{1,128}$/.test(args.map||''))return;
+  if(plugin.storage.hidden.has(args.map)){sidebar?.show();new Notice(uiText('Karte gesperrt oder im Papierkorb.'));return}
+  visit(args.map)
+ });
+ const sidebar=registerSidebar(plugin,api,{menu,visit,create:run('new-map'),transfer:run('transfer'),search:run('search')});
  if(sidebar)actions.push(['browser','Kartenübersicht öffnen','panel-left',sidebar.show]);
  const commands=[];
  if(plugin.scanMaps)actions.push(['refresh-maps','Kartendateien erneut prüfen','refresh-cw',plugin.scanMaps]);

@@ -8,7 +8,7 @@ function registerSidebar(plugin,{ItemView,setIcon,Platform,Notice},actions){
  if(!workspace.getLeftLeaf||!ItemView)return;
  const {prefs,change}=plugin.preferences;
  const leaves=()=>workspace.getLeavesOfType(type);
- const signature=()=>JSON.stringify([plugin.data.active,prefs.favorites,plugin.data.maps.map(m=>[m.id,m.name,m.nodes.length,m.edges.length])]);
+ const signature=()=>JSON.stringify([prefs.favorites,[...plugin.storage.keys.keys()],[...plugin.storage.hidden.keys()],plugin.data.maps.map(m=>[m.id,m.name,m.nodes.length,m.edges.length,m.tags])]);
  const make=(parent,tag,css,text)=>{
   const e=parent.ownerDocument.createElement(tag);
   e.className=css;if(text!=null)e.textContent=text;parent.appendChild(e);return e
@@ -63,19 +63,30 @@ function registerSidebar(plugin,{ItemView,setIcon,Platform,Notice},actions){
    make(search,'span','',uiText('Karten durchsuchen'));
    this.render()
   }
+  markActive(){
+   for(const row of this.list.querySelectorAll('.kk-browser-row')){
+    const yes=row.dataset.mapId===plugin.data.active;
+    row.classList.toggle('is-active',yes);
+    if(yes)row.firstElementChild.setAttribute('aria-current','page');
+    else row.firstElementChild.removeAttribute('aria-current')
+   }
+  }
   render(stamp=signature()){
    this.stamp=stamp;
    const list=this.list,scroll=list.scrollTop,selected=list.ownerDocument.activeElement;
    const focusId=selected?.closest('.kk-browser-row')?.dataset.mapId,star=selected?.classList.contains('kk-browser-star');
    const query=normalize(this.filter.value),favorites=new Set(prefs.favorites);
-   const maps=plugin.data.maps.filter(m=>normalize(m.name).includes(query));
+   const matches=m=>normalize([m.name,...Array.isArray(m.tags)?m.tags:[]].join(' ')).includes(query);
+   const maps=plugin.data.maps.filter(matches),hidden=[...plugin.storage.hidden.values()].map(e=>e.hidden).filter(matches);
    list.replaceChildren();
-   if(!maps.length)make(list,'p','kk-browser-none',uiText('Keine passende Karte'));
+   if(!maps.length&&!hidden.length)make(list,'p','kk-browser-none',uiText('Keine passende Karte'));
    let focus;
-   for(const pinned of [true,false]){
-    const group=maps.filter(m=>favorites.has(m.id)===pinned);
+   const groups=[['Favoriten',maps.filter(m=>favorites.has(m.id))],['Karten',maps.filter(m=>!favorites.has(m.id))],
+    ['Gesperrt',hidden.filter(m=>m.kind==='kk-lock-v1')],['Papierkorb',hidden.filter(m=>m.kind==='kk-trash-v1')]];
+   for(const [heading,group] of groups){
+    const pinned=heading==='Favoriten';
     if(!group.length)continue;
-    make(list,'div','kk-browser-group',uiText(pinned?'Favoriten':'Karten'));
+    make(list,'div','kk-browser-group',uiText(heading));
     for(const m of group){
      const row=make(list,'div','kk-browser-row');
      row.dataset.mapId=m.id;
@@ -84,22 +95,38 @@ function registerSidebar(plugin,{ItemView,setIcon,Platform,Notice},actions){
      const open=make(row,'button','kk-browser-map');
      open.type='button';open.title=m.name;
      if(active)open.setAttribute('aria-current','page');
-     icon(open,'workflow');
+     icon(open,m.kind==='kk-trash-v1'?'trash-2':m.kind?'lock':plugin.storage.keys.has(m.id)?'lock-open':'workflow');
      const text=make(open,'span','kk-browser-text');
      make(text,'span','kk-browser-name',m.name);
-     make(text,'small','',m.nodes.length+' '+uiText(m.nodes.length===1?'Knoten':'Knoten (Plural)')+' · '+m.edges.length+' '+uiText(m.edges.length===1?'Verbindung':'Verbindungen'));
-     open.onclick=async()=>{
+     if(!m.kind)make(text,'small','',m.nodes.length+' '+uiText(m.nodes.length===1?'Knoten':'Knoten (Plural)')+' · '+m.edges.length+' '+uiText(m.edges.length===1?'Verbindung':'Verbindungen'));
+     if(Array.isArray(m.tags)&&m.tags.length)make(text,'small','kk-rowtags',m.tags.map(t=>'#'+t).join(' '));
+     const options=e=>{
+      e?.preventDefault();e?.stopPropagation();
+      const current=plugin.data.maps.find(a=>a.id===m.id)||plugin.storage.hidden.get(m.id)?.hidden;
+      if(current)actions.menu(current,e,more)
+     };
+     row.oncontextmenu=options;
+     open.ondblclick=options;
+     row.onkeydown=e=>{if(e.key==='ContextMenu'||e.shiftKey&&e.key==='F10')options(e)};
+     open.onclick=async e=>{
+      if(e?.detail>1)return;
+      if(m.kind)return options(e);
+
       if(await actions.visit(m.id)&&Platform?.isMobile)workspace.leftSplit?.collapse?.()
      };
-     const label=uiText(pinned?'Aus Favoriten entfernen':'Zu Favoriten hinzufügen');
-     const pin=button(row,'star',label+' · '+m.name,()=>{
-      const next=prefs.favorites.filter(k=>k!==m.id);
-      if(!pinned)next.push(m.id);
-      change('favorites',next)
-     });
-     pin.classList.add('kk-browser-star');
-     pin.setAttribute('aria-pressed',String(pinned));
-     if(focusId===m.id)focus=star?pin:open
+     if(!m.kind){
+      const label=uiText(pinned?'Aus Favoriten entfernen':'Zu Favoriten hinzufügen');
+      const pin=button(row,'star',label+' · '+m.name,()=>{
+       const next=prefs.favorites.filter(k=>k!==m.id);
+       if(!pinned)next.push(m.id);
+       change('favorites',next)
+      });
+      pin.classList.add('kk-browser-star');
+      pin.setAttribute('aria-pressed',String(pinned));
+      if(focusId===m.id)focus=star?pin:open
+     }
+     const more=button(row,'ellipsis',uiText('Kartenoptionen')+' · '+m.name,()=>options());
+     more.classList.add('kk-browser-more');more.setAttribute('aria-haspopup','menu')
     }
    }
    list.scrollTop=scroll;focus?.focus({preventScroll:true})
@@ -125,7 +152,9 @@ function registerSidebar(plugin,{ItemView,setIcon,Platform,Notice},actions){
     const v=leaf.view;
     if(!(v instanceof Browser)||!v.list)continue;
     if(rebuild)v.build();
-    else if(v.stamp!==(stamp??=signature()))v.render(stamp)
+    else if(v.stamp!==(stamp??=signature()))v.render(stamp);
+    else if(v.active!==plugin.data.active)v.markActive();
+    v.active=plugin.data.active
    }
   }
  }

@@ -139,6 +139,7 @@ class PageMirror{
   async run(force){
     const {app,storage}=this.p,issues=[];
     for(const [key,entry] of storage.entries){
+      if(storage.keys?.has(key))continue;
       const prev=this.cache.get(key);
       if(!force&&prev?.entry===entry)continue;
       const next=project(JSON.parse(entry.payload).map,app,this.api),old=prev?.pages||new Map();

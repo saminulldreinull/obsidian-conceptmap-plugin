@@ -2,6 +2,9 @@
 const {uiText}=require('./locale');
 const {Plugin, ItemView, FuzzySuggestModal, Modal, Notice, TFile, setIcon, Scope} = require('obsidian');
 const {PageMirror}=require('./pages');
+const locker=require('./locker');
+const documents=require('./documents');
+const lifecycle=require('./lifecycle');
 const gridMenu=require('./grid');
 const strips=require('./strips');
 const registerNavigation=require('./navigation');
@@ -2290,7 +2293,7 @@ class MapView extends ClipboardView {
     });
     this.area.addEventListener('drop',e=>{
       if(!canImport())return;
-      const files=Array.from(e.dataTransfer?.files||[]).filter(f=>f.type.startsWith('image/')||mediaPath(f.name));
+      const files=Array.from(e.dataTransfer?.files||[]).filter(f=>f.type.startsWith('image/')||mediaPath(f.name)||documents.supported(f.name));
       if(files.length){e.preventDefault();e.stopPropagation();this.importImages(files,this.worldPoint(e))}
     });
     // Obsidian turns aria-label on the whole map into a floating tooltip over the bottom tools.
@@ -2879,6 +2882,16 @@ class MapView extends ClipboardView {
           const key=id(),base='Konzeptnotizen',dir=base+'/Bilder';
           const name=(src.name||src.path?.split('/').pop()||'Bild').replace(/\.[^.]+$/,'')
             .replace(/[\u0000-\u001f\\/:*?"<>|#^[\]\x60]/g,' ').replace(/\s+/g,' ').trim().slice(0,80)||'Bild';
+          if(documents.supported(src.name)){
+            documents.check(src.name,src.size);
+            const bytes=await src.arrayBuffer(),folderName=base+'/Dokumente';
+            documents.check(src.name,bytes.byteLength);
+            await folder(base);await folder(folderName);
+            const path=base+'/'+name+' – '+key+'.md';
+            const doc=await vault.createBinary(folderName+'/'+name+' – '+key+documents.extension(src.name),bytes);
+            const page=await vault.create(path,this.app.fileManager.generateMarkdownLink(doc,path)+'\n');
+            added.push({path:page.path,document:doc.path,alias:name});continue
+          }
           let image=src;
           if(src instanceof TFile){
             if(!mediaPath(src.path)||vault.getAbstractFileByPath(src.path)!==src)throw Error('Bild im Vault nicht gefunden.')
@@ -2895,7 +2908,7 @@ class MapView extends ClipboardView {
         }catch(e){failed.push(e.message)}
       }
       if(added.length){
-        if(this.m!==map||!this.area.isConnected){new Notice('Bilder und Notizen gespeichert. Die Karte wurde inzwischen gewechselt.');return}
+        if(this.m!==map||!this.area.isConnected){new Notice('Dateien und Notizen gespeichert. Die Karte wurde inzwischen gewechselt.');return}
         this.remember();this.spotlight=null;this.hand=this.pickSource=false;this.connect=this.binding=null;
         const cols=Math.ceil(Math.sqrt(added.length)),keys=new Set();
         for(const [i,item] of added.entries()){
@@ -2914,7 +2927,7 @@ class MapView extends ClipboardView {
         if(added.length>1&&this.batch)this.fit(this.shotBox(this.batch));
         else if(this.node)this.reveal(this.rect.get(this.node.id)||this.node)
       }
-      if(failed.length)new Notice(failed.length+' Bild(er) nicht eingefügt. '+failed[0],7500)
+      if(failed.length)new Notice(failed.length+' Datei(en) nicht eingefügt. '+failed[0],7500)
     }
   }
   renderImage(parent,node,slide=false){
@@ -4144,6 +4157,21 @@ class MapView extends ClipboardView {
       note.setAttribute('aria-pressed',String(exists));note.title=exists?uiText('Note öffnen · T'):uiText('Note hinzufügen · T')
     }
     if(t.path){
+      if(t.document){
+        tool('file-text',uiText('Dokument öffnen'),()=>{
+          const file=this.app.vault.getAbstractFileByPath(t.document);
+          if(file)this.app.workspace.getLeaf('tab').openFile(file);else new Notice(uiText('Datei fehlt'))
+        });
+        tool('paperclip',uiText('Im Chat anhängen'),()=>{
+          this.openLab('ai');
+          const chat=this.chat;
+          if(!chat||chat.abort)return;
+          if(!chat.attachments?.some(a=>a.node===t.id)){
+            try{documents.add(chat,{node:t.id,path:t.document})}catch(e){new Notice(e.message)}
+          }
+          this.inspector();this.side.querySelector('.kk-question')?.focus()
+        });
+      }
       const lit=!!this.spotlight?.dim&&this.spotlight.key===t.id;
       const focus=tool('focus',lit?uiText('Hervorhebung beenden · Esc'):uiText('Umfeld hervorheben · ⇧ Z'),()=>this.highlight(t),lit);
       focus.setAttribute('aria-pressed',String(lit));
@@ -4158,6 +4186,14 @@ class MapView extends ClipboardView {
     tool('sliders-horizontal',uiText('Stil · S'),()=>this.togglePanel('object'),this.panel==='object');
     menu('ellipsis',uiText('Weitere Aktionen'),item=>{
       item('Text bearbeiten',()=>this.edit());
+      if(t.document)item('Dokument von Karte lösen',()=>{
+        if(this.chat?.abort)return;
+        if(this.chat?.attachments?.some(a=>a.node===t.id)){
+          this.chat.attachments=this.chat.attachments.filter(a=>a.node!==t.id);
+          this.chat.messages=[];this.chat.pending=null
+        }
+        this.remember();delete t.document;this.save();new Notice(uiText('Dokument bleibt im Vault.'))
+      });
       item('Duplizieren · ⌘ D',()=>this.duplicateSelection());
       if(this.p.clip?.text)item('Beschriftung einfügen · ⇧ ⌘ V',()=>this.pasteLabel());
       if(t.path){
@@ -4215,6 +4251,10 @@ class MapView extends ClipboardView {
       box.classList.toggle('kk-chosen',n.id===this.sel);box.classList.toggle('kk-source',n.id===this.connect);
       box.classList.toggle('kk-childnode',!!n.parent);
       box.title=n.path;box.dataset.key=n.id;fade(box,n.id);
+      if(n.document){
+        const badge=el(box,'small','doctype',documents.extension(n.document).slice(1).toUpperCase());
+        badge.title=n.document
+      }
       if(n.image){box.classList.add('kk-media');this.renderImage(box,n);box.classList.toggle('kk-onlyimage',!!n.hideCaption)}
       rich(box,title(n),s,'node');this.markNote(box,n);this.showPortal(box,n);
       if(!this.model&&!this.preview&&!this.app.vault.getAbstractFileByPath(n.path))el(box,'small','missing',uiText('Datei fehlt'));
@@ -4355,6 +4395,9 @@ class MapView extends ClipboardView {
     el(b,'span','divider');
     top('square-plus',uiText('Knoten'),()=>this.create('root'),uiText('Freier Knoten · ⇧ Tab'));
     top('file-plus-2',uiText('Seite einfügen'),()=>this.pick(),uiText('Vorhandene Obsidian-Seite einfügen · I'),true);
+    top('paperclip',uiText('Dokument einfügen'),()=>documents.picker(b.ownerDocument,files=>{
+      if(this.m===m&&!this.p.stopped&&this.area.isConnected)this.importImages(files)
+    }),uiText('Dokument einfügen'),true);
     top('image-plus',uiText('Bild einfügen'),()=>this.chooseImage(),uiText('Bild einfügen · Datei oder Vault'),true);
     top('notebook-tabs','Notes',()=>this.panel==='notes'&&this.noteOverview&&!this.noteSearch?this.togglePanel('notes'):this.allMapNotes(),'Notes · T').classList.toggle('kk-active',this.panel==='notes'&&!!this.noteOverview);
     top('sticky-note',uiText('Haftnotiz'),()=>this.beginPlacement('pin'),uiText('Frei platzierbare Haftnotiz')).dataset.place='pin';
@@ -4508,12 +4551,14 @@ function mapPath(key){
 function validateMap(m){
   if(!m||typeof m.name!=='string'||!Array.isArray(m.nodes)||!Array.isArray(m.edges))throw Error('Unvollständige Kartendaten.');
   mapPath(m.id);
+  if(m.tags!=null&&(!Array.isArray(m.tags)||m.tags.some(t=>typeof t!=='string')))throw Error('Ungültige Tags.');
   for(const key of ['pins','frames','notes','shots','comments','reminders'])if(m[key]!=null&&!Array.isArray(m[key]))throw Error('Ungültiges Feld '+key);
   const known=new Set();
   for(const t of [...m.nodes,...m.edges,...(m.pins||[])]){
     if(!t||typeof t.id!=='string'||!t.id||known.has(t.id))throw Error('Ungültige oder doppelte Objekt-ID in '+m.name);
     known.add(t.id)
   }
+  for(const n of m.nodes)if(n.document!==undefined&&!documents.validPath(n.document))throw Error('Ungültiger Dokumentpfad.');
   for(const n of m.nodes)if(typeof n.path!=='string'||!Number.isFinite(n.x)||!Number.isFinite(n.y))throw Error('Ungültiger Knoten in '+m.name);
   for(const g of m.frames||[]){
     const r=g?.area;
@@ -4579,7 +4624,7 @@ class MapStorage {
     this.plugin=plugin;this.app=plugin.app;this.vault=this.app.vault;this.io=this.vault.adapter;
     this.base=plugin.manifest?.dir||this.vault.configDir+'/plugins/konzeptkarten';
     this.config=this.base+'/data.json';
-    this.seeds=new Map()
+    this.seeds=new Map();this.hidden=new Map();this.keys=new Map()
     this.entries=new Map();this.warnings=[];this.recovered=new Map()
   }
   async ensure(path){
@@ -4639,7 +4684,13 @@ class MapStorage {
     if(await this.io.read(path)!==next)throw Error('Schreibprüfung fehlgeschlagen. '+path)
   }
   async readOne(path){
-    const raw=await this.io.read(path),doc=JSON.parse(raw);
+    const raw=await this.io.read(path);
+    let doc=JSON.parse(raw);
+    if(locker.inspect(doc,path,mapPath)){
+      const session=this.keys.get(doc.id);
+      if(!session||doc.kind!=='kk-lock-v1')return {raw,hidden:doc,revision:doc.revision};
+      doc=JSON.parse(await locker.unlock(doc,session))
+    }else if(this.keys.has(doc?.map?.id))throw Error('Unerwartete unverschlüsselte Revision.');
     validateDocument(doc,path);
     const {map,versions,revision}=doc;
     return {map,versions,revision,raw,payload:JSON.stringify({map,versions})}
@@ -4661,13 +4712,16 @@ class MapStorage {
     for(const path of paths){
       try{
         const entry=await this.readOne(path);
-        found.set(entry.map.id,entry)
+        if(entry.hidden){
+          if(legacy)throw Error('Zuerst die vorhandene Karte prüfen.');
+          this.hidden.set(entry.hidden.id,entry)
+        }else found.set(entry.map.id,entry)
       }catch(e){
         if(legacy)throw Error('Übernahme gestoppt. '+path+' · '+e.message);
         this.warnings.push(path+' · '+e.message)
       }
     }
-    if(!legacy&&!found.size&&(cfg.konzeptkartenStorage||paths.length||order.length))
+    if(!legacy&&!found.size&&!this.hidden.size&&(cfg.konzeptkartenStorage||paths.length||order.length))
       throw Error('Keine lesbare Kartendatei. Synchronisation oder Sicherung prüfen. Es wurde nichts neu angelegt.');
     let start;
     if(legacy){
@@ -4698,7 +4752,7 @@ class MapStorage {
       }
     }
     const ids=[...new Set([...(legacy?expected.keys():order),...found.keys()])].filter(key=>found.has(key));
-    for(const key of order)if(!found.has(key)&&!legacy)this.warnings.push('Karte fehlt auf diesem Gerät. '+key);
+    for(const key of order)if(!found.has(key)&&!this.hidden.has(key)&&!legacy)this.warnings.push('Karte fehlt auf diesem Gerät. '+key);
     const settings=settingsOf(cfg);
     this.settings=JSON.stringify(settings);
     this.settingsRaw=raw;
@@ -4744,12 +4798,13 @@ class MapStorage {
       let next;
       try{
         const parents=await reconciliation.ancestry(old);
-        try{await this.pinBaseline(key,old,parents)}
+        try{if(!this.keys.has(key))await this.pinBaseline(key,old,parents)}
         catch(e){
           const warning='Offline-Sicherung prüfen · '+key+' · '+e.message;
           if(!this.warnings.includes(warning)){this.warnings.push(warning);new Notice(warning,9000)}
         }
-        next=encodeDocument(payload,revision,parents);
+        const plain=encodeDocument(payload,revision,parents);
+        next=this.keys.has(key)?await locker.seal(plain,this.keys.get(key)):plain;
         if(old)await this.replace(path,old.raw,next);
         else await this.create(path,next);
         this.entries.set(key,{revision,raw:next,payload,history:reconciliation.history(old,parents[0],parents)});this.recovered.delete(key)
@@ -4757,6 +4812,7 @@ class MapStorage {
         let recovery=this.recovered.get(key);
         try{
           if(recovery?.payload!==payload){
+            if(this.keys.has(key)&&!next)throw Error('Verschlüsselte Kopie nicht verfügbar.');
             const copy=await this.backup(next||payload,'lokal-'+key);
             this.recovered.set(key,recovery={payload,copy})
           }
@@ -4794,7 +4850,8 @@ class Karten extends Plugin {
     this.registerView(TYPE,leaf=>new MapView(leaf,this));
     const {Menu,Platform}=require('obsidian');
     this.watchMaps();
-    this.navigation=registerNavigation(this,{Menu,Platform,ItemView,setIcon,FuzzySuggestModal,Notice,mapPath});
+    this.lifecycle=lifecycle(this,{mapPath,encodeDocument,validateDocument,blank:name=>{const m=blank(name);migrate(m);return m}});
+    this.navigation=registerNavigation(this,{Menu,Platform,ItemView,setIcon,FuzzySuggestModal,Notice,mapPath,Modal,id});
     discussion.init(this,Notice);
     this.app.workspace.onLayoutReady?.(()=>{
       if(this.stopped)return;
@@ -4855,7 +4912,7 @@ class Karten extends Plugin {
     this.reading=true;
     try{
       for(const path of [...this.incoming]){
-        if(this.stopped||this.writing||this.views().some(v=>v.deferRefresh()))break;
+        if(this.stopped||this.resolving||this.writing||this.views().some(v=>v.deferRefresh()))break;
         this.incoming.delete(path);
         const key=path.slice(MAP_DIR.length+5,-'.kmap.json'.length);
         const baseline=this.storage.entries.get(key);
@@ -4867,7 +4924,7 @@ class Karten extends Plugin {
           if(this.writing||baseline!==this.storage.entries.get(key)||this.views().some(v=>v.deferRefresh())){
             this.incoming.add(path);break
           }
-          if(!await this.mergeIncoming(key,path,baseline,entry))this.acceptMap(entry,path);
+          if(!await this.lifecycle.incoming(entry,key)&&!await this.mergeIncoming(key,path,baseline,entry))this.acceptMap(entry,path);
           this.readWarnings.delete(path);
           this.storage.warnings=this.storage.warnings.filter(w=>!w.startsWith(path+' · ')&&w!=='Karte fehlt auf diesem Gerät. '+key)
         }catch(e){
@@ -4899,6 +4956,7 @@ class Karten extends Plugin {
   }
   async mergeIncoming(key,path,old,entry){
     if(!old||old.raw===entry.raw)return false;
+    if(this.storage.keys.has(key)&&entry.revision<=old.revision)throw Error('Geschützte Karte hat einen abweichenden Stand.');
     const current=()=>JSON.stringify(recordsOf(this.data).get(key));
     const local=current(),base=await reconciliation.common(old,entry,local,digest=>this.storage.offlinePayload(key,digest));
     const changed=()=>this.stopped||this.writing||this.incoming.has(path)||this.storage.entries.get(key)!==old||
@@ -4915,7 +4973,8 @@ class Karten extends Plugin {
       const parents=await reconciliation.ancestry(entry);
       const other=await reconciliation.hash(old.raw);
       if(!parents.includes(other))parents.splice(1,0,other);
-      const raw=encodeDocument(payload,revision,parents);
+      const plain=encodeDocument(payload,revision,parents);
+      const raw=this.storage.keys.has(key)?await locker.seal(plain,this.storage.keys.get(key)):plain;
       if(changed()){this.incoming.add(path);throw Error('Stand erneut prüfen.')}
       // Compare and replace only the exact remote file that we inspected.
       await this.storage.replace(path,entry.raw,raw);
@@ -4969,7 +5028,7 @@ class Karten extends Plugin {
   }
   renameLinks(file,old){
       let changed=false;
-      for(const m of [...this.data.maps,...(this.data.versions||[]).map(v=>v.state)])for(const n of m.nodes)for(const field of ['path','image'])if(n[field]===old||n[field]?.startsWith(old+'/')){
+      for(const m of [...this.data.maps,...(this.data.versions||[]).map(v=>v.state)])for(const n of m.nodes)for(const field of ['path','image','document'])if(n[field]===old||n[field]?.startsWith(old+'/')){
         n[field]=file.path+n[field].slice(old.length);changed=true
       }
       if(changed){
@@ -4987,6 +5046,7 @@ class Karten extends Plugin {
     return JSON.stringify(record)
   }
   async previewConflict(key){
+    if(this.storage.keys.has(key)||this.storage.hidden.has(key))throw Error('Geschützten Stand getrennt sichern.');
     await this.pending;
     const local=this.localRecord(key),entry=await this.storage.readOne(mapPath(key));
     if(this.localRecord(key)!==local)throw Error('Die geöffnete Karte hat sich geändert. Bitte erneut vergleichen.');

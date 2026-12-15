@@ -1,12 +1,13 @@
 'use strict';
 const {uiText}=require('./locale');
+const documents=require('./documents');
 const actions=require('./actions');
 const contextOf=require('./context');
 const providers=require('./providers');
 function chatState(v){
   if(v.chat?.id!==v.m.id){
     v.chat?.abort?.abort();
-    v.chat={id:v.m.id,mode:'read',service:'codex',messages:[],question:'',include:false,model:'gpt-5-mini',secret:'',info:''}
+    v.chat={id:v.m.id,mode:'read',service:'codex',messages:[],question:'',include:false,comments:true,attachments:[],model:'gpt-5-mini',secret:'',info:''}
   }
   return v.chat
 }
@@ -47,8 +48,9 @@ async function ask(v,s,{modelSource,compileModel},transport=providers){
   try{
     const session=modelSource(structuredClone(v.m));
     const map=contextOf.current(v,s,session);
+    if(s.attachments?.length)map.documents=await documents.context(v,s,question);
     if(s.extra?.length)map.references=await contextOf.extras(v,s,modelSource);
-    if(!canUse(v,s)||scope!==contextOf.scope(v,s)||controller.signal.aborted)throw Error('Kontext geändert. Bitte neu senden.');
+    if(!canUse(v,s)||before!==JSON.stringify(v.m)||scope!==contextOf.scope(v,s)||controller.signal.aborted)throw Error('Kontext geändert. Bitte neu senden.');
     if(scope!==s.lastScope){s.messages=[];s.lastScope=scope}
     const prompt=actions.prompt(map,s.messages,question,mode);
     s.question='';s.messages.push({role:'user',text:question});refresh(v,s);
@@ -121,7 +123,7 @@ function renderChat(v,body,api){
   const include=el(options,'label','chatcheck'),box=el(include,'input');box.type='checkbox';box.checked=s.include;box.disabled=busy;
   el(include,'span',null,uiText('Notes und Haftnotizen mitsenden'));
   box.onchange=()=>{s.include=box.checked;s.messages=[];s.pending=null;s.info='';refresh(v,s)};
-  el(options,'small','chathelp',uiText('OpenAI erhält Titel, Positionen, Beziehungen und den letzten Verlauf im gewählten Umfang. Zusatzkarten und Canvas-Texte sind nur zum Lesen. Markdown-Dateien und Bilder bleiben lokal.'));
+  el(options,'small','chathelp',uiText('OpenAI erhält Titel, Positionen, Beziehungen und den letzten Verlauf im gewählten Umfang. Zusatzkarten und Canvas-Texte sind nur zum Lesen. Nur ausdrücklich angehängte Dokumenttexte werden mitgesendet.'));
   const thread=el(body,'div','chatlog');thread.setAttribute('role','log');
   if(s.only)el(thread,'small','chathelp',uiText('Bei einer neuen Auswahl beginnt ein neuer Verlauf.'));
   if(s.mode==='edit')el(thread,'p','caution','Änderungen werden direkt gespeichert. Neue Knoten legen Markdown-Seiten an.');
@@ -166,8 +168,9 @@ function renderChat(v,body,api){
   input.setAttribute('aria-label',uiText('Nachricht an die KI'));
   input.value=s.question;input.rows=2;input.maxLength=5000;
   const bar=el(compose,'div','chatfooter');
+  documents.mount(v,s,compose,bar,api,()=>refresh(v,s));
   const label=s.service==='api'?'OpenAI API':'ChatGPT';
-  const context=btn(bar,label+(s.only?' · Auswahl ('+v.pickedKeys().size+')':uiText(' · Karte'))+(s.include?' und Notes':'')+(s.comments?' und Kommentare':'')+(s.extra?.length?' +'+s.extra.length:''),()=>settings.click(),uiText('Anbieter und gesendete Inhalte ansehen'));
+  const context=btn(bar,label+(s.only?' · Auswahl ('+v.pickedKeys().size+')':uiText(' · Karte'))+(s.include?' und Notes':'')+(s.comments?uiText(' + Threads'):'')+(s.extra?.length?' +'+s.extra.length:''),()=>settings.click(),uiText('Anbieter und gesendete Inhalte ansehen'));
   context.classList.add('kk-context');
   el(bar,'div','spacer');
   iconButton(bar,'trash-2',uiText('Chat und API-Key leeren'),()=>{v.chat=null;refresh(v,chatState(v))},null,true).disabled=busy;
@@ -188,7 +191,8 @@ function renderChat(v,body,api){
     }
     if(e.key==='Escape'){e.preventDefault();v.focus()}
   };
-  el(body,'small','privacy',uiText('An OpenAI · ')+(s.include?'inklusive Notes und Haftnotizen':'ohne Notes und Seiteninhalte'));
+  const summary=[s.comments&&uiText('Kommentare und Antworten'),s.include&&'Notes',s.attachments?.length&&uiText('Dokumente')+' ('+s.attachments.length+')'].filter(Boolean);
+  el(body,'small','privacy',uiText('An OpenAI · ')+[s.only?uiText('Auswahl'):uiText('Karte'),...summary].join(' · '));
   thread.scrollTop=thread.scrollHeight;
 }
 module.exports={renderChat,ask,apply,chatState};

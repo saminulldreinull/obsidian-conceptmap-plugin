@@ -1,18 +1,20 @@
 'use strict';
 // Local opt-in. Write immutable content first, then publish the verified
 // manifest. Never overwrite an existing page, image or map during recovery.
+const documents=require('./documents');
 const {hashBytes}=require('./merge');
 const key='konzeptkarten:archive';
 const dir=p=>p.storage.base+'/archiv';
 const allowed=path=>typeof path==='string'&&!/[\\:\x00-\x1f]/.test(path)&&path.split('/').every(k=>k&&!k.startsWith('.')&&k.trim()===k);
 async function capture(p,map,api){
+  if(p.storage.keys?.has(map.id))throw Error('Kein Klartextarchiv für geschützte Karten.');
   const vault=p.app.vault,io=p.storage.io,folder=dir(p);
   const copy=structuredClone(map),files=[],seen=new Set();
   api.validateMap(copy);
   await p.storage.ensure(folder);
-  for(const n of copy.nodes)for(const path of [n.path,n.image]){
+  for(const n of copy.nodes)for(const path of [n.path,n.image,n.document]){
     if(!path||seen.has(path))continue;
-    if(!allowed(path)||!(path===n.path?/\.md$/i.test(path):api.mediaPath(path)))throw Error('Ungültiger Dateiverweis.');
+    if(!allowed(path)||!(path===n.path?/\.md$/i.test(path):path===n.document?documents.validPath(path):api.mediaPath(path)))throw Error('Ungültiger Dateiverweis.');
     const file=vault.getAbstractFileByPath(path);
     if(!file)throw Error('Fehlende Datei. Letzte vollständige Sicherung bleibt erhalten.');
     if(file.stat.size>40000000)throw Error('Einzeldatei über 40 MB.');
@@ -34,7 +36,7 @@ async function recover(p,name,api){
   const {format,map,files}=JSON.parse(await io.read(folder+'/'+name));
   api.validateMap(map);
   if(format!==1||map.id+'.json'!==name||!Array.isArray(files))throw Error('Ungültige Sicherung.');
-  const targets=new Set(map.nodes.flatMap(n=>[n.path,n.image].filter(Boolean)));
+  const targets=new Set(map.nodes.flatMap(n=>[n.path,n.image,n.document].filter(Boolean)));
   const missing=[];
   async function read({digest}){
     const data=await io.readBinary(folder+'/'+digest+'.bin');
@@ -42,7 +44,7 @@ async function recover(p,name,api){
     return data
   }
   for(const f of files){
-    if(!targets.delete(f.path)||!allowed(f.path)||!(/\.md$/i.test(f.path)||api.mediaPath(f.path))||!/^[a-f0-9]{64}$/.test(f.digest))throw Error('Fehlerhafter Dateiverweis.');
+    if(!targets.delete(f.path)||!allowed(f.path)||!(/\.md$/i.test(f.path)||api.mediaPath(f.path)||documents.validPath(f.path))||!/^[a-f0-9]{64}$/.test(f.digest))throw Error('Fehlerhafter Dateiverweis.');
     if(await io.exists(f.path))continue;
     const data=await read(f);
     if(api.mediaPath(f.path))api.rasterType(data);
@@ -73,8 +75,9 @@ function queue(p,api,Notice){
     const failures=[];
     try{
       for(const m of p.data.maps){
+        if(p.storage.keys?.has(m.id))continue;
         if(p.stopped||!p.app.loadLocalStorage(key))break;
-        const fingerprint=JSON.stringify([m,m.nodes.flatMap(n=>[n.path,n.image].filter(Boolean).map(path=>p.app.vault.getAbstractFileByPath(path)?.stat?.mtime))]);
+        const fingerprint=JSON.stringify([m,m.nodes.flatMap(n=>[n.path,n.image,n.document].filter(Boolean).map(path=>p.app.vault.getAbstractFileByPath(path)?.stat?.mtime))]);
         const done=p.archived??=new Map();
         if(done.get(m.id)===fingerprint)continue;
         try{await capture(p,m,api);done.set(m.id,fingerprint)}

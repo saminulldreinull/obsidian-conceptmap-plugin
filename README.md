@@ -1,6 +1,14 @@
-# Konzeptkarten 0.26.0
+# Konzeptkarten 0.27.0
 
 Obsidian-Plugin für Concept Maps mit Markdown-Knoten, frei formbaren Pfeilen, Notes, Haftnotizen und Präsentationen. Das Repository enthält den Plugin-Code, die Dokumentation und synthetische Testdaten. Die interaktiven Karten bleiben im jeweiligen Vault.
+
+## Neu in 0.27.0
+
+- **Karten verwalten** – Doppelklick, Rechtsklick, Umschalt+F10 und die drei Punkte einer Karte öffnen dasselbe Menü. Du kannst einen Link kopieren, umbenennen, Tags vergeben, duplizieren, Versionen öffnen und exportieren. Der Filter findet auch Tags. Kopien verwenden dieselben Markdown-Seiten. Der Papierkorb bewahrt Karte und Versionen bis zur Wiederherstellung auf. Die letzte Karte hinterlässt eine leere Arbeitsfläche.
+- **Passwort** – „Karte sperren“ verschlüsselt das Kartendokument samt Versionsständen mit AES-GCM und einem aus dem Passwort abgeleiteten Schlüssel. Der Kartentitel bleibt sichtbar. Ein Entsperren gilt bis zum erneuten Sperren oder Entladen des Plugins. Die Datei bleibt auch beim Speichern verschlüsselt. Ohne Passwort gibt es keine Wiederherstellung. Notizen im Vault, bestehende Metadaten auf Seiten, lokale Entwürfe, frühere Sicherungen, Exporte und Anhänge sind separat lesbar. Die Spiegelung auf Markdown-Seiten und das lokale Klartextarchiv setzen für geschützte Karten aus. Vor der ersten Sperre alle Geräte aktualisieren.
+- **Dokumente** – Über die Büroklammer oder per Drag-and-drop speicherst du PDF, DOCX, Markdown, TXT, CSV, TSV oder JSON bis 20 MB als Datei im Vault und erstellst einen verknüpften Knoten. „Dokument von Karte lösen“ entfernt die Zuordnung. Datei und Markdown-Seite bleiben erhalten.
+- **KI-Kontext** – Kommentare und Antworten sind im gewählten Umfang standardmäßig dabei. Namen der Autoren werden ausgelassen. In den Chat-Einstellungen kannst du die Diskussionen abwählen. Die KI erhält Dokumenttext erst nach dem Anhängen und Absenden. Eine Datei direkt im Chat wird nur für die Sitzung gehalten. Zum Entfernen dient das ×. Ein Wechsel des Kontexts verwirft den bisherigen Verlauf. Maximal sechs Anhänge. Lange Dokumente werden auszugsweise ausgewertet, PDFs bis Seite 200. Für Scans ist eine vorhandene Textebene erforderlich.
+- **Kartendateien** – Jede Karte gehört zu ihrem Vault. Die Übersicht lädt nur dessen eigene bearbeitbare Dateien aus dem Ordner Konzeptkarten. Lokale Verknüpfungen zu anderen Vaults werden nicht in die Liste eingeblendet.
 
 ## Neu in 0.26.0
 

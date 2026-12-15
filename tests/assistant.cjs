@@ -110,12 +110,12 @@ async function run(){
    {op:'pin',id:'neu3',anchor:'neu2',text:'Beispiel'}]})});
  assert.equal(v.m.nodes.length,3,s.info);assert.equal(v.m.pins.at(-1).anchor,v.m.edges.at(-1).id);assert(pages.has('Konzeptnotizen/Begriff.md'));
  v.restore(v.undo,v.redo);assert.equal(v.m.nodes.length,2);assert(pages.has('Konzeptnotizen/Begriff.md'));
- v.m.comments=[{id:'com-a',anchor:'x',at:10,author:'PrivateAuthor',text:'Antwort A'},{id:'com-b',anchor:'y',at:12,author:'PrivateAuthor',text:'Antwort B'}];
+ v.m.comments=[{id:'com-a',anchor:'x',at:10,author:'PrivateAuthor',text:'Antwort A',replies:[{id:'com-r',text:'Antwort im Thread',author:'PrivateAuthor',at:11}]},{id:'com-b',anchor:'y',at:12,author:'PrivateAuthor',text:'Antwort B'}];
  s.comments=true;s.only=true;s.include=false;v.select(v.m.nodes[0]);s.mode='edit';
  let sent;
  const capture=async raw=>{sent=raw;return JSON.stringify({answer:'ok',changes:[{op:'rename',id:'n2',text:'Falsch'}]})};
  s.question='Erklären';await ask(v,s,api,{codex:capture});
- assert(!/Knoten B|private|Sensitive|Zusatz|PrivateAuthor|Antwort B/.test(sent));assert(sent.includes('Antwort A'));assert(s.info.includes('außerhalb'),s.info);
+ assert(!/Knoten B|private|Sensitive|Zusatz|PrivateAuthor|Antwort B/.test(sent));assert(sent.includes('Antwort A')&&sent.includes('Antwort im Thread'));assert(s.info.includes('außerhalb'),s.info);
  assert.notEqual(v.m.nodes[1].alias,'Falsch');
  const extra=structuredClone(v.m);extra.id='extra';extra.name='Zusatz';v.p.data.maps.push(extra);
  const canvas={extension:'canvas',path:'x.canvas',basename:'Example',stat:{size:100}};

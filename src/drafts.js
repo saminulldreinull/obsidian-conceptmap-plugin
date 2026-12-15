@@ -11,7 +11,7 @@ function list(app,id){
 }
 function remember(view){
   const s=view.model;
-  if(!s||s.generated||!s.input||s.input.value===s.text&&!s.arrange)return;
+  if(view.p?.storage?.keys?.has(s?.base?.id)||!s||s.generated||!s.input||s.input.value===s.text&&!s.arrange)return;
   const app=view.app,map=s.base.id,source=s.input.value;
   const drafts=list(app,map),prior=drafts.find(d=>d.id===s.recoveryId);
   if(prior?.source===source&&prior.arrange===!!s.arrange)return;

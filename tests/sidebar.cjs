@@ -118,5 +118,26 @@ function setup(lib,mockApp){
   v.panel=section;v.inspector();assert(v.side.textContent.includes(label),section)
  }
  console.log('PASS neutral add connection control, active mode and translated tools');
+ const current=leaves.get(browser).view;
+ const row=current.list.querySelector('.kk-browser-row');
+ const labels=()=>window.menu.items.map(i=>i.setTitleValue);
+ row.querySelector('.kk-browser-more').click();
+ const expect=labels();assert(expect.includes('Duplicate')&&expect.includes('Lock map')&&expect.includes('Move to trash'));
+ window.menu=null;row.dispatchEvent(new window.MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+ assert.deepEqual(labels(),expect);
+ window.menu=null;const button=row.querySelector('.kk-browser-map');
+ await button.onclick();await plugin.pending;
+ assert(button.isConnected);
+ button.dispatchEvent(new window.MouseEvent('dblclick',{bubbles:true}));
+ assert.deepEqual(labels(),expect);
+ window.menu=null;button.dispatchEvent(new window.KeyboardEvent('keydown',{key:'F10',shiftKey:true,bubbles:true}));
+ assert.deepEqual(labels(),expect);
+ await window.menu.items.find(i=>i.setTitleValue==='Duplicate').onClickValue();
+ await plugin.pending;
+ assert.equal(plugin.data.maps.length,3);assert.notEqual(v.m.id,row.dataset.mapId);
+ assert.equal(v.m.nodes[0].path,plugin.data.maps.find(a=>a.id===row.dataset.mapId).nodes[0].path);
+ assert.equal(current.list.querySelectorAll('.kk-browser-row').length,3);
+ assert(!current.list.querySelector('[data-related]'));
+ console.log('PASS sidebar ellipsis, context menu, double-click, keyboard, stable focus, duplicate and vault isolation');
  await v.onClose();plugin.onunload();window.close()
 })().catch(err=>{console.error(err);process.exit(1)});
