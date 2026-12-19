@@ -41,7 +41,7 @@ go('Präsentation einstellen');assert.ok(!current().aside.hidden);go('Kapitel');
 assert.equal(screen().querySelectorAll('.kk-branchlist button').length,3);
 const choose=t=>{let b=[...current().aside.querySelectorAll('button')].find(o=>o.textContent===t);assert.ok(b,t);b.click()};
 choose('Geschwister zuerst');assert.equal(current().slides[2].name,'Agendamacht');
-choose('Hell');assert.equal(screen().dataset.theme,'light');choose('Notes einblenden');
+assert(screen().querySelector('[data-surface=light]'));choose('Notes einblenden');
 go('Schließen');go('Gliederung');await type('Budget');assert.equal(screen().querySelectorAll('.kk-outlinelist button').length,1);
 await key('Enter');assert.equal(current().slides[current().index].name,'Budgetfreigabe');
 go('Präsentation einstellen');go('Kartentour');assert.equal(current().mode,'map');await key('Escape');assert.ok(current());assert.equal(current().drawer,null);

@@ -1,5 +1,13 @@
 'use strict';
 module.exports={
+  "weitere": "more",
+  "Karte und Präsentation": "Map and presentation",
+  "Dieser Hintergrund gilt auch für die Präsentation. System folgt dem Gerät, Obsidian dem App-Design.": "This background also applies to the presentation. System follows the device, Obsidian follows the app theme.",
+  "Beziehung vergrößern": "Focus on relationship",
+  "Zurück zur Folie": "Back to slide",
+  "Verbindung ohne Richtung": "Undirected link",
+  "Richtung umkehren": "Reverse direction",
+
   "Querverbindungen": "Cross-links",
   "Gerichtete Verbindung": "Directed link",
   "Ungerichtete Verbindung": "Undirected link",
