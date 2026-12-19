@@ -4,6 +4,18 @@ const __modules=Object.create(null);
 __modules["english"]=(()=>{const module={exports:{}};
 'use strict';
 module.exports={
+  "Thema oder Nummer …": "Topic or step number …",
+  "Mit G zur Karte und mit F5 zurück. C öffnet einen Kommentar, R vergrößert die Beziehung. In der Gliederung führt eine Nummer mit Enter direkt zum Schritt.": "G shows the item on the map. F5 resumes the talk. C opens a comment and R focuses the relationship. In the outline, type a step number and press Enter to jump there.",
+  "Davor": "Previous",
+  "Alle Schritte": "All steps",
+  "Kommentar zu": "Comment on",
+  "Beim Teilen ist deine Eingabe sichtbar.": "Your text is visible when sharing this screen.",
+  "Kommentar auf der Karte gespeichert.": "Comment saved on the map.",
+  "Kommentar im Speicher. Bitte Kartenspeicher prüfen.": "Comment held in memory. Check map storage.",
+  "Präsentation starten oder fortsetzen": "Start or resume presentation",
+  "Präsentation fortsetzen": "Resume presentation",
+  "Fortsetzen": "Resume",
+
   "weitere": "more",
   "Karte und Präsentation": "Map and presentation",
   "Dieser Hintergrund gilt auch für die Präsentation. System folgt dem Gerät, Obsidian dem App-Design.": "This background also applies to the presentation. System follows the device, Obsidian follows the app theme.",
@@ -1657,7 +1669,7 @@ function relations(view,show,shot){
 }
 function render(view,show,shot,scene,{el,btn,title,styleFor}){
  const {screen,mode}=show,world=view.world;
- show.relationToggle=show.relationMove=null;
+ show.activeEdge=show.relationToggle=show.relationMove=null;
  screen.classList.remove('kk-detail');
  screen.querySelector('.kk-maprelation')?.remove();
  const keys=new Set(shot.keys);
@@ -1686,10 +1698,14 @@ function render(view,show,shot,scene,{el,btn,title,styleFor}){
  const counter=more?el(nav,'span','relationcount'):null;
  if(more)arrow(1,'›','Nächste Beziehung');
  if(show.relationShot!==shot){show.relationShot=shot;show.relationIndex=0}
+ if(show.resumeRelation){
+  show.relationIndex=Math.max(0,links.findIndex(e=>e.id===show.resumeRelation));
+  show.resumeRelation=null
+ }
  const live=el(root,'span','deckstatus');live.setAttribute('aria-live','polite');
  function update(delta){
   const i=show.relationIndex=((show.relationIndex||0)+delta+links.length)%links.length;
-  const edge=links[i],{ends,label}=describe(edge,styleFor(view.m,edge).ends);
+  const edge=show.activeEdge=links[i],{ends,label}=describe(edge,styleFor(view.m,edge).ends);
   // A label can describe the inverse of the arrow. Keep the written order
   // independent of arrowheads, just like the editor.
   const {a,b}=edge,direction=ends;
@@ -1701,6 +1717,7 @@ function render(view,show,shot,scene,{el,btn,title,styleFor}){
   const accessible=sentence+' · '+directionText;
   line.replaceChildren();
   const flow=el(line,'span','relationflow');
+  if(delta)flow.classList.add('kk-switched');
   flow.dataset.direction=direction;
   const endpoint=id=>{
    const name=el(flow,'strong',null,names.get(id));
@@ -1721,7 +1738,8 @@ function render(view,show,shot,scene,{el,btn,title,styleFor}){
    line.setAttribute('aria-expanded',String(!!show.detail));
    line.title=hint+' · R'
   }
-  highlight(edge)
+  highlight(edge);
+  if(delta&&show.drawer==='comment')view.deckDrawer('comment')
  }
  if(more)show.relationMove=update;
  if(!map){
@@ -1735,6 +1753,7 @@ function render(view,show,shot,scene,{el,btn,title,styleFor}){
    screen.classList.toggle('kk-detail',show.detail);
    show.paper.scrollTop=show.detail?0:show.overviewScroll||0;
    update(0);view.focus();
+   if(show.drawer==='comment')view.deckDrawer('comment');
    moveEnd(line,before,show)
   };
   line.onclick=e=>{e.stopPropagation();show.relationToggle()};
@@ -4390,6 +4409,14 @@ async function send(v,r,api){
     }else download(v.area.ownerDocument,new Blob([text],{type:'text/calendar;charset=utf-8'}),name)
   }catch(e){new api.Notice(uiText('Kalenderexport fehlgeschlagen. ')+e.message)}
 }
+function add(v,id,author,text,anchor,point){
+  v.commentAuthor=author.trim();
+  try{v.app.saveLocalStorage('konzeptkarten:author',v.commentAuthor)}catch{}
+  const c={id:id(),author:v.commentAuthor,at:Date.now(),text:text.trim()};
+  if(anchor)c.anchor=anchor;else if(point)c.point={...point};
+  v.remember();(v.m.comments??=[]).unshift(c);
+  return c
+}
 function render(v,body,api){
   const {el,btn,id,iconButton,title,noteTitle}=api,m=v.m;
   const icon=(p,i,n,f)=>iconButton(p,i,n,f,n,true);
@@ -4466,11 +4493,7 @@ function render(v,body,api){
     if(!author.value.trim()){author.focus();return}
     if(!text.value.trim()){text.focus();return}
     if(m!==v.m||!box.isConnected)return;
-    v.commentAuthor=author.value.trim();
-    try{v.app.saveLocalStorage('konzeptkarten:author',v.commentAuthor)}catch{}
-    const c={id:id(),author:v.commentAuthor,at:Date.now(),text:text.value.trim()};
-    if(selected)c.anchor=selected.id;else if(point)c.point={...point};
-    v.remember();(m.comments??=[]).unshift(c);
+    const c=add(v,id,author.value,text.value,selected?.id,point);
     drafts.delete(key);v.completed=false;v.threadId=c.id;v.save();
     v.side.querySelector('.kk-threadfocus')?.scrollIntoView?.({block:'nearest'})
   };
@@ -4506,7 +4529,178 @@ function render(v,body,api){
     })
   }
 }
-module.exports={calendar,postpone,due,init,render,remind};
+module.exports={add,calendar,postpone,due,init,render,remind};
+
+return module.exports;})();
+__modules["deck-tools"]=(()=>{const module={exports:{}};
+'use strict';
+const {uiText:t}=__modules["locale"];
+const discussion=__modules["discussion"];
+
+// Keep slide numbers absolute, even in the chapter index and search results.
+function outline(view,show,root,{el,btn,normQuery}){
+ const {slides,index}=show;
+ const search=el(root,'input','outlineinput');
+ search.type='search';search.placeholder=t('Thema oder Nummer …');search.setAttribute('aria-label',t('Thema suchen'));
+ const chapter=s=>s.idx===-1;
+ const hasChapters=slides.some(chapter)&&slides.some(s=>!chapter(s));
+ const tabs=el(root,'div','outlinebar');
+ const list=el(root,'nav','outlinelist');list.setAttribute('aria-label',t('Gliederung'));
+ const buttons=[];
+ const open=i=>{
+  if(view.playback!==show)return;
+  view.deckDrawer(null,i)
+ };
+ function filter(){
+  const q=normQuery(search.value);
+  const number=/^\d+$/.test(q)?Number(q):0;
+  const exact=number>0&&number<=slides.length;
+  list.replaceChildren();
+  const chaptersOnly=!q&&show.chaptersOnly&&hasChapters;
+  buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(!!chaptersOnly===!!i)));
+  let current;
+  const fragment=root.ownerDocument.createDocumentFragment();
+  for(const [i,s] of slides.entries()){
+   if(chaptersOnly&&!chapter(s))continue;
+   // Do not leak solutions into the recall outline, even via search.
+   const label=show.mode==='recall'?'':s.topic?.label?.trim()||'';
+   if(exact?i+1!==number:q&&!normQuery(s.name+' '+label).includes(q))continue;
+   const b=btn(fragment,'',()=>open(i),s.name);
+   b.classList.toggle('kk-chapterrow',chapter(s));
+   b.style.setProperty('--depth',chaptersOnly?0:Math.min(3,s.depth||0));
+   b.style.setProperty('--item',show.opts.color&&s.color?s.color:'var(--branch)');
+   el(b,'span','stepnumber',i+1);
+   const name=el(b,'span','stepname');
+   if(label&&s.idx>=0)el(name,'small',null,label);
+   el(name,'span',null,s.name);
+   if(chapter(s)&&i>0&&slides[i-1].key===s.key)el(name,'small','overviewtag',t('Überblick'));
+   if(i===index){b.setAttribute('aria-current','step');current=b}
+   else if(chaptersOnly&&i<index)current=b
+  }
+  list.append(fragment);
+  if(!list.children.length)el(list,'p','deckhelp',t('Keine Treffer'));
+  list.scrollTop=0;
+  if(current&&!q){
+   if(chaptersOnly)current.setAttribute('aria-current','location');
+   current.scrollIntoView?.({block:'center'})
+  }
+ }
+ if(hasChapters)for(const [i,label] of [t('Alle Schritte'),t('Kapitel')].entries()){
+  const b=btn(tabs,label,()=>{search.value='';show.chaptersOnly=!!i;filter()});
+  buttons.push(b)
+ }
+ el(tabs,'span','outlinecount',(index+1)+' / '+slides.length);
+ search.oninput=filter;
+ root.addEventListener('keydown',e=>{
+  if(e.isComposing)return;
+  const row=e.target.closest('.kk-outlinelist button');
+  if(!row&&e.target!==search)return;
+  if(e.key==='Enter'&&!row){e.preventDefault();e.stopPropagation();list.querySelector('button')?.click();return}
+  if(!['ArrowUp','ArrowDown'].includes(e.key))return;
+  e.preventDefault();e.stopPropagation();
+  if(e.key==='ArrowDown')(row?row.nextElementSibling:list.querySelector('button'))?.focus();
+  else (row?.previousElementSibling||search).focus()
+ });
+ filter();search.focus({preventScroll:true})
+}
+
+function context(view,show,shot,{el,btn}){
+ const {bottom,slides,index,mode}=show;
+ const allowed=mode==='cinema'||mode==='chapters';
+ function nearby(direction){
+  let i=index+direction;
+  while(slides[i]&&shot.key&&slides[i].key===shot.key)i+=direction;
+  return i
+ }
+ function preview(direction,i){
+  const other=slides[i];
+  const b=btn(bottom,'',()=>view.playShot(i),other.name);
+  b.classList.add(direction<0?'kk-previous':'kk-coming');
+  el(b,'small',null,direction<0?t('Davor'):t('Als Nächstes'));el(b,'span',null,other.name)
+ }
+ const prev=allowed?nearby(-1):-1,next=allowed?nearby(1):-1;
+ if(slides[prev])preview(-1,prev);else el(bottom,'span',null,view.m.name);
+ if(slides[next])preview(1,next);else el(bottom,'span',null,shot.name)
+}
+
+// Targets are actual map objects, not a second store of slide annotations.
+function targets(view,show,{title,noteTitle}){
+ const m=view.m,s=show.slides[show.index],edge=show.activeEdge;
+ const all=new Map([...m.nodes,...m.edges,...m.pins,...m.frames||[]].map(o=>[o.id,o]));
+ const ids=new Set();
+ if(show.mode==='recall'&&s.question)ids.add(s.source.key);
+ else{
+  if(show.detail)ids.add(edge?.id);
+  ids.add(s.key);ids.add(s.edge);
+  for(const k of s.keys)ids.add(k);
+  if(s.idx>=0){ids.add(s.section.key);ids.add(s.topic.edge)}
+  if(edge){ids.add(edge.id);ids.add(edge.a);ids.add(edge.b)}
+  if(s.idx===-1)for(const child of show.slides.filter(x=>x.idx>=0&&x.section?.key===s.key).slice(0,6))ids.add(child.key)
+ }
+ return [...ids].filter(k=>all.has(k)).map(k=>{
+  const o=all.get(k);
+  const label=o.path?title(o):o.a?noteTitle(m,o):o.name||o.text||t('Haftnotiz');
+  return {key:k,label:label.replace(/\s+/g,' ')}
+ })
+}
+
+function composer(view,show,root,ui){
+ const {el,btn,id}=ui,m=view.m;
+ const choices=targets(view,show,ui);
+ const drafts=show.drafts??=new Map();
+ const select=el(root,'select','decktarget');
+ select.setAttribute('aria-label',t('Kommentar zu'));
+ for(const item of choices)el(select,'option',null,item.label).value=item.key;
+ if(!choices.length)el(select,'option',null,m.name).value='';
+ const author=el(root,'input','deckauthor');
+ author.placeholder=t('Dein Anzeigename');author.maxLength=80;
+ author.setAttribute('aria-label',author.placeholder);
+ author.value=show.author??view.commentAuthor??view.app.loadLocalStorage?.('konzeptkarten:author')??'';
+ author.oninput=()=>show.author=author.value;
+ const text=el(root,'textarea','commenttext');text.maxLength=4000;
+ text.placeholder=t('Kommentar schreiben …');text.setAttribute('aria-label',t('Kommentar schreiben'));
+ const status=el(root,'div','deckhelp',t('Beim Teilen ist deine Eingabe sichtbar.'));
+ status.setAttribute('role','status');
+ const submit=btn(root,t('Kommentieren'),async()=>{
+  if(view.playback!==show||view.m!==m||!root.isConnected||view.model||view.preview||submit.disabled)return;
+  if(!author.value.trim()){author.focus();return}
+  if(!text.value.trim()){text.focus();return}
+  const key=select.value;
+  if(key&&!targets(view,show,ui).some(item=>item.key===key))return;
+  const c=discussion.add(view,id,author.value,text.value,key);
+  drafts.delete(key);text.value='';
+  submit.disabled=true;
+  const update=()=>{if(root.isConnected)status.textContent=t('Kommentar auf der Karte gespeichert.')};
+  try{
+   await view.p.save();
+   if(view.p.storageError)throw Error();
+   update()
+  }catch{status.textContent=t('Kommentar im Speicher. Bitte Kartenspeicher prüfen.')}
+  finally{submit.disabled=false}
+  if(root.isConnected&&view.playback===show&&m.comments.includes(c))text.focus()
+ },t('Kommentieren · ⌘ Enter'));
+ submit.classList.add('kk-post');
+ const jump=btn(root,t('Auf Karte zeigen'),()=>view.deckJump(select.value));
+ jump.disabled=!choices.length;
+ text.oninput=()=>{
+  if(text.value)drafts.set(select.value,text.value);else drafts.delete(select.value);
+  status.textContent=t('Beim Teilen ist deine Eingabe sichtbar.')
+ };
+ text.onkeydown=e=>{
+  if(!e.isComposing&&(e.metaKey||e.ctrlKey)&&e.key==='Enter'){
+   e.preventDefault();e.stopPropagation();if(!e.repeat)submit.click()
+  }
+ };
+ select.onchange=()=>{
+  text.value=drafts.get(select.value)||'';
+  status.textContent=t('Beim Teilen ist deine Eingabe sichtbar.');
+  select.title=select.selectedOptions[0]?.textContent||'';
+  text.focus()
+ };
+ select.onchange();
+ if(!author.value)author.focus()
+}
+module.exports={outline,context,targets,composer};
 
 return module.exports;})();
 __modules["search"]=(()=>{const module={exports:{}};
@@ -5842,6 +6036,7 @@ const planning=__modules["layout"];
 const output=__modules["output"];
 const guest=__modules["guest"];
 const discussion=__modules["discussion"];
+const deckTools=__modules["deck-tools"];
 const annotations=__modules["annotations"];
 const search=__modules["search"];
 const mindmup=__modules["mindmup"];
@@ -6198,8 +6393,9 @@ const shortcutSections=[
     ['⌘ Enter','Textmodell übernehmen'],['Esc','Textvorschau schließen · bei Änderungen erneut bestätigen']
   ]],
   ['Präsentation',[
-    ['F5','Präsentieren'],['→ ↓ · Bild ↓ · Enter · Leertaste','Weiter oder Antwort aufdecken'],
+    ['F5','Präsentation starten oder fortsetzen'],['→ ↓ · Bild ↓ · Enter · Leertaste','Weiter oder Antwort aufdecken'],
     ['← ↑ · Bild ↑','Zurück'],['Pos1 / Ende','Erste oder letzte Ansicht'],
+    ['G','Auf Karte zeigen'],['C','Kommentieren'],['R','Beziehung vergrößern'],
     ['B','Steuerung ein- oder ausblenden'],['O oder /','Gliederung öffnen'],['S','Einstellungen'],
     ['Esc','Menü schließen oder Präsentation beenden']
   ]]
@@ -6753,7 +6949,36 @@ class MapView extends ClipboardView {
     this.area.style.backgroundColor=screen.style.getPropertyValue('--deck-bg');
     this.area.classList.toggle('kk-darkpaper',dark)
   }
-  startTour(from=0,mode){
+  deckJump(key){
+    const show=this.playback;
+    if(!show||this.model||this.preview)return;
+    const shot=show.slides[show.index],m=this.m;
+    const targets=deckTools.targets(this,show,{title,noteTitle});
+    key??=targets[0]?.key;
+    if(key&&!targets.some(item=>item.key===key))return;
+    if(!key&&!shot.bounds)return;
+    const resume={map:m.id,index:show.index,mode:show.mode,step:shot.id||shot.key,
+      section:shot.section?.key,edge:shot.edge,question:shot.question,detail:show.detail,
+      relation:show.activeEdge?.id,drafts:show.drafts,author:show.author};
+    this.stopTour();
+    this.resumeDeck=resume;
+    this.spotlight=null;this.panel=null;this.hand=false;
+    const target=items(m).find(item=>item.id===key);
+    this.sel=target?.id;
+    const frame=m.frames?.find(g=>g.id===key);
+    if(frame)this.activeFrame=frame.id;
+    if(target)this.ensureVisible(m,target);
+    this.draw();
+    const bounds=target?.a?this.shotBox([target.a,target.id,target.b]):this.shotBox([key]);
+    if(bounds||shot.bounds)this.fit(bounds||shot.bounds);
+    this.focus()
+  }
+  continueTour(){
+    const saved=this.resumeDeck;
+    if(!saved||saved.map!==this.m.id)return this.startTour();
+    this.startTour(saved.index,saved.mode,saved)
+  }
+  startTour(from=0,mode,resume){
     if(this.tracking||this.busy||this.editing||this.playback)return;
     this.flushMapNotes();this.closeMenu();
     const opts=this.deckPrefs??={relations:true,layout:'full',order:'path',color:true,folded:false,notes:false,motion:'soft',bounce:false};
@@ -6762,7 +6987,16 @@ class MapView extends ClipboardView {
     if(!slides.length&&mode==='recall'){new Notice(uiText('Verbinde zuerst zwei sichtbare Themen für eine Lernfrage.'));return}
     if(!slides.length&&mode!=='map'){mode='map';slides=this.slideList(mode,opts)}
     if(!slides.length){new Notice(uiText('Erstelle zuerst einen Knoten oder eine Ansicht.'));return}
+    if(resume){
+      const found=slides.findIndex(s=>(s.id||s.key)===resume.step&&s.section?.key===resume.section&&
+        s.edge===resume.edge&&s.question===resume.question);
+      if(found>=0&&resume.step)from=found;
+      from=clamp(from,0,slides.length-1)
+    }
+    this.resumeDeck=null;
     const old=this.captureView(),show=this.playback={started:Date.now(),old,slides,mode,opts,from:this.panel,hand:this.hand,index:from,focus:this.spotlight};
+    if(resume)Object.assign(show,{drafts:resume.drafts,author:resume.author,detail:resume.detail,
+      relationShot:slides[from],resumeRelation:resume.relation});
     this.spotlight=null;this.world.inert=true;this.hand=false;this.connect=this.binding=null;this.pickSource=false;this.sel=null;this.panel=null;
     this.contentEl.classList.add('kk-playing');
     const d=show.screen=el(this.contentEl,'dialog','screen');
@@ -6794,14 +7028,16 @@ class MapView extends ClipboardView {
     d.addEventListener('keydown',e=>{
       if(e.isComposing||e.target===this.area||e.key==='Tab')return;
       if(e.key==='Escape'){e.preventDefault();e.stopPropagation();this.deckEscape();return}
-      if(e.target.matches('input,button')&&!['ArrowLeft','ArrowRight'].includes(e.key))return;
-      if(!e.target.matches('input'))this.labKey(e)
+      if(e.target.closest('input,textarea,select,[contenteditable=true]'))return;
+      if(e.target.matches('button')&&!['ArrowLeft','ArrowRight'].includes(e.key))return;
+      this.labKey(e)
     });
     if(d.showModal)d.showModal();else d.setAttribute('open','');
     this.rebuildDeck(from)
   }
   rebuildDeck(i){
     const show=this.playback;
+    show.parentNames=new Map(show.slides.filter(s=>s.idx>=0).map(s=>[s.key,s.section.title]));
     this.openForTour=new Set(show.slides.flatMap(a=>a.keys));
     for(const p of this.m.pins)if(this.openForTour.has(p.id)&&p.anchor)this.openForTour.add(p.anchor);
     for(const e of this.m.edges)if(this.openForTour.has(e.id)){this.openForTour.add(e.a);this.openForTour.add(e.b)}
@@ -6813,37 +7049,23 @@ class MapView extends ClipboardView {
     else if(this.playback.detail)this.playback.relationToggle?.();
     else this.stopTour()
   }
-  deckDrawer(which){
+  deckDrawer(which,step){
     const show=this.playback;if(!show)return;
     const opts=show.opts,a=show.aside;
     show.screen.classList.remove('kk-quiet');
     show.drawer=which;show.screen.classList.toggle('kk-draweropen',!!which);
+    show.screen.dataset.drawer=which||'';
     a.replaceChildren();a.hidden=!which;this.focus();
-    if(!which){this.playShot(show.index);return}
+    if(!which){this.playShot(step??show.index);return}
     const head=el(a,'div','deckhead');
-    el(head,'strong',null,which==='outline'?uiText('Gliederung'):uiText('Präsentation'));
+    el(head,'strong',null,which==='outline'?uiText('Gliederung'):which==='comment'?uiText('Kommentieren'):uiText('Präsentation'));
     iconButton(head,'x',uiText('Schließen'),()=>this.deckDrawer(null),null,true);
-    if(which==='outline'){
-      const input=el(a,'input','outlineinput');input.type='search';input.placeholder=uiText('Thema suchen …');input.setAttribute('aria-label',uiText('Thema suchen'));
-      const list=el(a,'div','outlinelist');
-      const filter=()=>{
-        list.replaceChildren();
-        const q=normQuery(input.value);
-        show.slides.forEach((s,i)=>{
-          if(q&&!normQuery(s.name+' '+(s.topic?.label||'')).includes(q))return;
-          const b=btn(list,'',()=>{this.deckDrawer(null);this.playShot(i)},s.name);
-          b.style.paddingLeft=(8+Math.min(s.depth||0,5)*11)+'px';
-          el(b,'span',null,String(i+1).padStart(2,'0'));el(b,'span',null,s.name);
-          b.classList.toggle('kk-now',show.index===i);
-          if(show.index===i)b.setAttribute('aria-current','step')
-        });
-        if(!list.children.length)el(list,'p',null,uiText('Keine Treffer'))
-      };
-      input.oninput=filter;input.onkeydown=e=>{
-        if(e.key==='Enter'||e.key==='ArrowDown'){e.preventDefault();e.stopPropagation();const b=list.querySelector('button');if(e.key==='Enter')b?.click();else b?.focus()}
-      };
-      filter();input.focus();list.querySelector('.kk-now')?.scrollIntoView?.({block:'nearest'});
-      this.playShot(show.index);return
+    if(which==='outline'||which==='comment'){
+      this.playShot(show.index);
+      const root=el(a,'div',which==='outline'?'outlinebody':'deckcomposer');
+      if(which==='outline')deckTools.outline(this,show,root,{el,btn,normQuery});
+      else deckTools.composer(this,show,root,{el,btn,title,noteTitle,id});
+      return
     }
     const change=(key,value)=>{
       const old=show.slides[show.index],mode=key==='mode'?value:show.mode;
@@ -6915,20 +7137,18 @@ class MapView extends ClipboardView {
     }
     if(recall)display.hidden=true;
     const right=el(top,'div','deckcluster');
+    if(!this.model&&!this.preview){
+      const jump=group(right,'locate-fixed',uiText('Auf Karte zeigen'),()=>this.deckJump());
+      jump.title=uiText('Auf Karte zeigen')+' · G';
+      jump.disabled=!shot.key&&!shot.keys.length&&!shot.bounds&&!this.m.edges.length;
+      const comment=group(right,'message-square-plus',uiText('Kommentieren'),()=>this.deckDrawer(show.drawer==='comment'?null:'comment'),show.drawer==='comment');
+      comment.title=uiText('Kommentieren')+' · C'
+    }
     if(!require('obsidian').Platform?.isMobile)group(right,'monitor-play','Private Regie in separatem Fenster · nur das Präsentationsfenster teilen',()=>presenter.open(this,show,Notice));
     group(right,'eye-off',uiText('Steuerung ausblenden'),()=>{this.focus();screen.classList.add('kk-quiet')}).title=uiText('Steuerung ausblenden · B · Maus bewegen zum Anzeigen');
     group(right,'settings-2',uiText('Präsentation einstellen'),()=>this.deckDrawer(show.drawer==='settings'?null:'settings'),show.drawer==='settings');
     const end=btn(right,uiText('Beenden'),()=>this.stopTour(),uiText('Präsentation beenden · Esc'));end.classList.add('kk-deckend');end.setAttribute('aria-label',uiText('Präsentation beenden'));
-    el(bottom,'span',null,this.m.name);
-    const next=slides[index+1];
-    // Cinema sometimes expands the current topic into a chapter. Preview
-    // its first new concept instead of repeating the current title.
-    const peek=next?.key===shot.key&&next?.idx===-1?slides[index+2]||next:next;
-    if(next&&!recall&&!map){
-      const preview=btn(bottom,'',()=>this.playShot(index+1),peek.name);
-      preview.classList.add('kk-coming');
-      el(preview,'small',null,uiText('Als Nächstes'));el(preview,'span',null,peek.name)
-    }else el(bottom,'span',null,shot.name);
+    deckTools.context(this,show,shot,{el,btn});
     show.status.textContent=uiText('Schritt ')+(index+1)+uiText(' von ')+slides.length+' · '+shot.name;
     show.progress.style.width=((index+1)*100/slides.length)+'%';
     const bar=this.tourbar;bar.replaceChildren();
@@ -6938,14 +7158,25 @@ class MapView extends ClipboardView {
     if(index===slides.length-1)group(bar,'check',uiText('Vortrag abschließen'),()=>this.stopTour());
     else group(bar,'chevron-right',uiText('Nächste Ansicht'),()=>this.playShot(index+1));
     group(bar,'list-tree',uiText('Gliederung'),()=>this.deckDrawer(show.drawer==='outline'?null:'outline'),show.drawer==='outline');
-    const priorTitle=show.lastShot?.section?.key===shot.section?.key&&shot.idx>=0?
-      deckRelations.moveStart(paper.querySelector('h1'),show):null;
+    const prior=show.lastShot,carry=prior&&prior!==shot&&shot.section&&prior.section&&
+      (prior.section.key===shot.section.key||prior.key===shot.section.key);
+    const origin=carry&&(prior.section.key===shot.section.key?paper.querySelector('h1'):
+      paper.querySelector('.kk-now .kk-concept > span:last-child'));
+    const priorTitle=origin?deckRelations.moveStart(origin,show):null;
+    // Keep siblings in place as emphasis moves from one concept to another.
+    const positions=new Map();
+    if(priorTitle&&prior.section.key===shot.section.key){
+      for(const row of paper.querySelectorAll('.kk-branchlist > button')){
+        const box=deckRelations.moveStart(row,show);
+        if(box)positions.set(row.dataset.topic,box)
+      }
+    }
     paper.replaceChildren();
     const scene=el(paper,'section','scene');
     const n=shot.topic,section=shot.section;
     const previous=show.lastShot;
     if(previous===shot)scene.classList.add('kk-still');
-    else if(previous?.idx>=0&&shot.idx>=0&&previous.section?.key===section?.key)scene.classList.add('kk-continuation');
+    else if(carry)scene.classList.add('kk-continuation');
     show.lastShot=shot;
     const noteKeys=new Set((recall?[shot.key,shot.edge]:[...shot.keys,n?.edge]).filter(Boolean));
     const notes=opts.notes&&!show.speaker&&!shot.question?(this.m.notes||[]).filter(r=>noteKeys.has(r.anchor)).map(r=>noteText(r.body).trim()).filter(Boolean):[];
@@ -6970,7 +7201,8 @@ class MapView extends ClipboardView {
         const b=btn(scene,s.name,()=>this.playShot(i));b.classList.toggle('kk-now',i===index)
       })
     }else if(shot.idx===-1){
-      if(shot.depth||this.m.name!==shot.name)el(scene,'div','chaptertag',this.m.name);
+      const parent=show.parentNames?.get(shot.key);
+      if(parent||this.m.name!==shot.name)el(scene,'div','chaptertag',parent||this.m.name);
       el(scene,'h1',null,shot.name);
       this.renderImage(scene,media,true);
       const children=[];
@@ -6986,7 +7218,7 @@ class MapView extends ClipboardView {
           b.style.setProperty('--item',s.color&&opts.color?s.color:'var(--branch)');
           const marker=el(b,'span','topicmark');
           if(labelled)marker.classList.add('kk-tick');
-          else marker.textContent=String(s.idx+1).padStart(2,'0');
+          else marker.textContent=String(s.idx+1);
           const concept=el(b,'strong');
           if(opts.relations!==false&&s.topic.label?.trim())
             deckRelations.caption(concept,s.topic.relation,el);
@@ -7011,7 +7243,10 @@ class MapView extends ClipboardView {
         const row=btn(stack,'',()=>{
           const i=slides.findIndex(x=>x.key===s.key&&x.section?.key===section.key);if(i>=0)this.playShot(i)
         },s.title);
+        row.dataset.topic=s.key;
+        if(positions.has(s.key))row.style.animation='none';
         row.classList.toggle('kk-now',active);
+        if(active)row.setAttribute('aria-current','step');
         el(row,'span','ordinal',String(start+j+1));
         const text=el(row,'span','concept');
         if(opts.relations!==false&&s.label?.trim())deckRelations.caption(text,s.relation,el);
@@ -7028,18 +7263,23 @@ class MapView extends ClipboardView {
     const maxTitle=paper.clientHeight*(pair?.45:scene.querySelector('.kk-agenda')?.32:.60);
     h.style.fontSize=Math.max(24,size)+'px';
     for(let i=0;i<8&&h.scrollHeight>maxTitle&&parseFloat(h.style.fontSize)>24;i++)h.style.fontSize=Math.max(24,parseFloat(h.style.fontSize)*.82)+'px';
-    deckRelations.moveEnd(h,priorTitle,show);
     const active=scene.querySelector('.kk-now')||scene.querySelector('.kk-answer,.kk-reveal');
     if(active&&paper.clientHeight&&paper.scrollHeight>paper.clientHeight){
       const offset=active.getBoundingClientRect().bottom-paper.getBoundingClientRect().bottom+94;
       if(offset>0)paper.scrollTop=offset
+    }
+    deckRelations.moveEnd(h,priorTitle,show);
+    if(positions.size)for(const row of scene.querySelectorAll('.kk-branchlist > button')){
+      deckRelations.moveEnd(row,positions.get(row.dataset.topic),show)
     }
   }
   playShot(i){
     const show=this.playback;if(!show)return;
     const win=this.area.ownerDocument.defaultView;
     if(show.raf)win.cancelAnimationFrame(show.raf);
-    show.index=clamp(i,0,show.slides.length-1);
+    const next=clamp(i,0,show.slides.length-1);
+    if(next!==show.index&&show.drawer)return this.deckDrawer(null,next);
+    show.index=next;
     const shot=show.slides[show.index];
     if(show.relationShot!==shot)show.detail=false;
     const cameraKeys=shot.idx>=0&&shot.section?[...shot.keys,shot.section.key,shot.topic.edge]:shot.keys;
@@ -7083,6 +7323,8 @@ class MapView extends ClipboardView {
       if(mod||k==='Tab')return true;
       e.preventDefault();e.stopPropagation();
       if(k==='Escape')this.deckEscape();
+      else if(k.toLowerCase()==='c'&&!this.model&&!this.preview)this.deckDrawer(this.playback.drawer==='comment'?null:'comment');
+      else if(k.toLowerCase()==='g'&&!this.model&&!this.preview)this.deckJump();
       else if(k.toLowerCase()==='b'&&!this.playback.drawer)this.playback.screen.classList.toggle('kk-quiet');
       else if(k==='/'||k==='o')this.deckDrawer(this.playback.drawer==='outline'?null:'outline');
       else if(k==='s')this.deckDrawer(this.playback.drawer==='settings'?null:'settings');
@@ -7104,7 +7346,7 @@ class MapView extends ClipboardView {
     else if(mod&&k.toLowerCase()==='g')fn=()=>e.shiftKey?this.breakGroup(this.frameOfSelection()):this.makeGroup();
     else if(!mod&&k==='/')fn=()=>this.openLab('findAll');
     else if(!mod&&k==='Escape'&&this.spotlight)fn=()=>this.leaveFocus();
-    else if(!mod&&k==='F5')fn=()=>this.startTour();
+    else if(!mod&&k==='F5')fn=()=>this.continueTour();
     else if(!mod&&k.toLowerCase()==='z'&&e.shiftKey&&this.node)fn=()=>this.highlight();
     else if(!mod&&k==='z'&&this.node)fn=()=>this.focusAround();
     if(!fn)return false;
@@ -7746,6 +7988,7 @@ class MapView extends ClipboardView {
       heading(uiText('Modus wählen'));
       for(const [mode,icon,name,hint] of deckModes)row(icon,uiText(name),()=>this.startTour(0,mode),uiText(hint));
       help(uiText('Weiter mit Leertaste oder →, zurück mit ←. O öffnet die Gliederung, S die Einstellungen. B blendet die Steuerung aus, Esc beendet die Präsentation.'));
+      help(uiText('Mit G zur Karte und mit F5 zurück. C öffnet einen Kommentar, R vergrößert die Beziehung. In der Gliederung führt eine Nummer mit Enter direkt zum Schritt.'));
       heading(uiText('Eigene Kartentour'));
       help(uiText('Wähle Elemente aus oder positioniere die Karte und speichere den Ausschnitt. Die Pfeiltasten wechseln die Ansicht. Esc bringt dich zurück.'));
       const name=field(uiText('Name der Ansicht'),this.target?objectTitle(m,this.target).slice(0,55):'');
@@ -9228,7 +9471,7 @@ class MapView extends ClipboardView {
     if(f instanceof TFile)this.app.workspace.getLeaf('tab').openFile(f);else new Notice(uiText('Notiz fehlt.'));
   }
   switchTo(m,travel=false){
-    this.stopPlacement();this.connect=null;this.commentPoint=null;this.threadId=null;
+    this.resumeDeck=null;this.stopPlacement();this.connect=null;this.commentPoint=null;this.threadId=null;
     this.cancelFrame?.();
     if(this.playback)this.stopTour();
     if(!travel)this.trail=[];
@@ -10214,6 +10457,10 @@ class MapView extends ClipboardView {
     }
     if(this.lastHeader!==m.name){this.lastHeader=m.name;this.leaf?.updateHeader?.()}
     const top=(...args)=>iconButton(b,...args);
+    if(this.resumeDeck?.map===m.id&&!this.playback){
+      const resume=top('play',uiText('Fortsetzen')+' · '+(this.resumeDeck.index+1),()=>this.continueTour(),uiText('Präsentation fortsetzen')+' · F5');
+      resume.classList.add('kk-resume','kk-on')
+    }
     this.storageButton=btn(b,uiText('Speicher prüfen'),()=>this.p.storageInfo());
     this.storageButton.classList.add('kk-storagewarning');this.updateStorageStatus();
     top('pencil',uiText('Karte umbenennen'),()=>this.nameMap(false),uiText('Karte umbenennen'),true);

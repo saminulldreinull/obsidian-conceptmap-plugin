@@ -41,7 +41,7 @@ function relations(view,show,shot){
 }
 function render(view,show,shot,scene,{el,btn,title,styleFor}){
  const {screen,mode}=show,world=view.world;
- show.relationToggle=show.relationMove=null;
+ show.activeEdge=show.relationToggle=show.relationMove=null;
  screen.classList.remove('kk-detail');
  screen.querySelector('.kk-maprelation')?.remove();
  const keys=new Set(shot.keys);
@@ -70,10 +70,14 @@ function render(view,show,shot,scene,{el,btn,title,styleFor}){
  const counter=more?el(nav,'span','relationcount'):null;
  if(more)arrow(1,'›','Nächste Beziehung');
  if(show.relationShot!==shot){show.relationShot=shot;show.relationIndex=0}
+ if(show.resumeRelation){
+  show.relationIndex=Math.max(0,links.findIndex(e=>e.id===show.resumeRelation));
+  show.resumeRelation=null
+ }
  const live=el(root,'span','deckstatus');live.setAttribute('aria-live','polite');
  function update(delta){
   const i=show.relationIndex=((show.relationIndex||0)+delta+links.length)%links.length;
-  const edge=links[i],{ends,label}=describe(edge,styleFor(view.m,edge).ends);
+  const edge=show.activeEdge=links[i],{ends,label}=describe(edge,styleFor(view.m,edge).ends);
   // A label can describe the inverse of the arrow. Keep the written order
   // independent of arrowheads, just like the editor.
   const {a,b}=edge,direction=ends;
@@ -85,6 +89,7 @@ function render(view,show,shot,scene,{el,btn,title,styleFor}){
   const accessible=sentence+' · '+directionText;
   line.replaceChildren();
   const flow=el(line,'span','relationflow');
+  if(delta)flow.classList.add('kk-switched');
   flow.dataset.direction=direction;
   const endpoint=id=>{
    const name=el(flow,'strong',null,names.get(id));
@@ -105,7 +110,8 @@ function render(view,show,shot,scene,{el,btn,title,styleFor}){
    line.setAttribute('aria-expanded',String(!!show.detail));
    line.title=hint+' · R'
   }
-  highlight(edge)
+  highlight(edge);
+  if(delta&&show.drawer==='comment')view.deckDrawer('comment')
  }
  if(more)show.relationMove=update;
  if(!map){
@@ -119,6 +125,7 @@ function render(view,show,shot,scene,{el,btn,title,styleFor}){
    screen.classList.toggle('kk-detail',show.detail);
    show.paper.scrollTop=show.detail?0:show.overviewScroll||0;
    update(0);view.focus();
+   if(show.drawer==='comment')view.deckDrawer('comment');
    moveEnd(line,before,show)
   };
   line.onclick=e=>{e.stopPropagation();show.relationToggle()};

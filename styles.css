@@ -393,7 +393,7 @@
 .kk-screen .kk-node.kk-currenttopic,.kk-screen .kk-pin.kk-currenttopic,.kk-screen .kk-edge.kk-currenttopic{outline:3px solid var(--branch);outline-offset:5px}
 .kk-screen .kk-scene{width:100%;margin:auto;text-align:center;min-width:0;overflow-wrap:anywhere;animation:kk-scene-in var(--move) var(--ease) both}
 .kk-screen .kk-scene h1{color:inherit;margin:0;line-height:1.07;font-weight:720;letter-spacing:-.043em;text-wrap:balance;overflow-wrap:anywhere;font-family:inherit}
-.kk-screen .kk-chaptertag{font-size:clamp(12px,1.9cqw,20px);color:var(--deck-muted);margin-bottom:20px;font-weight:550}
+.kk-screen .kk-chaptertag{text-wrap:balance;font-size:clamp(12px,1.9cqw,20px);color:var(--deck-muted);margin-bottom:20px;font-weight:550}
 .kk-screen .kk-scene.kk-pair{display:grid;grid-template-columns:37% minmax(0,1fr);gap:4%;align-items:center;text-align:left}
 .kk-screen .kk-topictitle{min-width:0}
 .kk-screen .kk-branchlist{border-left:2px solid color-mix(in srgb,var(--branch) 56%,transparent);padding:12px 0 12px 6%;display:grid;gap:clamp(6px,1.8cqw,30px);position:relative}
@@ -403,7 +403,7 @@
 .kk-root .kk-branchlist .kk-btn.kk-now{color:var(--deck-fg);font-weight:590;animation:kk-concept-in var(--move) var(--ease) both}
 .kk-root .kk-screen .kk-btn:not(:disabled):hover{color:var(--deck-fg);background:var(--deck-hair)}
 .kk-screen .kk-concept{display:grid;min-width:0;gap:.22em;overflow-wrap:anywhere}
-.kk-screen .kk-ordinal{display:grid;place-items:center;align-self:center;background:var(--deck-hair);border-radius:100%;min-width:1.95em;height:1.95em;padding:0 .23em;font-size:.57em;flex:none;font-weight:630;letter-spacing:0}
+.kk-screen .kk-ordinal{white-space:nowrap;overflow-wrap:normal;font-variant-numeric:tabular-nums;display:grid;place-items:center;align-self:center;background:var(--deck-hair);border-radius:100%;min-width:1.95em;height:1.95em;padding:0 .23em;font-size:.57em;flex:none;font-weight:630;letter-spacing:0}
 .kk-screen .kk-now .kk-ordinal{color:#14151b;background:var(--branch)}
 .kk-screen .kk-speakernote{grid-column:1/-1;white-space:pre-wrap;text-align:left;line-height:1.47;letter-spacing:0;font-size:clamp(15px,2cqw,28px);color:var(--deck-muted);max-width:70ch;margin:1.5em auto 0}
 .kk-screen .kk-scene>.kk-btn{width:100%;white-space:normal;min-height:36px;height:auto;margin-top:8px;text-align:left;justify-content:flex-start;font-size:16px}
@@ -433,10 +433,6 @@
 .kk-screen .kk-switchtrack::before{content:'';display:block;width:12px;height:12px;background:white;border-radius:50%}
 .kk-screen [aria-checked=true] .kk-switchtrack{background:#7555df}
 .kk-screen [aria-checked=true] .kk-switchtrack::before{margin-left:auto}
-.kk-screen .kk-outlineinput{width:100%;margin-bottom:12px}
-.kk-root .kk-screen .kk-outlinelist .kk-btn{width:100%;height:auto;min-height:37px;justify-content:flex-start;text-align:left;white-space:normal;overflow-wrap:anywhere;line-height:1.35;gap:10px;font-size:13px}
-.kk-screen .kk-outlinelist .kk-btn span:first-child{color:var(--deck-muted);font-size:11px;font-variant-numeric:tabular-nums}
-.kk-root .kk-screen .kk-outlinelist .kk-now{background:var(--deck-hair);box-shadow:inset 3px 0 var(--branch)}
 @container(max-width:610px){.kk-screen .kk-scene.kk-pair{display:flex;align-items:stretch;flex-direction:column;gap:25px}.kk-screen .kk-scene.kk-pair h1{font-size:clamp(26px,7cqw,40px)!important}}
 @keyframes kk-scene-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @keyframes kk-concept-in{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
@@ -875,12 +871,12 @@ body:not(.is-mobile):has(.status-bar) .workspace-leaf-content .view-content.kk-r
 .kk-screen .kk-scene:is(.kk-still,.kk-continuation),
 .kk-screen .kk-still .kk-now{animation:none}
 .kk-screen .kk-scene h1{text-wrap:balance}
-.kk-root .kk-screen .kk-deckbottom .kk-coming {
+.kk-root .kk-screen .kk-deckbottom :is(.kk-coming,.kk-previous) {
  pointer-events:auto;display:flex;align-items:flex-end;flex-direction:column;justify-content:center;gap:3px;
  max-width:calc(50% - 155px);padding:4px 8px;height:auto;color:var(--deck-fg);text-align:right
 }
-.kk-screen .kk-coming small{font-size:11px;color:var(--deck-muted);font-weight:500}
-.kk-screen .kk-coming span{max-width:100%;text-overflow:ellipsis;overflow:hidden;font-size:14px;white-space:nowrap}
+.kk-screen :is(.kk-coming,.kk-previous) small{font-size:11px;color:var(--deck-muted);font-weight:500}
+.kk-screen :is(.kk-coming,.kk-previous) span{max-width:100%;text-overflow:ellipsis;overflow:hidden;font-size:14px;white-space:nowrap}
 .kk-screen .kk-agenda{
  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:5%;width:min(100%,1080px);
  margin:clamp(24px,5vh,58px) auto 0;text-align:left
@@ -976,8 +972,70 @@ body:not(.is-mobile):has(.status-bar) .workspace-leaf-content .view-content.kk-r
 .kk-screen .kk-agenda .kk-topicmark.kk-tick{min-width:0;width:.62em;height:.62em;align-self:baseline;border-radius:50%;background:currentColor;translate:0 -.13em}
 .kk-screen [data-direction=start] .kk-relationrail{transform-origin:right center}
 .kk-screen .kk-relationflow[data-direction=both] .kk-relationrail{transform-origin:center}
-.kk-screen .kk-branchlist .kk-btn:not(.kk-now){font-size:clamp(17px,2.1cqw,32px)}
-.kk-screen .kk-still .kk-relationflow{animation:none}
+.kk-root .kk-screen .kk-branchlist .kk-btn:not(.kk-now){font-size:clamp(17px,2.1cqw,32px)}
+.kk-screen .kk-still .kk-relationflow:not(.kk-switched),
+.kk-screen .kk-still .kk-relationflow:not(.kk-switched) *{animation:none}
 .kk-screen.kk-detail .kk-relationflow{animation:none}
-.kk-screen .kk-relationflow strong:last-child{animation:kk-arrive var(--move) var(--ease) both}
-@keyframes kk-arrive{0%,20%{opacity:0;transform:translateX(-5px)}100%{opacity:1;transform:none}}
+.kk-screen .kk-relationflow[data-direction=start] strong:first-child{--from:5px}
+.kk-screen .kk-relationflow[data-direction=start] strong:first-child,
+.kk-screen .kk-relationflow[data-direction=end] strong:last-child{animation:kk-arrive var(--move) var(--ease) both}
+.kk-screen .kk-still .kk-relationflow:not(.kk-switched) strong:is(:first-child,:last-child){animation:none}
+@keyframes kk-arrive{0%,20%{opacity:0;transform:translateX(var(--from,-5px))}100%{opacity:1;transform:none}}
+
+/* Context stays at the outer edges of the screen, clear of the transport. */
+.kk-root .kk-screen .kk-deckbottom .kk-previous{align-items:flex-start;text-align:left}
+.kk-screen .kk-deckbottom :is(.kk-coming,.kk-previous) span{display:block;min-width:0}
+.kk-screen :is(.kk-slidecount,.kk-relationcount,.kk-stepnumber,.kk-outlinecount){
+ white-space:nowrap;font-variant-numeric:tabular-nums;overflow-wrap:normal;flex:none
+}
+.kk-root .kk-screen .kk-deckaside:not([hidden]){animation:kk-inrail min(var(--move),245ms) var(--ease) both}
+.kk-root .kk-screen[data-drawer=outline] .kk-deckaside{display:flex;flex-direction:column;overflow:hidden;padding:18px 14px 0}
+.kk-screen .kk-outlinebody{display:flex;flex-direction:column;min-height:0;flex:1}
+.kk-screen .kk-outlinebar{display:flex;gap:4px;align-items:center;margin:10px 0;padding:0 2px}
+.kk-screen .kk-outlinecount{margin-left:auto;font-size:12px;color:var(--deck-muted)}
+.kk-root .kk-screen .kk-outlinebar .kk-btn{padding:6px 9px;border-radius:8px;font-size:12px;color:var(--deck-muted)}
+.kk-root .kk-screen .kk-outlinebar .kk-btn[aria-pressed=true]{color:var(--deck-fg)}
+.kk-screen .kk-outlinelist{overflow:auto;min-height:0;overscroll-behavior:contain;scroll-padding:20px 0;scrollbar-width:thin;padding:2px 3px 28px}
+.kk-root .kk-screen .kk-outlinelist .kk-btn {
+ display:grid;grid-template-columns:4ch minmax(0,1fr);align-items:baseline;gap:10px;
+ width:100%;height:auto;min-height:38px;white-space:normal;overflow-wrap:anywhere;line-height:1.35;
+ text-align:left;padding:10px 10px 10px 3px;color:var(--deck-muted);font-size:14px;font-weight:450;
+ border-radius:9px;transition:background .15s,color .15s
+}
+.kk-screen .kk-stepnumber{font-size:12px;letter-spacing:.015em;text-align:right;line-height:1.5}
+.kk-screen .kk-stepname{min-width:0;display:grid;gap:2px;padding-left:calc(8px * var(--depth))}
+.kk-screen .kk-stepname small{font-size:12px;font-weight:450;color:var(--deck-muted)}
+.kk-root .kk-screen .kk-outlinelist .kk-chapterrow{color:var(--deck-fg);font-weight:620;margin-top:8px}
+.kk-root .kk-screen .kk-outlinelist .kk-chapterrow .kk-stepnumber{color:color-mix(in srgb,var(--item) 45%,var(--deck-fg))}
+.kk-root .kk-screen .kk-outlinelist .kk-btn[aria-current]{
+ color:var(--deck-fg);font-weight:620;background:color-mix(in srgb,var(--item) 14%,transparent);
+ box-shadow:inset 3px 0 color-mix(in srgb,var(--item) 75%,var(--deck-fg))
+}
+.kk-root .kk-screen .kk-outlinelist .kk-btn[aria-current] .kk-stepnumber{color:color-mix(in srgb,var(--item) 42%,var(--deck-fg))}
+.kk-screen .kk-deckcomposer{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.kk-root .kk-screen :is(.kk-decktarget,.kk-deckauthor,.kk-commenttext,.kk-outlineinput){
+ background:var(--deck-bg);color:var(--deck-fg);border:1px solid var(--deck-hair);
+ border-radius:10px;display:block;width:100%;min-width:0;height:auto;padding:10px 12px;
+ box-shadow:none;font:inherit;line-height:1.4;font-size:14px;min-height:40px
+}
+.kk-root .kk-screen .kk-decktarget{appearance:auto;text-overflow:ellipsis}
+.kk-root .kk-screen .kk-commenttext{resize:vertical;min-height:138px}
+.kk-root .kk-screen .kk-deckcomposer .kk-btn{min-height:38px;font-size:14px}
+.kk-root .kk-screen .kk-deckcomposer .kk-post{color:#15161b;background:var(--branch);font-weight:620}
+.kk-screen .kk-deckhelp{font-size:13px;color:var(--deck-muted);line-height:1.45}
+.kk-root .kk-screen .kk-deckaside :is(input,textarea,select):focus{outline:2px solid var(--verb);outline-offset:1px}
+.kk-root .kk-screen .kk-decktop{gap:6px}
+.kk-screen .kk-continuation .kk-branchlist .kk-now{animation:kk-concept-in var(--move) var(--ease) both}
+.kk-screen .kk-continuation .kk-agenda{animation:kk-flow var(--move) var(--ease) both}
+.kk-screen .kk-continuation .kk-branchlist::before{transition:background var(--move) ease}
+.kk-root .kk-screen .kk-scene.kk-still .kk-branchlist .kk-now{animation:none}
+@keyframes kk-inrail{from{transform:translateX(12px);opacity:0}to{transform:none;opacity:1}}
+@media(max-width:720px){
+ .kk-root .kk-screen[data-drawer=outline]{--rail:100vw}
+ .kk-root .kk-screen .kk-decktop{justify-content:flex-end}
+ .kk-root .kk-screen .kk-decktop .kk-deckcluster:first-child{display:none}
+}
+@media(max-width:460px){
+ .kk-root .kk-screen .kk-decktop .kk-btn{min-width:25px;padding:4px}
+ .kk-root .kk-screen .kk-decktop .kk-deckcluster{gap:1px}
+}

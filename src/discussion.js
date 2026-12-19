@@ -77,6 +77,14 @@ async function send(v,r,api){
     }else download(v.area.ownerDocument,new Blob([text],{type:'text/calendar;charset=utf-8'}),name)
   }catch(e){new api.Notice(uiText('Kalenderexport fehlgeschlagen. ')+e.message)}
 }
+function add(v,id,author,text,anchor,point){
+  v.commentAuthor=author.trim();
+  try{v.app.saveLocalStorage('konzeptkarten:author',v.commentAuthor)}catch{}
+  const c={id:id(),author:v.commentAuthor,at:Date.now(),text:text.trim()};
+  if(anchor)c.anchor=anchor;else if(point)c.point={...point};
+  v.remember();(v.m.comments??=[]).unshift(c);
+  return c
+}
 function render(v,body,api){
   const {el,btn,id,iconButton,title,noteTitle}=api,m=v.m;
   const icon=(p,i,n,f)=>iconButton(p,i,n,f,n,true);
@@ -153,11 +161,7 @@ function render(v,body,api){
     if(!author.value.trim()){author.focus();return}
     if(!text.value.trim()){text.focus();return}
     if(m!==v.m||!box.isConnected)return;
-    v.commentAuthor=author.value.trim();
-    try{v.app.saveLocalStorage('konzeptkarten:author',v.commentAuthor)}catch{}
-    const c={id:id(),author:v.commentAuthor,at:Date.now(),text:text.value.trim()};
-    if(selected)c.anchor=selected.id;else if(point)c.point={...point};
-    v.remember();(m.comments??=[]).unshift(c);
+    const c=add(v,id,author.value,text.value,selected?.id,point);
     drafts.delete(key);v.completed=false;v.threadId=c.id;v.save();
     v.side.querySelector('.kk-threadfocus')?.scrollIntoView?.({block:'nearest'})
   };
@@ -193,4 +197,4 @@ function render(v,body,api){
     })
   }
 }
-module.exports={calendar,postpone,due,init,render,remind};
+module.exports={add,calendar,postpone,due,init,render,remind};

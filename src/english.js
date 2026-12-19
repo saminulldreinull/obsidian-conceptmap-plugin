@@ -1,5 +1,17 @@
 'use strict';
 module.exports={
+  "Thema oder Nummer …": "Topic or step number …",
+  "Mit G zur Karte und mit F5 zurück. C öffnet einen Kommentar, R vergrößert die Beziehung. In der Gliederung führt eine Nummer mit Enter direkt zum Schritt.": "G shows the item on the map. F5 resumes the talk. C opens a comment and R focuses the relationship. In the outline, type a step number and press Enter to jump there.",
+  "Davor": "Previous",
+  "Alle Schritte": "All steps",
+  "Kommentar zu": "Comment on",
+  "Beim Teilen ist deine Eingabe sichtbar.": "Your text is visible when sharing this screen.",
+  "Kommentar auf der Karte gespeichert.": "Comment saved on the map.",
+  "Kommentar im Speicher. Bitte Kartenspeicher prüfen.": "Comment held in memory. Check map storage.",
+  "Präsentation starten oder fortsetzen": "Start or resume presentation",
+  "Präsentation fortsetzen": "Resume presentation",
+  "Fortsetzen": "Resume",
+
   "weitere": "more",
   "Karte und Präsentation": "Map and presentation",
   "Dieser Hintergrund gilt auch für die Präsentation. System folgt dem Gerät, Obsidian dem App-Design.": "This background also applies to the presentation. System follows the device, Obsidian follows the app theme.",
