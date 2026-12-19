@@ -98,7 +98,7 @@ function compileModel(session,source,vault){
     for(const [k,v] of Object.entries(o)){
       if(['node','pin','edge'].includes(type)&&styleFields.includes(k)){
         const valid=({align:['left','center','right'],dash:['solid','dash','dot'],ends:['start','end','both','none'],route:['curve','straight'],family:['inherit','system-ui','Georgia, serif','Trebuchet MS','ui-monospace, monospace']})[k];
-        const range=({width:[0,10],radius:[0,55],pad:[0,36],size:[8,64],span:[80,1000],shadow:[0,2]})[k];
+        const range=({width:[0,10],radius:[0,55],pad:[0,36],size:[8,64],span:[40,1000],shadow:[0,2]})[k];
         if(v===null){if(x.style)delete x.style[k];continue}
         if(!(valid?valid.includes(v):range?Number.isFinite(v)&&v>=range[0]&&v<=range[1]:
           ['bg','fg','border'].includes(k)?typeof v==='string'&&/^#[a-f\d]{6}$/i.test(v):typeof v==='boolean'))

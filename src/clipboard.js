@@ -53,9 +53,18 @@ module.exports=(Base,{Notice,id,title,items,defaults,clamp,pinPos,validateMap})=
   }
   selectedObjects(){return !!(this.target||this.batch?.size||this.activeFrame)}
   boardShortcut(e){
-    if(e.isComposing||e.keyCode===229||e.defaultPrevented||e.altKey||e.shiftKey||
+    if(e.isComposing||e.keyCode===229||e.defaultPrevented||e.altKey||
        !this.boardTarget(e.target)||!this.clipAllowed()||this.commandPicker)return;
     const mod=e.metaKey||e.ctrlKey,k=e.key.toLowerCase();
+    if(mod&&(k==='z'||e.ctrlKey&&!e.metaKey&&!e.shiftKey&&k==='y')){
+      e.preventDefault();e.stopImmediatePropagation();
+      if(!e.repeat){
+        if(e.shiftKey||k==='y')this.restore(this.redo,this.undo);
+        else this.restore(this.undo,this.redo)
+      }
+      return
+    }
+    if(e.shiftKey)return;
     const remove=!mod&&(k==='backspace'||k==='delete');
     if(!remove&&!(mod&&['c','v','x'].includes(k)))return;
     if(k!=='v'&&!this.selectedObjects())return;

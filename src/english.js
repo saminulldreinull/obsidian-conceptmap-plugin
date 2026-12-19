@@ -1,5 +1,19 @@
 'use strict';
 module.exports={
+  "Querverbindungen": "Cross-links",
+  "Gerichtete Verbindung": "Directed link",
+  "Ungerichtete Verbindung": "Undirected link",
+  "Beidseitige Verbindung": "Two-way link",
+  "Beziehungen anzeigen": "Show relationships",
+  "Vorherige Beziehung": "Previous relationship",
+  "Nächste Beziehung": "Next relationship",
+
+  "Kopieren": "Copy",
+  "Ausschneiden": "Cut",
+  "In neuem Tab öffnen": "Open in new tab",
+  "In der Liste verschieben": "Move in list",
+  "Teilen": "Share",
+  "Exportieren": "Export",
   "Kommentare und Antworten": "Comments and replies",
   "Dokumente": "Documents",
   "Kartenoptionen": "Map options",

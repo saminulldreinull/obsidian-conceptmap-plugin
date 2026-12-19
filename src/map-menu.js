@@ -5,9 +5,8 @@ function menuFor(p,{Menu,Modal,Notice,id},visit){
  const active=k=>p.data.maps.find(x=>x.id===k);
  const notice=e=>new Notice(t(e.message||'Karte nicht verfügbar.'));
  const open=async(k,run)=>{
-  if(!await visit(k))return;
-  const v=await p.show();
-  if(v?.m.id===k&&v.clipAllowed())return run(v)
+  const v=await visit(k);
+  if(v?.m?.id===k&&v.clipAllowed())return run(v)
  };
  const copy=async link=>{await navigator.clipboard.writeText(link);new Notice(t('Link kopiert'))};
  function dialog(m,action){
@@ -41,8 +40,11 @@ function menuFor(p,{Menu,Modal,Notice,id},visit){
     if(repeat&&secret.value!==repeat.value)throw Error('Passwörter stimmen nicht überein.');
     if(tags){
      if(active(m.id)!==m)throw Error('Karte wurde geändert.');
-     m.tags=[...new Set(tags.value.split(',').map(s=>s.trim()).filter(Boolean))].slice(0,20);
-     await p.save()
+     const v=await visit(m.id);if(!v||v.m!==m)throw Error('Karte wurde geändert.');
+     const next=[...new Set(tags.value.split(',').map(s=>s.trim()).filter(Boolean))].slice(0,20);
+     if(JSON.stringify(next)!==JSON.stringify(m.tags||[])){
+      v.remember();m.tags=next;await p.save();v.draw()
+     }
     }else{
      await p.lifecycle.change(m.id,action,secret?.value);
      if(unlocking||action==='restore')await visit(m.id)
@@ -64,7 +66,9 @@ function menuFor(p,{Menu,Modal,Notice,id},visit){
    item(trash?'undo-2':'lock-open',trash?'Wiederherstellen':'Entsperren',()=>dialog(m,trash?'restore':'unlock'))
   }else{
    item('workflow','Öffnen',()=>visit(k));
+   if(p.openMapTab)item('square-arrow-out-up-right','In neuem Tab öffnen',()=>p.openMapTab(k));
    item('link','Kartenlink kopieren',()=>copy(link));
+   item('share-2','Teilen',()=>open(k,v=>v.shareMap()));
    line();
    const fav=p.preferences.prefs.favorites;
    item('star',fav.includes(k)?'Aus Favoriten entfernen':'Zu Favoriten hinzufügen',()=>{
@@ -82,11 +86,27 @@ function menuFor(p,{Menu,Modal,Notice,id},visit){
    item('lock','Karte sperren',()=>dialog(m,'lock'));
    line();
    item('history','Versionshistorie',()=>open(k,v=>v.openLab('versions')));
-   item('share-2','Teilen und exportieren',()=>open(k,v=>v.openLab('transfer')));
+   const group=()=>p.data.maps.filter(x=>p.preferences.prefs.favorites.includes(x.id)===p.preferences.prefs.favorites.includes(k));
+   if(group().length>1)item('arrow-up-down','In der Liste verschieben',()=>{
+    const choices=new Menu(),list=group(),index=list.findIndex(x=>x.id===k);
+    if(index<0)return;
+    for(const dir of [-1,1]){
+     const other=list[index+dir];if(!other)continue;
+     choices.addItem(i=>i.setIcon(dir<0?'arrow-up':'arrow-down').setTitle(t(dir<0?'Nach oben':'Nach unten')).onClick(()=>{
+      const all=p.data.maps,now=group(),at=now.findIndex(x=>x.id===k);
+      if(at<0||now[at+dir]!==other)return;
+      const a=all.indexOf(now[at]),b=all.indexOf(other);
+      [all[a],all[b]]=[all[b],all[a]];p.save()
+     }))
+    }
+    choices.showAtPosition(pos)
+   });
+   item('download','Exportieren',()=>open(k,v=>v.openLab('transfer')));
    if(!session){line();item('trash-2','In den Papierkorb',()=>dialog(m,'trash'))}
   }
-  const r=button.getBoundingClientRect();
-  menu.showAtPosition({x:event?.clientX||r.left,y:event?.clientY||r.bottom})
+  const r=button.getBoundingClientRect?.()||button;
+  const pos={x:event?.clientX||r.left,y:event?.clientY||r.bottom};
+  menu.showAtPosition(pos)
  }
 }
 module.exports={menuFor,uri};

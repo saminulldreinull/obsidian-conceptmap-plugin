@@ -19,12 +19,19 @@ module.exports=function lifecycle(p,{mapPath,encodeDocument,validateDocument,bla
   for(const v of p.views()){
    v.stacks?.delete(key);
    if(v.chat?.id===key){v.chat.abort?.abort();v.chat=null}
-   if(active){
+   const replace=v.mapId===key;
+   if(replace){
+    const alternate=d.maps.find(m=>!p.views().some(o=>o!==v&&o.mapId===m.id));
+    v.mapId=alternate?.id||d.active;
+    if(active)d.active=v.mapId;
     if(v.live)v.leaveModel(true,true);
     v.sel=v.panel=v.batch=v.spotlight=v.activeFrame=null;
     v.undo=[];v.redo=[];v.trail=[];v.commentDrafts?.clear();
    }
-   v.draw();if(active)v.fit()
+   if(replace&&p.views().some(o=>o!==v&&o.mapId===v.mapId)&&v.leaf?.detach){
+    v.leaf.detach();continue
+   }
+   v.draw();if(replace)v.fit()
   }
   s.rememberDevice(d.active,d.maps.map(m=>m.id));
   if(empty)p.save();

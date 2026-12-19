@@ -9,6 +9,7 @@ function convert(text,filename,uid,options={}){
   if(text.length>20*1024*1024)throw Error('MUP-Datei größer als 20 MB.');
   const source=JSON.parse(text.replace(/^\uFEFF/,''));
   if(!source||source.formatVersion!==3||!source.ideas||typeof source.ideas!=='object')throw Error('Erwartet wird eine MindMup-Datei im Format 3.');
+  const place=require('./mup-layout')(source,options);
   const m={id:uid(),name:String(source.title||filename.replace(/\.mup$/i,'')),nodes:[],pins:[],notes:[],edges:[],theme:{}};
   const by=new Map(),unplaced=[],warnings=new Set(),pages=[];
   const root='Konzeptnotizen/MindMup-'+m.id;
@@ -34,6 +35,7 @@ function convert(text,filename,uid,options={}){
     const s=attr?.style||{},ends=tree||s.arrowStyle==='none'?'none':({up:'start',down:'end',updown:'both'})[s.arrowDirection]||'end';
     const style={ends,dash:s.style==='dashed'?'dash':s.style==='dotted'?'dot':'solid'};
     if(color(s.color))style.border=s.color;
+    else if(tree&&source.layout?.style==='BUBBLES')style.border='#d5d5d6';
     if(Number.isFinite(s.strokeWidth))style.width=clamp(s.strokeWidth,1,8);
     const e={id:uid(),a:a.id,b:b.id,label:String(s.label||attr?.label||''),tree,style};
     const size=({XS:10,S:12,M:14,L:16,XL:20})[s.labelStyle?.fontSize];
@@ -55,7 +57,7 @@ function convert(text,filename,uid,options={}){
     const t={id:uid(),x:0,y:0};
     by.set(String(o.id),t);
     if(Array.isArray(p)&&[p[0],p[1]].every(n=>Number.isFinite(n)&&Math.abs(n)<1000000)){
-      t.x=Math.round(p[0]);t.y=Math.round(p[1])
+      t.x=p[0];t.y=p[1]
     }else unplaced.push(t);
     const style=t.style={};
     if(color(s.background))style.bg=s.background;
@@ -64,7 +66,7 @@ function convert(text,filename,uid,options={}){
       const v=style.bg.match(/[a-f0-9]{2}/ig).map(k=>parseInt(k,16));
       style.fg=.299*v[0]+.587*v[1]+.114*v[2]<146?'#ffffff':'#202124'
     }
-    if(Number.isFinite(s.width))style.span=clamp(Math.round(s.width),100,500);
+    if(Number.isFinite(s.width))style.span=clamp(s.width,40,1000);
     if(s.shadow==='None')style.shadow=0;
     if(s.cornerRadius==='Rnd')style.radius=24;
     if(color(s.borderColor))style.border=s.borderColor;
@@ -76,6 +78,7 @@ function convert(text,filename,uid,options={}){
     if(Number.isFinite(s.fontSize))style.size=clamp(s.fontSize,10,48);
     const padding=({XS:4,S:7,M:10,L:13,XL:16})[s.padding];
     if(Number.isFinite(padding))style.pad=padding;
+    place(o,t,sticky);
     if(sticky){t.text=text;m.pins.push(t)}
     else{
       const label=text.trim()||'Ohne Titel';
@@ -156,7 +159,7 @@ function choose(v,{Modal,Notice,id,el,btn,validateMap,encodeNote,rasterType}){
       if(!plans.length)return;
       const modal=new Modal(v.app),root=modal.contentEl;
       modal.setTitle('MindMup importieren');
-      el(root,'p',null,'Jede Datei wird eine eigene Karte mit neuen Markdown-Seiten. Positionen, Kurven und Formate werden angenähert. Externe Bilder werden nicht geladen.');
+      el(root,'p',null,'Jede Datei wird eine eigene Karte mit neuen Markdown-Seiten. Vorhandene Positionen werden übernommen. Automatische Größen und Kurven können abweichen. Externe Bilder werden nicht geladen.');
       for(const {map:m,warnings,assets} of plans){
         el(root,'strong',null,m.name);
         el(root,'p',null,[m.nodes.length+' Seiten',m.edges.length+' Pfeile',m.notes.length+' Notes',m.pins.length+' Zettel',assets.length+' Bilder',...warnings].join(' · '))

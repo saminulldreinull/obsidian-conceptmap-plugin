@@ -15,16 +15,23 @@ module.exports=function registerNavigation(plugin,api){
   }
   return action(v)
  };
- const visit=(id,key)=>open(v=>{
+ const visit=(id,key)=>open(async v=>{
   const map=maps().find(m=>m.id===id);
   if(!map||key&&!map.nodes.some(n=>n.id===key)){new Notice(uiText('Dieses Ziel ist nicht mehr verfügbar.'));return}
+  const other=plugin.views?.().find(o=>o!==v&&o.mapId===id);
+  if(other&&v.mapId!==id){
+   if(!other.clipAllowed())return;
+   await plugin.app.workspace.revealLeaf(other.leaf);
+   v=other;v.activateMap()
+  }
   if(v.live)v.leaveModel(true,true);
   if(key)v.goToMap(map,key);
   else if(map!==v.m)v.switchTo(map);
   else v.focus();
-  return true
+  return v
  });
  function choose(){
+  if(sidebar)return sidebar.choose();
   const picker=new class extends FuzzySuggestModal{
    getItems(){return maps()}
    getItemText(m){return m.name}
@@ -99,6 +106,7 @@ module.exports=function registerNavigation(plugin,api){
   }
  }));
  return {
+  menu,choose:sidebar?.choose,
   refresh(){
    // A closed sidebar must never interrupt a write or an incoming revision.
    try{sidebar?.refresh()}catch(e){console.error('Konzeptkarten: sidebar refresh',e)}

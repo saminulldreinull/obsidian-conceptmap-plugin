@@ -70,7 +70,7 @@ function setup(lib,mockApp){
  assert(!root.querySelector('i'));
  assert.equal(ribbon.getAttribute('aria-label'),'Open concept maps');
  assert.equal(commands.get('new-map').name,'New concept map');
- assert.equal(v.bar.querySelector('select').selectedOptions[0].textContent,'Suche');
+ assert.equal(v.bar.querySelector('.kk-mapcaption').textContent,'Suche');
  console.log('PASS dedicated left tab, concurrent open, explorer preserved, literal map names and host locale');
  side.filter.value='uber';side.filter.oninput();
  assert.equal(root.querySelectorAll('.kk-browser-row').length,1);
@@ -118,11 +118,19 @@ function setup(lib,mockApp){
   v.panel=section;v.inspector();assert(v.side.textContent.includes(label),section)
  }
  console.log('PASS neutral add connection control, active mode and translated tools');
+ v.bar.querySelector('.kk-maps').click();
+ const chooser=document.querySelector('.kk-switcher');
+ assert.equal(chooser.querySelectorAll('.kk-browser-row').length,2);
+ assert.equal(document.activeElement,chooser.querySelector('input'));
+ chooser.querySelector('.kk-browser-more').click();
+ assert(!document.querySelector('.kk-switcher'));
+ const fromChooser=window.menu.items.map(i=>i.setTitleValue);
+ for(const action of ['Open in new tab','Share','Export','Rename map','Edit tags'])assert(fromChooser.includes(action),action);
  const current=leaves.get(browser).view;
  const row=current.list.querySelector('.kk-browser-row');
  const labels=()=>window.menu.items.map(i=>i.setTitleValue);
  row.querySelector('.kk-browser-more').click();
- const expect=labels();assert(expect.includes('Duplicate')&&expect.includes('Lock map')&&expect.includes('Move to trash'));
+ const expect=labels();assert.deepEqual(fromChooser,expect);assert(expect.includes('Duplicate')&&expect.includes('Lock map')&&expect.includes('Move to trash'));
  window.menu=null;row.dispatchEvent(new window.MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
  assert.deepEqual(labels(),expect);
  window.menu=null;const button=row.querySelector('.kk-browser-map');

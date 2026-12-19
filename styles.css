@@ -853,3 +853,56 @@ body:not(.is-mobile):has(.status-bar) .workspace-leaf-content .view-content.kk-r
 .kk-root .kk-attachment {display:flex;align-items:center;gap:6px;border-radius:var(--radius-s);background:var(--background-secondary);padding:2px 4px 2px 8px}
 .kk-root .kk-attachment span {flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:var(--font-ui-smaller)}
 .kk-root .kk-attachments select {min-width:0;width:100%;max-width:100%}
+
+/* Imported measurements include a small allowance for font rasterisation. */
+.kk-root .kk-world .kk-mup .kk-rowtext {min-height:0}
+.kk-root .kk-world .kk-mup.kk-pin {align-items:flex-start}
+.kk-root .kk-bar button.kk-maps {padding:5px 8px;justify-content:space-between}
+.kk-root .kk-mapcaption {min-width:0;overflow:hidden;text-overflow:ellipsis}
+.kk-root .kk-current-options {margin-inline-start:-3px}
+.kk-browser.kk-switcher {display:flex;flex-direction:column;max-height:min(65vh,600px);gap:8px;overflow:hidden}
+.kk-browser.kk-switcher .kk-browser-heading {visibility:hidden}
+.kk-browser.kk-switcher .kk-browser-list {overscroll-behavior:contain}
+.kk-browser .kk-browser-row.is-active {box-shadow:inset 3px 0 var(--interactive-accent)}
+.kk-browser .kk-browser-row .kk-browser-more {min-width:28px;min-height:28px}
+.kk-browser button.kk-browser-more:hover {background:var(--background-modifier-hover)}
+
+/* Relationships stay legible independently of canvas zoom. */
+.kk-screen .kk-scene .kk-relationverb {
+ display:block;font-size:clamp(16px,.62em,32px);font-weight:620;letter-spacing:0;line-height:1.28;
+ color:color-mix(in srgb,var(--deck-fg) 76%,var(--branch));overflow-wrap:anywhere;margin-bottom:.14em
+}
+.kk-screen .kk-branchlist .kk-btn:not(.kk-now) .kk-relationverb{color:var(--deck-muted)}
+.kk-screen .kk-world g.kk-currenttopic path:not(.kk-hit){stroke:var(--ka);stroke-width:3.5px}
+.kk-screen .kk-world g.kk-currenttopic polygon{fill:var(--ka)}
+.kk-screen .kk-crossrelation,.kk-screen .kk-maprelation {
+ color:var(--deck-fg);text-align:left;overflow-wrap:anywhere;line-height:1.32;min-width:0;
+ font-size:clamp(16px,1.65vw,28px);background:var(--deck-surface);border:1px solid var(--deck-hair);
+ border-radius:15px;padding:12px clamp(14px,2vw,28px) 17px
+}
+.kk-screen .kk-crossrelation{grid-column:1/-1;margin:clamp(14px,3vh,36px) auto 0;width:min(100%,1080px)}
+.kk-screen .kk-maprelation {
+ position:absolute;z-index:6;left:calc((100% - var(--rail)) / 2);transform:translateX(-50%);bottom:82px;
+ width:min(940px,100% - var(--rail) - 36px);max-height:28vh;overflow:auto;box-shadow:0 4px 20px #0001
+}
+.kk-screen[data-layout=split] .kk-maprelation{left:calc((100% - var(--rail)) * .305);width:calc((100% - var(--rail)) * .61 - 26px)}
+.kk-screen .kk-relationhead{display:flex;align-items:center;gap:7px;color:var(--deck-muted);font-weight:560;font-size:14px;margin-bottom:7px}
+.kk-screen .kk-relationcount{margin-left:auto;font-variant-numeric:tabular-nums}
+.kk-root .kk-screen .kk-relationhead .kk-btn{padding:0;width:34px;height:32px;min-height:0;font:24px/1 system-ui;background:var(--deck-hair);color:var(--deck-fg);border-radius:8px}
+.kk-root .kk-screen .kk-relationhead .kk-btn:hover{background:color-mix(in srgb,var(--branch) 24%,var(--deck-surface))}
+.kk-screen .kk-relationline{display:flex;align-items:center;justify-content:center;text-align:center;gap:.8em;flex-wrap:wrap}
+.kk-screen .kk-relationline strong{font-weight:600;min-width:0;flex:1 1 9em}
+.kk-screen .kk-relationline span{font-weight:540;color:color-mix(in srgb,var(--branch) 42%,var(--deck-fg));max-width:100%}
+.kk-screen .kk-relationline>*{max-width:100%}
+@container(max-width:610px){.kk-screen .kk-relationline{flex-direction:column;gap:.3em}.kk-screen .kk-relationline strong{flex:auto}}
+.kk-screen[data-mode=map][data-layout=pip] .kk-maprelation {
+ left:16px;transform:none;width:min(940px,100% - var(--rail) - min(27vw,400px) - 54px)
+}
+.kk-screen[data-mode=map][data-layout=full].kk-withnotes:has(.kk-maprelation) .kk-paper {
+ top:72px;bottom:auto;max-height:24vh
+}
+.kk-screen .kk-maprelation{container-type:inline-size}
+@container(max-width:610px){
+ .kk-screen .kk-maprelation .kk-relationline{flex-direction:column;gap:.3em}
+ .kk-screen .kk-maprelation .kk-relationline strong{flex:auto}
+}

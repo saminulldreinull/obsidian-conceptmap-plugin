@@ -46,7 +46,7 @@ function offer(view,s,box,{el,btn,Notice}){
       if(compatible){
         btn(section,'Als Vorschau öffnen',()=>{
           if((view.live||view.model)!==s||s.saving||s.input.value!==s.text||s.arrange||s.recoveryId||
-             !matches(s,d)||JSON.stringify(s.base)!==s.snapshot||view.p.data.active!==s.base.id){
+             !matches(s,d)||JSON.stringify(s.base)!==s.snapshot||view.mapId!==s.base.id){
             s.status('Bitte zuerst die aktuelle Bearbeitung abschließen und den Editor erneut öffnen.',true);return
           }
           view.leaveModel(true,true);view.openModel(false,d)

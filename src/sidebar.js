@@ -3,7 +3,7 @@ const {uiText}=require('./locale');
 const type='konzeptkarten-browser';
 const normalize=value=>value.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replaceAll('ß','ss').trim();
 
-function registerSidebar(plugin,{ItemView,setIcon,Platform,Notice},actions){
+function registerSidebar(plugin,{ItemView,setIcon,Platform,Notice,Modal},actions){
  const workspace=plugin.app.workspace;
  if(!workspace.getLeftLeaf||!ItemView)return;
  const {prefs,change}=plugin.preferences;
@@ -22,7 +22,7 @@ function registerSidebar(plugin,{ItemView,setIcon,Platform,Notice},actions){
   b.type='button';b.title=label;b.setAttribute('aria-label',label);
   icon(b,name);b.onclick=action;return b
  };
- class Browser extends ItemView{
+ const withMaps=Base=>class extends Base{
   getViewType(){return type}
   getDisplayText(){return uiText('Kartenübersicht')}
   getIcon(){return 'workflow'}
@@ -30,10 +30,11 @@ function registerSidebar(plugin,{ItemView,setIcon,Platform,Notice},actions){
   build(){
    const root=this.contentEl,query=this.filter?.value||'';
    root.replaceChildren();root.classList.add('kk-browser');
+   const run=fn=>()=>{this.dismiss?.();fn()};
    const header=make(root,'div','kk-browser-head');
    make(header,'strong','kk-browser-heading',uiText('Konzeptkarten'));
-   button(header,'arrow-right-left',uiText('Import & Export'),actions.transfer);
-   button(header,'plus',uiText('Neue Karte'),actions.create);
+   button(header,'arrow-right-left',uiText('Import & Export'),run(actions.transfer));
+   button(header,'plus',uiText('Neue Karte'),run(actions.create));
    this.filter=make(root,'input','kk-browser-search');
    this.filter.type='search';this.filter.value=query;
    this.filter.placeholder=uiText('Karten filtern …');
@@ -53,13 +54,13 @@ function registerSidebar(plugin,{ItemView,setIcon,Platform,Notice},actions){
     const i=['ArrowDown','ArrowUp','Home','End'].indexOf(e.key);
     if(i===-1&&e.key!=='Escape')return;
     e.preventDefault();e.stopPropagation();
-    if(e.key==='Escape'){this.filter.focus();return}
+    if(e.key==='Escape'){if(this.dismiss)this.dismiss();else this.filter.focus();return}
     const rows=[...this.list.querySelectorAll('.kk-browser-map')];
     const at=rows.indexOf(e.target.closest('.kk-browser-row')?.firstElementChild);
     rows[[Math.min(at+1,rows.length-1),Math.max(0,at-1),0,rows.length-1][i]]?.focus()
    };
    const footer=make(root,'div','kk-browser-footer');
-   const search=button(footer,'search',uiText('Karten durchsuchen'),actions.search);
+   const search=button(footer,'search',uiText('Karten durchsuchen'),run(actions.search));
    make(search,'span','',uiText('Karten durchsuchen'));
    this.render()
   }
@@ -103,7 +104,10 @@ function registerSidebar(plugin,{ItemView,setIcon,Platform,Notice},actions){
      const options=e=>{
       e?.preventDefault();e?.stopPropagation();
       const current=plugin.data.maps.find(a=>a.id===m.id)||plugin.storage.hidden.get(m.id)?.hidden;
-      if(current)actions.menu(current,e,more)
+      if(current){
+       const r=more.getBoundingClientRect();
+       this.dismiss?.();actions.menu(current,e,r)
+      }
      };
      row.oncontextmenu=options;
      open.ondblclick=options;
@@ -112,25 +116,37 @@ function registerSidebar(plugin,{ItemView,setIcon,Platform,Notice},actions){
       if(e?.detail>1)return;
       if(m.kind)return options(e);
 
-      if(await actions.visit(m.id)&&Platform?.isMobile)workspace.leftSplit?.collapse?.()
+      this.dismiss?.();
+      if(await actions.visit(m.id)&&!this.dismiss&&Platform?.isMobile)workspace.leftSplit?.collapse?.()
      };
      if(!m.kind){
       const label=uiText(pinned?'Aus Favoriten entfernen':'Zu Favoriten hinzufügen');
       const pin=button(row,'star',label+' · '+m.name,()=>{
        const next=prefs.favorites.filter(k=>k!==m.id);
        if(!pinned)next.push(m.id);
-       change('favorites',next)
+       change('favorites',next);if(this.dismiss)this.render()
       });
       pin.classList.add('kk-browser-star');
       pin.setAttribute('aria-pressed',String(pinned));
       if(focusId===m.id)focus=star?pin:open
      }
      const more=button(row,'ellipsis',uiText('Kartenoptionen')+' · '+m.name,()=>options());
-     more.classList.add('kk-browser-more');more.setAttribute('aria-haspopup','menu')
+     more.classList.add('kk-browser-more');more.setAttribute('aria-haspopup','menu');
+     if(focusId===m.id&&selected.classList.contains('kk-browser-more'))focus=more
     }
    }
    list.scrollTop=scroll;focus?.focus({preventScroll:true})
   }
+ }
+ class Browser extends withMaps(ItemView){}
+ class Switcher extends withMaps(Modal){
+  onOpen(){
+   this.setTitle(uiText('Karte wechseln'));
+   this.dismiss=()=>this.close();
+   this.contentEl.classList.add('kk-switcher');
+   this.build();this.filter.focus()
+  }
+  onClose(){this.contentEl.replaceChildren()}
  }
  plugin.registerView(type,leaf=>new Browser(leaf));
  let opening;
@@ -144,6 +160,7 @@ function registerSidebar(plugin,{ItemView,setIcon,Platform,Notice},actions){
   await workspace.revealLeaf(leaf)
  }
  return {
+  choose:()=>new Switcher(plugin.app).open(),
   show:()=>opening??=open().finally(()=>{opening=null}),
   close:()=>leaves().forEach(l=>l.detach()),
   refresh(rebuild=false){

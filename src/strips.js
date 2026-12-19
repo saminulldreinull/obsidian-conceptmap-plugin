@@ -10,6 +10,8 @@ const importance=new Map([
  ['sliders-horizontal',64],['arrow-left',62],['trash-2',60],['plus',58],['minus',56]
 ]);
 function priority(b){
+ if(b.classList.contains('kk-maps'))return 120;
+ if(b.classList.contains('kk-current-options'))return 105;
  if(b.classList.contains('kk-zoom'))return 81;
  if(b.matches('.kk-on,.kk-active,[aria-expanded=true]')&&b.dataset.icon!=='ellipsis')return 110;
  return importance.get(b.dataset.icon)||30
