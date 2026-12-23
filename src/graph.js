@@ -149,7 +149,10 @@ function move(v,n,parent,ui){
   if(old[0]){old[0].a=parent.id;v.resetBend(old[0])}
   else m.edges.push({id:ui.id(),a:parent.id,b:n.id,label:'',tree:true})
  }
- v.graphState?.collapsed.delete(parent?.id);
+ if(v.graphState){
+  v.graphState.collapsed.delete(parent?.id);
+  v.graphState.feedback=t('Verknüpfung geändert')+' · '+t('Rückgängig mit ⌘ Z')
+ }
  v.sel=n.id;v.save()
 }
 module.exports={index,arrow,routes,rules,lint,children,move};

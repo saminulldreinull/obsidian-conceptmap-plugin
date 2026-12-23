@@ -20,7 +20,9 @@ module.exports=function registerNavigation(plugin,api){
   if(!map||key&&!map.nodes.some(n=>n.id===key)){new Notice(uiText('Dieses Ziel ist nicht mehr verfügbar.'));return}
   const other=plugin.views?.().find(o=>o!==v&&o.mapId===id);
   if(other&&v.mapId!==id){
-   if(!other.clipAllowed())return;
+   if(!other.clipAllowed()||other.commandPicker){
+    new Notice(uiText('Schließe zuerst die laufende Bearbeitung oder Präsentation ab.'));return
+   }
    await plugin.app.workspace.revealLeaf(other.leaf);
    v=other;v.activateMap()
   }

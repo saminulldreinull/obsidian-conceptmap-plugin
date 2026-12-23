@@ -1160,3 +1160,64 @@ body:not(.is-mobile):has(.status-bar) .workspace-leaf-content .view-content.kk-r
 .kk-root .kk-area .kk-pathactive :is(.kk-dimmed,.kk-mapframe){opacity:.14!important}
 @media (hover:hover){.kk-root .kk-objectrow:not(:hover,:focus-within,.kk-current) .kk-objectname~button{opacity:.62}}
 @media(prefers-reduced-motion:reduce){.kk-root .kk-objectrow{transition:none}}
+
+/* Reviewing the graph keeps the primary canvas available. */
+.kk-root .kk-panel.kk-lab:has(.kk-graphnav){container-type:inline-size}
+.kk-root .kk-panel.kk-lab :is(.kk-directioncheck,.kk-pathactions) [hidden],.kk-root .kk-lab :is(.kk-directioncheck,.kk-choicelist)[hidden]{display:none}
+.kk-root .kk-graphsearch,.kk-root .kk-linttop{top:49px;z-index:1}
+.kk-root .kk-graphlist .kk-objectrow{scroll-margin-block:165px 32px}
+.kk-root .kk-objectrow .kk-objectname{cursor:pointer}
+.kk-root .kk-objectrow[draggable=true] .kk-objectname{cursor:grab}
+.kk-root .kk-objectrow[draggable=true] .kk-objectname:active{cursor:grabbing}
+.kk-root .kk-conceptchoice{position:relative}
+.kk-root .kk-conceptchoice label{display:block;color:var(--km);font-weight:550;margin:0 0 5px 3px}
+.kk-root .kk-choicelist{position:absolute;inset:calc(100% + 4px) 0 auto;z-index:3;max-height:min(28vh,245px);overflow-y:auto;overscroll-behavior:contain;background:var(--kp);padding:4px;border:1px solid var(--kb);border-radius:9px;box-shadow:0 6px 20px #0002}
+.kk-root .kk-choiceitem{padding:7px 9px;border-radius:6px;cursor:pointer;overflow-wrap:anywhere}
+.kk-root .kk-choiceitem small{display:block;color:var(--km);font-size:11px}
+.kk-root .kk-choiceitem[aria-selected=true]{background:var(--kk-wash);box-shadow:inset 2px 0 var(--ka)}
+.kk-root .kk-choiceitem:hover{background:var(--ks)}
+.kk-root .kk-linttop,.kk-root .kk-pathactions,.kk-root .kk-lintitem{display:flex;align-items:center;gap:4px}
+.kk-root .kk-linttop{position:sticky;background:var(--kp);padding-block:3px}
+.kk-root .kk-pathactions,.kk-root .kk-lintitem{flex-wrap:wrap}
+.kk-root .kk-lintrule .kk-lintitem>.kk-btn:not(.kk-compact){flex:1;min-width:0}
+.kk-root .kk-lintrule .kk-compact.kk-btn{flex:none;padding:4px;width:28px;height:30px;justify-content:center;align-items:center;color:var(--km)}
+.kk-root .kk-lintitem .kk-outlineedit{padding:3px}
+.kk-root .kk-lintinfo{color:var(--km);margin-top:16px}
+.kk-root .kk-lintinfo summary{cursor:pointer}
+.kk-root .kk-lintrule summary{font-weight:590}
+.kk-root .kk-lintrule .kk-lintitem>.kk-btn:not(.kk-compact) span{font-weight:550}
+.kk-root .kk-pathactions>.kk-btn{background:var(--ks);white-space:normal;height:auto;min-height:30px}
+.kk-root .kk-swap{margin:4px 0 -18px auto}
+.kk-root .kk-lab .kk-conceptchoice label{max-width:calc(100% - 32px)}
+.kk-root .kk-graphfilters .kk-btn:focus-visible,.kk-root .kk-objectrow .kk-btn:focus-visible{outline-offset:-2px}
+@container(max-width:290px){
+ .kk-root .kk-graphnav .kk-icon,.kk-root .kk-edgecount{display:none}
+ .kk-root :is(.kk-graphnav,.kk-graphfilters) button.kk-btn{padding:3px;white-space:normal;overflow-wrap:anywhere;height:auto;min-height:32px}
+ .kk-root .kk-objectrow{padding-inline-start:calc(min(var(--level),3) * 5px)}
+ .kk-root .kk-outlineedit{flex-wrap:wrap}
+ .kk-root .kk-outlineedit :is(textarea,select){flex:1 0 100%}
+}
+@media (prefers-reduced-motion:reduce){
+ .kk-root :is(.kk-panel,.kk-world,.kk-foot,.kk-bar,.kk-tools,.kk-flyout,.kk-mini) *{animation:none!important;transition:none!important}
+}
+@media(prefers-reduced-motion:no-preference){
+ .kk-root .kk-panel :is(.kk-objectrow,.kk-pathnode,.kk-pathverb,.kk-lintitem .kk-btn,.kk-choiceitem){transition:background-color .12s ease,color .12s ease}
+ .kk-root :is(.kk-graphnav,.kk-graphfilters) button.kk-btn{transition:background-color .16s ease,box-shadow .16s ease}
+}
+
+.kk-speaker .kk-livecue{font-size:.94em;line-height:1.45;color:var(--text-muted);overflow-wrap:anywhere;border-inline-start:2px solid var(--interactive-accent);padding-inline-start:10px}
+.kk-speaker .kk-livecue[hidden],.kk-speaker [data-regie][hidden]{display:none}
+.kk-root .kk-screen .kk-reviewpath button.kk-btn[aria-pressed=true]{color:var(--deck-fg);font-weight:650;border-color:var(--branch)}
+.kk-storyfooter small[role=status]{flex:1 1 9em}
+.kk-storyeditor :is(.kk-storyactions,.kk-storyfooter) button:focus-visible,.kk-speaker button:focus-visible{outline:2px solid var(--interactive-accent);outline-offset:2px}
+
+.kk-root .kk-searchentry{position:sticky;top:48px;z-index:1;background:var(--kp);padding-block:3px}
+.kk-root .kk-searchentry .kk-labfield{margin:0}
+.kk-root .kk-labresults .kk-labrow{scroll-margin-block-start:96px}
+.kk-root .kk-searchhint{font-size:11px;color:var(--km);margin:0 0 7px 4px;line-height:1.35}
+@media (pointer:coarse),(max-height:420px){.kk-root .kk-searchhint{display:none}}
+
+.kk-root .kk-composer .kk-validation{color:var(--text-error);font-size:var(--font-ui-small,13px)}
+.kk-root .kk-composer .kk-validation[hidden]{display:none}
+.kk-root .kk-composer .kk-confirmbar{margin-top:7px;font-size:var(--font-ui-small,13px)}
+.kk-compare .kk-comparesearch{width:100%;flex-shrink:0}

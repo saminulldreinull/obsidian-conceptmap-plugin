@@ -1,4 +1,5 @@
 'use strict';
+const {uiText:t,dateLocale}=require('./locale');
 // Local opt-in. Write immutable content first, then publish the verified
 // manifest. Never overwrite an existing page, image or map during recovery.
 const documents=require('./documents');
@@ -89,44 +90,52 @@ function queue(p,api,Notice){
 }
 function show(v,api){
   const {Modal,el,btn,Notice}=api,p=v.p,d=new Modal(v.app),root=d.contentEl;
-  d.setTitle('Lokales Kartenarchiv');
-  el(root,'p',null,'Bei Aktivierung wird nach Änderungen pro Karte die letzte vollständige Fassung mit Markdown-Seiten und Knotenbildern im Plugin-Ordner gespeichert. Diese zusätzlichen Kopien sind unverschlüsselt und bleiben nach dem Ausschalten erhalten.');
+  d.setTitle(t('Lokales Kartenarchiv'));
+  el(root,'p',null,t('Bei Aktivierung wird nach Änderungen pro Karte die letzte vollständige Fassung mit Markdown-Seiten und Knotenbildern im Plugin-Ordner gespeichert. Diese zusätzlichen Kopien sind unverschlüsselt und bleiben nach dem Ausschalten erhalten.'));
   const toggle=btn(root,'',()=>{
     const enabled=!p.app.loadLocalStorage(key);
     p.app.saveLocalStorage(key,enabled);update();
     if(enabled)queue(p,api,Notice)
   });
-  function update(){toggle.textContent=p.app.loadLocalStorage(key)?'Automatik ausschalten':'Auf diesem Gerät aktivieren'}
+  function update(){toggle.textContent=p.app.loadLocalStorage(key)?t('Automatik ausschalten'):t('Auf diesem Gerät aktivieren')}
   update();
-  el(root,'p',null,'Wiederherstellung erstellt eine Kartenkopie und ergänzt fehlende Dateien an ihren ursprünglichen Orten. Vorhandene Seiten und Bilder bleiben unverändert.');
+  el(root,'p',null,t('Wiederherstellung erstellt eine Kartenkopie und ergänzt fehlende Dateien an ihren ursprünglichen Orten. Vorhandene Seiten und Bilder bleiben unverändert.'));
   const status=el(root,'p');status.setAttribute('role','status');
   const list=el(root,'div');
   async function render(){
     list.replaceChildren();
     const folder=dir(p),io=p.storage.io;
-    if(!await io.exists(folder))return;
+    if(!await io.exists(folder)){el(list,'p',null,t('Noch keine lokalen Sicherungen.'));return}
     for(const path of (await io.list(folder)).files){
       const name=path.slice(folder.length+1);
       if(!/^[\w-]{1,128}\.json$/.test(name))continue;
       try{
         const {map}=JSON.parse(await io.read(path)),stat=await io.stat(path);
-        const b=btn(list,map.name+' · '+new Date(stat.mtime).toLocaleString('de-DE'),async()=>{
-          if(b.dataset.confirm!=='true'){b.dataset.confirm='true';b.textContent='Als Kopie wiederherstellen und fehlende Dateien ergänzen';return}
+        const b=btn(list,map.name+' · '+new Date(stat.mtime).toLocaleString(dateLocale()),async()=>{
+          if(p.archiving){status.textContent=t('Sicherung läuft …');return}
+          if(b.dataset.confirm!=='true'){b.dataset.confirm='true';b.textContent=map.name+' · '+t('Als Kopie wiederherstellen und fehlende Dateien ergänzen');return}
           b.disabled=true;
           try{const copy=await recover(p,name,api);d.close();v.goToMap(copy)}
           catch(e){status.textContent=e.message;b.disabled=false}
         });
+        const nameLabel=b.textContent;
+        const reset=()=>{delete b.dataset.confirm;b.textContent=nameLabel};
+        b.onblur=reset;
+        b.onkeydown=e=>{if(e.key==='Escape'&&b.dataset.confirm){e.preventDefault();e.stopPropagation();reset()}};
         b.classList.add('kk-archiveitem')
-      }catch{el(list,'p',null,'Sicherung nicht lesbar.')}
+      }catch{el(list,'p',null,t('Sicherung nicht lesbar.'))}
     }
+    if(!list.childElementCount)el(list,'p',null,t('Noch keine lokalen Sicherungen.'))
   }
-  const save=btn(root,'Aktuelle Karte jetzt sichern',async()=>{
-    if(p.archiving)return;
+  const save=btn(root,t('Aktuelle Karte jetzt sichern'),async()=>{
+    if(p.archiving){status.textContent=t('Sicherung läuft …');return}
+    status.textContent=t('Sicherung läuft …');
     save.disabled=p.archiving=true;
-    try{const count=await capture(p,v.m,api);status.textContent=count+' Dateien geprüft.';await render()}
-    catch(e){status.textContent=e.message}
+    try{const count=await capture(p,v.m,api);status.textContent=count+t(' Dateien geprüft.');await render()}
+    catch(e){status.textContent=t(e.message)}
     finally{save.disabled=p.archiving=false}
   });
+  if(p.storage.keys?.has(v.m.id)){save.disabled=true;status.textContent=t('Kein Klartextarchiv für geschützte Karten.')}
   d.open();render().catch(e=>{status.textContent=e.message})
 }
 module.exports={show,capture,recover,queue};

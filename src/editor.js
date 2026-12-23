@@ -551,19 +551,20 @@ function unionBox(rectangles){
 const normQuery=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replaceAll('ß','ss').trim();
 const objectTitle=(m,t)=>t?.path||t?.a?noteTitle(m,t):t?.text||'Haftnotiz';
 function mapMatches(m){
+  const names=new Map(m.nodes.map(n=>[n.id,title(n)]));
   const found=[],by=new Map(items(m).map(t=>[t.id,t]));
   const push=(type,caption,key,detail='',extra={})=>found.push({m,type,caption,key,detail,...extra});
   push('Karte',m.name);
   for(const n of m.nodes)push('Knoten',title(n),n.id,n.path);
-  for(const e of m.edges)push('Verbindung',noteTitle(m,e),e.id);
+  for(const e of m.edges)push('Verbindung',noteTitle(m,e,names),e.id);
   for(const pin of m.pins)push('Haftnotiz',pin.text||'Leere Haftnotiz',pin.id);
   for(const g of m.frames||[])push('Frame',g.name,null,'',{frame:g.id});
   for(const n of m.notes||[]){
-    const t=by.get(n.anchor);push('Note',t?noteTitle(m,t):n.title||'Freie Note',t?.id,noteText(n.body).trim(),{note:n.id})
+    const t=by.get(n.anchor);push('Note',t?noteTitle(m,t,names):n.title||'Freie Note',t?.id,noteText(n.body).trim(),{note:n.id})
   }
   for(const c of m.comments||[]){
     const t=by.get(c.anchor)||m.frames?.find(g=>g.id===c.anchor);
-    const name=t?.name||t?.text||(t?noteTitle(m,t):c.point?'Auf der Karte':'Karte');
+    const name=t?.name||t?.text||(t?noteTitle(m,t,names):c.point?'Auf der Karte':'Karte');
     push('Kommentar',c.author+' · '+name,t?.id,[c.text,...(c.replies||[]).map(r=>r.author+' · '+r.text)].join('\n'),{comment:c.id})
   }
   return found
@@ -835,12 +836,16 @@ class MapView extends ClipboardView {
     }
   }
   captureView(){
-    return {focus:this.spotlight??null,map:this.m.id,ox:this.ox,oy:this.oy,z:this.z,keys:[...this.pickedKeys()]}
+    return {focus:this.spotlight??null,frame:this.activeFrame??null,map:this.m.id,ox:this.ox,oy:this.oy,z:this.z,keys:[...this.pickedKeys()]}
   }
   applyView(v){
     this.z=v.z;this.ox=v.ox;this.oy=v.oy;
     const keys=new Set(items(this.m).map(o=>o.id));
     this.assignKeys(new Set(v.keys.filter(k=>keys.has(k))));
+    if(v.map===this.m.id){
+      this.spotlight=v.focus&&keys.has(v.focus.key)?v.focus:null;
+      if(v.frame&&this.m.frames?.some(g=>g.id===v.frame))this.activeFrame=v.frame
+    }
     this.draw();this.focus()
   }
   highlight(n=this.node){
@@ -862,7 +867,7 @@ class MapView extends ClipboardView {
     if(dim){this.draw();this.focus();return}
     if(v)this.applyView(v)
   }
-  ensureVisible(m,obj){
+  ensureVisible(m,obj,navigation=false){
     if(!obj)return;
     const ids=new Set([obj.id]);if(obj.anchor)ids.add(obj.anchor);
     for(const e of m.edges)if(ids.has(e.id)){ids.add(e.a);ids.add(e.b)}
@@ -872,19 +877,23 @@ class MapView extends ClipboardView {
       let p=parents.get(key);
       while(p&&!needed.has(p)){needed.add(p);p=parents.get(p)}
     }
-    let changed=false;
-    for(const n of m.nodes)if(n.fold&&needed.has(n.id)){n.fold=false;changed=true}
-    for(const g of m.frames||[])if(g.closed&&g.keys.some(k=>ids.has(k))){g.closed=false;changed=true}
-    if(changed)this.p.save()
+    const nodes=m.nodes.filter(n=>n.fold&&needed.has(n.id));
+    const groups=(m.frames||[]).filter(g=>g.closed&&g.keys.some(k=>ids.has(k)));
+    if(!nodes.length&&!groups.length)return;
+    if(navigation)this.remember();
+    for(const n of nodes)n.fold=false;
+    for(const g of groups)g.closed=false;
+    this.p.save();
+    if(navigation)new Notice(uiText('Für den Sprung aufgeklappt · Rückgängig mit ⌘ Z'),2600)
   }
   goToMap(m,key,options={}){
     if(!m||this.busy||this.editing)return;
     const existing=this.p.views().find(v=>v!==this&&v.mapId===m.id);
     if(existing&&this.mapId!==m.id){
-      if(!existing.clipAllowed())return;
+      if(!existing.clipAllowed()){new Notice(uiText('Beende zuerst die laufende Aktion im anderen Tab.'));return}
       this.app.workspace.revealLeaf(existing.leaf);
       existing.activateMap();
-      if(key||options.back)existing.goToMap(m,key,options);
+      if(key||options.back||options.note||options.frame||options.comment)existing.goToMap(m,key,options);
       else existing.focus();
       return
     }
@@ -895,7 +904,7 @@ class MapView extends ClipboardView {
     this.switchTo(m,true);
     if(options.back){this.spotlight=options.back.focus;this.applyView(options.back);return}
     const t=items(m).find(o=>o.id===key);
-    this.ensureVisible(m,t);
+    this.ensureVisible(m,t,true);
     this.sel=t?.id;
     if(options.note){this.activeNoteId=options.note;this.noteVisibility[t?.a?'edges':'notes']=true;this.panel='notes';this.noteSearch='';this.freeNoteKey=t?null:options.note}
     this.draw();
@@ -1117,7 +1126,7 @@ class MapView extends ClipboardView {
     this.sel=target?.id;
     const frame=m.frames?.find(g=>g.id===key);
     if(frame)this.activeFrame=frame.id;
-    if(target)this.ensureVisible(m,target);
+    if(target)this.ensureVisible(m,target,true);
     this.draw();
     const bounds=target?.a?this.shotBox([target.a,target.id,target.b]):this.shotBox([key]);
     if(bounds||shot.bounds)this.fit(bounds||shot.bounds);
@@ -1225,12 +1234,25 @@ class MapView extends ClipboardView {
       return
     }
     const change=(key,value)=>{
+      if(key==='mode'&&value===show.mode&&value!=='story')return;
       const old=show.slides[show.index],mode=key==='mode'?value:show.mode;
       const slides=['mode','order','folded','bundle','reverse'].includes(key)?this.slideList(mode,{...opts,[key]:value}):show.slides;
       if(!slides.length){new Notice(uiText('Keine sichtbaren Themen. Blende eingeklappte Äste ein.'));return}
-      opts[key]=value;show.mode=mode;show.slides=slides;
-      const target=slides===show.slides?show.index:mode==='story'?0:slides.findIndex(s=>s.question===old.question&&s.edge===old.edge&&s.keys[0]===old.keys[0]&&s.keys.length&&(!old.section||!s.section||s.section.key===old.section.key));
-      this.rebuildDeck(target<0?Math.min(show.index,slides.length-1):target);
+      // A reordered presentation follows its subject, even when chapter overviews
+      // disappear. Changing to a different authored path starts at its opening.
+      let target=show.index;
+      if(slides!==show.slides){
+        const topic=old.key||old.keys?.[0];
+        const same=s=>topic&&(s.key||s.keys?.[0])===topic;
+        target=mode==='story'&&key==='mode'?0:slides.findIndex(s=>old.id?s.id===old.id:
+          same(s)&&s.question===old.question&&s.edge===old.edge&&s.section?.key===old.section?.key);
+        if(target<0&&mode==='recall')target=slides.findIndex(s=>s.question&&s.source?.key===topic);
+        if(target<0)target=slides.findIndex(s=>same(s)&&s.question!==false);
+        if(target<0&&old.section)target=slides.findIndex(s=>s.key===old.section.key);
+        if(target<0)target=mode==='recall'?0:Math.min(show.index,slides.length-1)
+      }
+      opts[key]=value;show.mode=mode;show.slides=slides;show.index=target;
+      this.rebuildDeck(target);
       const oldTop=a.scrollTop;this.deckDrawer('settings');a.scrollTop=oldTop
     };
     const heading=t=>el(a,'div','decklabel',t);
@@ -1252,7 +1274,7 @@ class MapView extends ClipboardView {
       b.setAttribute('aria-pressed',String(mode===show.mode))
     }
     for(const path of this.m.stories||[]){
-      const option=btn(a,path.name,()=>{opts.storyId=path.id;change('mode','story')});
+      const option=btn(a,path.name,()=>{if(show.mode==='story'&&opts.storyId===path.id)return;opts.storyId=path.id;change('mode','story')});
       option.classList.add('kk-deckmode');
       option.setAttribute('aria-pressed',String(show.mode==='story'&&opts.storyId===path.id));
       option.disabled=!story.slides(this.m,path.id,title).length
@@ -1290,6 +1312,9 @@ class MapView extends ClipboardView {
   deckStep(show,shot){
     const {paper,screen,opts,mode,slides,index,top,bottom}=show;
     const map=mode==='map',recall=mode==='recall',wide=!recall&&screen.clientWidth-(show.drawer?316:0)>720;
+    const sameSlide=show.lastShot===shot&&show.lastDetail===!!show.detail;
+    const scroll=sameSlide?[paper.scrollTop,paper.scrollLeft]:null;
+    show.lastDetail=!!show.detail;
     paper.scrollTop=0;paper.scrollLeft=0;
     const layout=wide&&mode!=='story'?opts.layout:'full';
     this.deckSurface();screen.dataset.mode=mode;screen.dataset.layout=layout;
@@ -1454,6 +1479,7 @@ class MapView extends ClipboardView {
       const offset=active.getBoundingClientRect().bottom-paper.getBoundingClientRect().bottom+94;
       if(offset>0)paper.scrollTop=offset
     }
+    if(scroll){paper.scrollTop=scroll[0];paper.scrollLeft=scroll[1]}
     if(!carry)lesson.transition(this,show,previous,shot,scene);
     lesson.locator(this,show,previous,shot,scene);
     deckRelations.moveEnd(h,priorTitle,show);
@@ -1640,7 +1666,8 @@ class MapView extends ClipboardView {
     this.spotlight=null;this.panel=null;this.connect=this.binding=null;this.pickSource=false;this.hand=true;this.sel=null;
     this.draw();
     const pane=el(this.stage,'aside','modelpane'),head=el(pane,'div','labhead');
-    Object.assign(session,{pane,prior,snapshot:JSON.stringify(base),draft:structuredClone(base)});
+    Object.assign(session,{pane,prior,opened:JSON.stringify(base),draft:structuredClone(base)});
+    session.snapshot=session.opened;
     this.model=session;session.live=live;session.details=new Set();
     if(live){this.live=session;this.contentEl.classList.add('kk-livetext')}
     else this.contentEl.classList.add('kk-modeling');
@@ -1649,7 +1676,10 @@ class MapView extends ClipboardView {
     el(head,'strong',null,uiText('Texteditor'));
     const mode=btn(head,live?'Live':uiText('Entwurf'),()=>{
       if(session.saving||session.dirty||input.value!==session.text||session.arrange)return;
-      this.leaveModel(true,true);this.openModel(!live)
+      const prior=session.prior,opened=session.opened;
+      this.leaveModel(true,true);this.openModel(!live);
+      const next=this.model||this.live;
+      if(next&&next.opened===opened)next.prior=prior
     },live?uiText('Zur geschützten Vorschau wechseln'):uiText('Zum automatischen Speichern wechseln'));
     mode.classList.add('kk-livemode');mode.setAttribute('aria-pressed',String(live));
     session.mode=mode;
@@ -1827,6 +1857,7 @@ class MapView extends ClipboardView {
       else{
         const [z,x,y]=s.openCamera||[];
         if(this.z===z&&this.ox===x&&this.oy===y&&s.prior.map===this.m.id){
+          if(!this.activeFrame&&!this.sel&&!this.batch&&!this.spotlight&&JSON.stringify(this.m)===s.opened)return this.applyView(s.prior);
           this.z=s.prior.z;this.ox=s.prior.ox;this.oy=s.prior.oy
         }
         this.draw();this.focus()
@@ -1945,7 +1976,7 @@ class MapView extends ClipboardView {
   openThread(c,centerIt=false){
     const t=items(this.m).find(x=>x.id===c.anchor);
     const frame=this.m.frames?.find(x=>x.id===c.anchor);
-    if(t)this.ensureVisible(this.m,t);
+    if(t)this.ensureVisible(this.m,t,true);
     this.sel=t?.id;this.activeFrame=frame?.id;this.commentPoint=c.point;
     this.threadId=c.id;this.discussionTab='comments';this.onlyThreads=!!(t||frame||c.point);
     this.completed=!!c.done;this.openLab('discussion');
@@ -1956,12 +1987,17 @@ class MapView extends ClipboardView {
   openLab(section){
     if(this.model)return;
     if(this.busy||this.editing||this.tracking)return;
+    graphPanel.leave(this,section);
     if(section!=='discussion'){this.commentPoint=null;this.threadId=null;this.discussionTab=null}
     if(section==='ai'&&this.live)this.leaveModel(true,true);
     if(section!=='ai'&&this.panel==='ai')this.chat?.abort?.abort();
     this.stopPlacement();this.flushMapNotes();this.pickSource=false;this.binding=this.connect=null;
     if(Object.hasOwn(graphPanel.sections,section)){
       const state=graphPanel.state(this);
+      if(this.panel===section)return;
+      if(!Object.hasOwn(graphPanel.sections,this.panel)){
+        state.origin={...this.captureView(),hand:this.hand};state.committed=false
+      }
       state.highlight=state.reveal=null;state.panel=section;state.index=0;
       if(section==='paths'){state.fit=true;state.seed=null;state.before=this.captureView()}
       this.spotlight=null;this.hand=false
@@ -2056,15 +2092,16 @@ class MapView extends ClipboardView {
       for(const path of m.stories||[]){
         for(const stop of path.stops){
           const n=m.nodes.find(n=>n.id===stop.key);
-          if(!n)issues.push({name:path.name,detail:uiText('Thema fehlt')});
-          else if([stop.ask,stop.take].some(text=>text?.length>180))issues.push({name:path.name,detail:uiText('Langen Text für den Vortrag prüfen'),node:n})
+          if(!n)issues.push({name:path.name,path,detail:uiText('Thema fehlt')});
+          else if([stop.ask,stop.take].some(text=>text?.length>180))issues.push({name:path.name,path,detail:uiText('Langen Text für den Vortrag prüfen'),node:n})
         }
       }
-      heading(issues.length?issues.length+' Hinweise':uiText('Keine Auffälligkeiten gefunden'));
+      heading(issues.length?issues.length+' '+uiText('Hinweise'):uiText('Keine Auffälligkeiten gefunden'));
       help(uiText('Prüft Seiten, Bilder, Verweise, Kontrast, Beschriftungen und Bildausschnitte. Probiere den Ablauf zusätzlich im Präsentationsmodus aus.'));
       for(const issue of issues){
-        if(issue.node)row('locate',issue.name,()=>{
-          this.ensureVisible(m,issue.node);this.select(issue.node);
+        if(issue.path&&!this.preview&&!this.model)row('pencil',issue.name,()=>story.edit(this,issue.path,{el,btn,title,id,normQuery,Modal}),issue.detail+' · '+uiText('Vortragsweg bearbeiten'));
+        else if(issue.node)row('locate',issue.name,()=>{
+          this.ensureVisible(m,issue.node,true);this.select(issue.node);
           const box=issue.node.a&&this.shotBox([issue.node.a,issue.node.b,issue.node.id]);
           if(box)this.fit(box)
         },uiText(issue.detail));
@@ -2128,8 +2165,8 @@ class MapView extends ClipboardView {
           const q=field(uiText('Neuer Name'),g.name,line);q.focus();q.select();
           let done=false;
           const finish=save=>{if(done)return;done=true;
-            if(save&&q.value.trim()){this.remember();g.name=q.value.trim();this.save()}else q.remove()};
-          q.onkeydown=e=>{if(['Enter','Escape'].includes(e.key))finish(e.key==='Enter')};
+            if(save&&q.value.trim()&&q.value.trim()!==g.name){this.remember();g.name=q.value.trim();this.save()}else q.remove()};
+          q.onkeydown=e=>{e.stopPropagation();if(!e.isComposing&&['Enter','Escape'].includes(e.key)){e.preventDefault();finish(e.key==='Enter')}};
           q.onblur=()=>finish(true)
         });
         icon(line,g.area?'trash-2':'ungroup',g.area?uiText('Frame entfernen · Inhalt behalten'):uiText('Gruppe auflösen'),()=>this.breakGroup(g))
@@ -2609,8 +2646,12 @@ class MapView extends ClipboardView {
       scope.register([],'Escape',handle);
       for(const key of ['b','i','u','k','Enter'])scope.register(['Mod'],key,handle)
     }
+    this.registerDomEvent?.(c,'pointerdown',e=>{
+      if(!e.target.closest?.('.kk-objectname'))graphPanel.endPeek(this)
+    },true);
     // Handle editing shortcuts before the host's document-level focus commands.
     this.registerDomEvent?.(c.ownerDocument.defaultView,'keydown',e=>{
+      if(e.target?.nodeType&&c.contains(e.target)&&!this.side.contains(e.target))graphPanel.endPeek(this);
       if(e.key==='Escape'&&e.target?.nodeType&&c.contains(e.target)&&this.abortTool(e))return;
       if(e.key==='Backspace'||e.key==='Delete'||e.metaKey||e.ctrlKey){
         this.boardShortcut(e);
@@ -3674,9 +3715,10 @@ class MapView extends ClipboardView {
       empty.hidden=!(regular.hidden&&relations.hidden&&pinned.hidden);
       empty.textContent=!visibility.notes&&!visibility.pins&&!visibility.edges?uiText('Alle Bereiche sind eingeklappt. Wähle oben einen Bereich aus.'):
         q?(hits.notes+hits.pins+hits.edges+without?uiText('Treffer im eingeklappten Bereich.'):uiText('Keine passenden Einträge.')):
-        'Keine Einträge in der aktuellen Auswahl. Wähle einen Knoten oder Pfeil und drücke T für eine Note.';
+        uiText('Keine Einträge in der aktuellen Auswahl. Wähle einen Knoten oder Pfeil und drücke T für eine Note.');
     };
     input.oninput=filter;input.onkeydown=e=>{
+      if(e.isComposing)return;
       if(e.key==='Escape'){e.preventDefault();input.value='';filter();this.focus()}
       if(e.key==='Enter'){
         e.preventDefault();
@@ -4348,6 +4390,7 @@ class MapView extends ClipboardView {
       const boxes=selected.filter(o=>!o.a);
       const count=el(f,'span','batchcount',selected.length+uiText(' ausgewählt'));count.setAttribute('role','status');
       divide();
+      if(selected.length===2&&selected.every(o=>o.path))tool('route',uiText('Pfad-Explorer'),()=>this.openLab('paths'));
       colors('fill',uiText('Auswahl färben'),'paint-bucket');
       colors('fg',uiText('Textfarbe'),'baseline');
       const bold=selected.every(o=>styleFor(m,o).bold);
@@ -4657,10 +4700,12 @@ class MapView extends ClipboardView {
     if(changed)this.storageButton.textContent=label;
     this.storageButton.hidden=!visible;
     if(changed)strips.arrange(this.bar,this.contentEl.clientWidth);
-    this.storageButton.title=this.p.storageError||[...this.p.storage.warnings,...this.p.readWarnings.values()].join('\n')||uiText('Kartenspeicher')
+    this.storageButton.title=this.p.storageError||[...this.p.storage.warnings,...this.p.readWarnings.values()].join('\n')||uiText('Kartenspeicher');
+    this.storageButton.setAttribute('aria-label',warn?label+' · '+this.storageButton.title:label)
   }
   draw(){
     if(this.model){this.paint();return}
+    graphPanel.endPeek(this,false);
     if(this.panel!=='discussion')this.commentPoint=null;
     if(this.activeFrame&&!this.m.frames?.some(g=>g.id===this.activeFrame))this.activeFrame=null;
     if(this.spotlight&&!this.m.nodes.some(n=>n.id===this.spotlight.key))this.spotlight=null;

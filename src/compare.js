@@ -1,8 +1,8 @@
 'use strict';
-const {uiText}=require('./locale');
+const {uiText,dateLocale}=require('./locale');
 // Read-only comparison. Match persistent IDs, never titles or array positions.
 const groups={stories:'Vortragsweg',comments:'Kommentar',reminders:'Erinnerung',nodes:'Knoten',edges:'Verbindung',pins:'Haftnotiz',notes:'Note',frames:'Frame',shots:'Ansicht'};
-const fields={stops:'Themen',deckDefinition:'Definition',replies:'Antworten',author:'Name',done:'Erledigt',due:'Fällig',name:'Name',alias:'Titel',label:'Beschriftung',body:'Text',text:'Text',title:'Titel',path:'Seite',image:'Bild',
+const fields={outlineOrder:'Reihenfolge',stops:'Themen',deckDefinition:'Definition',replies:'Antworten',author:'Name',done:'Erledigt',due:'Fällig',name:'Name',alias:'Titel',label:'Beschriftung',body:'Text',text:'Text',title:'Titel',path:'Seite',image:'Bild',
   style:'Stil',theme:'Design',parent:'Übergeordnet',tree:'Hierarchie',area:'Fläche',bounds:'Ausschnitt',keys:'Auswahl',
   anchor:'Anker',a:'Quelle',b:'Ziel',fold:'Eingeklappt',closed:'Eingeklappt',linkedMap:'Kartenverweis',at:'Textposition',
   c1:'Kurve',c2:'Kurve',startPort:'Startpunkt',endPort:'Endpunkt',autoLayout:'Automatisch anordnen',side:'Seite',
@@ -17,8 +17,8 @@ function differences(a,b,{title,noteText,styleFor}){
       const arrow=({both:' ↔ ',start:' ← ',none:' — ',end:' → '})[styleFor(m,e).ends];
       names.set(e.id,(names.get(e.a)||'…')+(arrow||' → ')+(names.get(e.b)||'…'))
     }
-    for(const k of ['pins','frames','shots','notes','stories'])for(const o of m[k]||[])
-      names.set(o.id,o.name||o.text||o.title||names.get(o.anchor)||uiText(groups[k]));
+    for(const k of ['pins','frames','shots','notes','stories','comments','reminders'])for(const o of m[k]||[])
+      names.set(o.id,o.name||o.title||names.get(o.anchor)||o.text||uiText(groups[k]));
     return names
   };
   const left=names(a),right=names(b);
@@ -26,10 +26,11 @@ function differences(a,b,{title,noteText,styleFor}){
     const v=o[k];
     if(k==='position')return [o.x,o.y].map(n=>Number.isFinite(n)?Math.round(n*100)/100:'–').join(', ');
     if(v==null||v==='')return '–';
-    if(k==='due'||k==='at'&&typeof v==='number'&&v>1000000)return new Date(v).toLocaleString('de-DE');
+    if(k==='due'||k==='at'&&typeof v==='number'&&v>1000000)return new Date(v).toLocaleString(dateLocale());
+    if(k==='outlineOrder'&&Number.isInteger(v))return String(v+1);
     if(k==='replies')return v.map(r=>r.author+' · '+r.text).join('\n')||'–';
     if(k==='body')return noteText(v,true);
-    if(k==='ends')return ({both:'↔ Beide',start:'← Anfang',end:'→ Ende',none:'— Ohne Spitze'})[v]||v;
+    if(k==='ends')return uiText(({both:'↔ Beide',start:'← Anfang',end:'→ Ende',none:'— Ohne Spitze'})[v])||v;
     if(k==='dash')return ({solid:uiText('Durchgezogen'),dash:uiText('Gestrichelt'),dot:uiText('Gepunktet')})[v]||v;
     if(k==='startPort'||k==='endPort'){
       const side=({left:uiText('Links'),right:uiText('Rechts'),top:uiText('Oben'),bottom:uiText('Unten')})[v.side];
@@ -37,7 +38,7 @@ function differences(a,b,{title,noteText,styleFor}){
     }
     if(k==='stops')return v.map(s=>[s.ask,map.get(s.key)||'…',s.take].filter(Boolean).join(' · ')).join('\n');
     if(k==='keys')return v.map(id=>map.get(id)||'…').join(', ');
-    if(['parent','anchor','a','b'].includes(k))return map.get(v)||'unbekannt';
+    if(['parent','anchor','a','b'].includes(k))return map.get(v)||uiText('unbekannt');
     if(typeof v==='boolean')return v?uiText('Ja'):uiText('Nein');
     if(typeof v==='object')return JSON.stringify(v);
     return String(v)
@@ -47,7 +48,7 @@ function differences(a,b,{title,noteText,styleFor}){
     const changes=[];
     if(!l||!r){
       const o=l||r,caption=o.label||o.text||o.title||(o.body&&noteText(o.body))||o.name||left.get(id)||right.get(id)||uiText('Vorhanden');
-      changes.push([l?'Nur links':'Nur rechts',l?caption:'–',r?caption:'–'])
+      changes.push([uiText(l?'Nur links':'Nur rechts'),l?caption:'–',r?caption:'–'])
     }else{
       const changed=[...unique(Object.keys(l),Object.keys(r))].filter(k=>!(type==='map'&&Object.hasOwn(groups,k))&&!equal(l[k],r[k]));
       const keys=new Set(changed.map(k=>k==='x'||k==='y'?'position':k));
@@ -59,10 +60,18 @@ function differences(a,b,{title,noteText,styleFor}){
             const label=({bg:uiText('Fläche'),fg:uiText('Schriftfarbe'),border:uiText('Linie'),dash:uiText('Strich'),ends:uiText('Pfeilrichtung'),width:uiText('Breite'),size:uiText('Schriftgröße'),span:uiText('Breite'),bold:uiText('Fett'),italic:uiText('Kursiv'),align:uiText('Ausrichtung')})[prop]||prop;
             changes.push([label,describe(l.style,prop,left),describe(r.style,prop,right)])
           }
-        }else changes.push([k==='position'?'Position':k==='at'&&type==='comments'?'Zeitpunkt':uiText(fields[k])||k,x===y?'Abweichend · '+x:x,y])
+        }else changes.push([k==='position'?'Position':k==='at'&&type==='comments'?uiText('Zeitpunkt'):uiText(fields[k])||k,x===y?uiText('Abweichend')+' · '+x:x,y])
       }
     }
-    if(changes.length)rows.push({id:type==='notes'?(r||l).anchor:id,type,name,changes})
+    if(changes.length){
+      let mark=id;
+      if(type==='reminders')mark=(r||l).anchor;
+      if(['notes','comments','reminders'].includes(type)){
+        const resolve=m=>[...m.comments||[],...m.notes||[]].find(o=>o.id===mark)?.anchor;
+        mark=resolve(b)||resolve(a)
+      }
+      rows.push({id:mark,type,name,changes})
+    }
   }
   compare('map',a.id,a,b);
   for(const k of Object.keys(groups)){
@@ -70,8 +79,8 @@ function differences(a,b,{title,noteText,styleFor}){
     const l=index(a),r=index(b);
     for(const id of unique(l.keys(),r.keys()))compare(k,id,l.get(id),r.get(id));
     const common=[...l.keys()].filter(id=>r.has(id));
-    if(!equal(common,[...r.keys()].filter(id=>l.has(id))))rows.push({type:k,name:uiText(groups[k])+' · Reihenfolge',
-      changes:[['Reihenfolge',common.map(id=>left.get(id)).join(', '),[...r.keys()].filter(id=>l.has(id)).map(id=>right.get(id)).join(', ')]]})
+    if(!equal(common,[...r.keys()].filter(id=>l.has(id))))rows.push({type:k,name:uiText(groups[k])+' · '+uiText('Reihenfolge'),
+      changes:[[uiText('Reihenfolge'),common.map(id=>left.get(id)).join(', '),[...r.keys()].filter(id=>l.has(id)).map(id=>right.get(id)).join(', ')]]})
   }
   return rows
 }
@@ -120,11 +129,32 @@ function show(app,left,right,labels,api,action){
     for(const r of shapes)draw(r.id,'rect',{x:r.x,y:r.y,width:r.w,height:r.h,rx:9,class:r.frame?'kk-footprint':r.pin?'kk-paperpin':'kk-block'})
   }
   el(root,'small','comparehint',rows.length?uiText('Abweichungen sind farbig markiert. Bewege den Zeiger über einen Eintrag, um ihn zu finden.'):uiText('Beide Karten haben denselben Inhalt.'));
+  let shown=rows,offset=0,counter;
+  if(rows.length>8){
+    const search=el(root,'input','comparesearch');
+    search.type='search';search.placeholder=uiText('Unterschiede durchsuchen …');
+    search.setAttribute('aria-label',search.placeholder);
+    counter=el(root,'small','comparehint');
+    counter.setAttribute('role','status');
+    const index=rows.map(row=>[row.name,...row.changes.flat()].join(' ').toLowerCase());
+    search.oninput=()=>{
+      const q=search.value.toLowerCase().trim();
+      shown=q?rows.filter((_,i)=>index[i].includes(q)):rows;
+      offset=0;list.replaceChildren();list.scrollTop=0;
+      for(const group of figures.values())for(const shape of group)shape.classList.remove('kk-traced');
+      render()
+    };
+    search.onkeydown=e=>{
+      if(e.isComposing)return;
+      if(e.key==='Escape'&&search.value){e.preventDefault();e.stopPropagation();search.value='';search.oninput()}
+      else if(e.key==='Enter'){e.preventDefault();e.stopPropagation();list.firstChild?.focus()}
+    }
+  }
   const list=el(root,'div','comparelist');
-  let offset=0;
   const more=btn(root,uiText('Weitere Unterschiede'),render);
   function render(){
-    for(const row of rows.slice(offset,offset+50)){
+    if(counter)counter.textContent=shown.length?shown.length+' / '+rows.length:uiText('Keine Treffer');
+    for(const row of shown.slice(offset,offset+50)){
       const item=el(list,'div','comparediff');item.tabIndex=0;
       el(item,'strong',null,row.name);
       const mark=flag=>{for(const shape of figures.get(row.id)||[])shape.classList.toggle('kk-traced',flag)};
@@ -141,7 +171,7 @@ function show(app,left,right,labels,api,action){
         }
       }
     }
-    offset+=50;more.hidden=offset>=rows.length
+    offset+=50;more.hidden=offset>=shown.length
   }
   render();
   if(action){

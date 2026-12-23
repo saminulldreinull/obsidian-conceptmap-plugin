@@ -49,11 +49,12 @@ function remind(v,anchor,api,existing){
   const input=el(label,'input','when');input.type='datetime-local';
   const date=new Date(existing?.due||Date.now()+3600000);
   input.value=new Date(+date-date.getTimezoneOffset()*60000).toISOString().slice(0,16);
-  const info=el(root,'p',null,'Für Hinweise bei geschlossenem Obsidian die Kalenderdatei in einen synchronisierten Kalender importieren und den Alarm prüfen. Die Datei enthält nur einen neutralen Titel.');
+  const info=el(root,'p',null,uiText('Für Hinweise bei geschlossenem Obsidian die Kalenderdatei importieren und den Alarm prüfen. Die Datei enthält nur einen neutralen Titel.'));
+  info.setAttribute('role','status');
   const save=ics=>{
     const time=new Date(input.value).getTime();
-    if(!(time>Date.now())){info.textContent=uiText('Wähle einen Zeitpunkt in der Zukunft.');return}
-    if(v.m!==m||v.model||![...m.notes||[],...m.comments||[]].some(n=>n.id===anchor)){
+    if(!(time>Date.now())){info.textContent=uiText('Wähle einen Zeitpunkt in der Zukunft.');input.focus();return}
+    if(v.m!==m||v.model||existing&&!m.reminders?.includes(existing)||![...m.notes||[],...m.comments||[]].some(n=>n.id===anchor)){
       info.textContent=uiText('Bitte zuerst die Note speichern oder das Objekt erneut öffnen.');return
     }
     v.remember();
@@ -113,10 +114,11 @@ function render(v,body,api){
     const now=Date.now();
     const dueList=v.p.data.maps.flatMap(map=>(map.reminders||[]).filter(r=>!r.done).map(r=>({map,r}))).sort((a,b)=>a.r.due-b.r.due);
     el(body,'strong','labsub',uiText('Erinnerungen · alle Karten (')+dueList.length+')');
+    if(!dueList.length)el(body,'p','labhelp',uiText('Über die Glocke an einer Note oder einem Kommentar legst du eine Erinnerung an.'));
     const future=dueList.filter(({r})=>r.due>now);
     if(future.length){
       btn(body,uiText('Künftige Erinnerungen als .ics'),()=>send(v,future.map(({r})=>r),api));
-      el(body,'p','labhelp','Einmaliger Kalenderexport. Geänderte oder erledigte Termine im Kalender separat aktualisieren.')
+      el(body,'p','labhelp',uiText('Einmaliger Kalenderexport. Geänderte oder erledigte Termine im Kalender separat aktualisieren.'))
     }
     const N=body.ownerDocument.defaultView.Notification;
     if(N){
@@ -157,9 +159,23 @@ function render(v,body,api){
   const text=el(box,'textarea','commenttext');text.placeholder=uiText('Kommentar schreiben …');text.maxLength=4000;
   text.setAttribute('aria-label',uiText('Kommentar schreiben'));text.value=drafts.get(key)||'';
   text.oninput=()=>text.value?drafts.set(key,text.value):drafts.delete(key);
+  const feedback=el(box,'small','validation');
+  feedback.setAttribute('role','status');feedback.hidden=true;
+  const need=field=>{
+    feedback.textContent=field===author?uiText('Bitte deinen Anzeigenamen eingeben.'):uiText('Bitte einen Kommentar eingeben.');
+    feedback.hidden=false;field.setAttribute('aria-invalid','true');field.focus();
+    field.addEventListener('input',()=>{field.removeAttribute('aria-invalid');feedback.hidden=true},{once:true})
+  };
+  let returnTo=text;
+  const requestName=field=>{returnTo=field;need(author)};
+  author.onkeydown=e=>{
+    if(e.isComposing)return;
+    if(e.key==='Enter'){e.preventDefault();e.stopPropagation();if(author.value.trim()){returnTo.focus();returnTo=text}else need(author)}
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();v.focus()}
+  };
   const submit=()=>{
-    if(!author.value.trim()){author.focus();return}
-    if(!text.value.trim()){text.focus();return}
+    if(!author.value.trim()){requestName(text);return}
+    if(!text.value.trim()){need(text);return}
     if(m!==v.m||!box.isConnected)return;
     const c=add(v,id,author.value,text.value,selected?.id,point);
     drafts.delete(key);v.completed=false;v.threadId=c.id;v.save();
@@ -185,15 +201,31 @@ function render(v,body,api){
     el(card,'strong',null,(c.guest?uiText('Gast · '):'')+c.author);
     el(card,'small',null,fmt(c.at)+' · '+(c.anchor&&!target?uiText('Objekt entfernt'):c.point?uiText('Position auf der Karte'):name(target)));
     el(card,'div','commentbody',c.text);
-    const actions=threads.renderThread(v,card,c,api,fmt,author);
+    const actions=threads.renderThread(v,card,c,api,fmt,author,requestName);
     if(target||c.point)icon(actions,'locate',uiText('Auf Karte zeigen'),()=>v.openThread(c,true));
     icon(actions,'bell',uiText('Erinnerung setzen'),()=>remind(v,c.id,api));
     icon(actions,c.done?'rotate-ccw':'check',c.done?uiText('Wieder öffnen'):uiText('Kommentar erledigen'),()=>{v.remember();c.done=!c.done;v.save()});
-    icon(actions,'trash-2',c.replies?.length?uiText('Verlauf löschen'):uiText('Kommentar löschen'),()=>{
-      if(c.replies?.length&&!card.ownerDocument.defaultView.confirm(uiText('Kommentar mit ')+threads.count(c)+' löschen?'))return;
+    const remove=()=>{
       if(!card.isConnected||m!==v.m||!m.comments.includes(c))return;
-      v.remember();m.comments=all.filter(n=>n!==c);
-      if(m.reminders)m.reminders=m.reminders.filter(n=>n.anchor!==c.id);v.save()
+      v.remember();m.comments=m.comments.filter(n=>n!==c);
+      if(m.reminders)m.reminders=m.reminders.filter(n=>n.anchor!==c.id);
+      v.save()
+    };
+    const trash=icon(actions,'trash-2',c.replies?.length?uiText('Verlauf löschen'):uiText('Kommentar löschen'),()=>{
+      const count=m.reminders?.filter(r=>r.anchor===c.id&&!r.done).length||0;
+      const draft=drafts.has(JSON.stringify([m.id,c.id,'reply']));
+      if(!c.replies?.length&&!count&&!draft){remove();return}
+      const prior=card.querySelector('.kk-confirmbar');
+      if(prior){prior.remove();return}
+      const box=el(card,'div','confirmbar');
+      box.setAttribute('role','group');
+      const detail=[uiText('Verlauf löschen?'),c.replies?.length&&threads.count(c),draft&&uiText('Entwurf'),count&&uiText('Erinnerungen')+' ('+count+')'].filter(Boolean).join(' · ');
+      el(box,'span',null,detail);
+      const cancel=()=>{box.remove();trash.focus()};
+      const back=btn(box,uiText('Abbrechen'),cancel);
+      btn(box,uiText('Löschen'),remove);
+      box.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();cancel()}};
+      back.focus()
     })
   }
 }

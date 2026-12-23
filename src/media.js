@@ -31,14 +31,14 @@ async function identical(rows,vault,active){
 }
 function show(v,{mediaPath,title,el,body,row,help,btn}){
   const rows=usage(v,mediaPath),bar=el(body,'div','labribbon'),list=el(body,'div');
-  help('Grundlage sind Karten, Versionsstände und von Obsidian erkannte Links. Weitere Verweise können bestehen. Diese Übersicht löscht keine Dateien.');
+  help(uiText('Grundlage sind Karten, Versionsstände und von Obsidian erkannte Links. Weitere Verweise können bestehen. Diese Übersicht löscht keine Dateien.'));
   let run=0;
   function draw(rows,info){
     list.replaceChildren();el(list,'p','labhelp',info);
     let offset=0;
     function page(){
       for(const {file,nodes,refs,history} of rows.slice(offset,offset+40)){
-        const line=row('image',file.name,()=>v.app.workspace.getLeaf('tab').openFile(file),file.path+' · '+Math.ceil(file.stat.size/1024)+' KB · '+refs+' verlinkende Dateien'+(history?' · Version':''),list);
+        const line=row('image',file.name,()=>v.app.workspace.getLeaf('tab').openFile(file),file.path+' · '+Math.ceil(file.stat.size/1024)+' KB · '+refs+uiText(' verlinkende Dateien')+(history?' · Version':''),list);
         const pic=el(line,'img','mediathumb');pic.loading='lazy';pic.alt='';pic.src=v.app.vault.getResourcePath(file);
         for(const {map,n} of nodes)row('locate',title(n),()=>v.goToMap(map,n.id),map.name,list)
       }
@@ -47,13 +47,13 @@ function show(v,{mediaPath,title,el,body,row,help,btn}){
     }
     page()
   }
-  const all=()=>{run++;draw(rows,rows.length+' Bilder im Vault')};
+  const all=()=>{run++;draw(rows,rows.length+' '+uiText('Bilder im Vault'))};
   btn(bar,uiText('Alle'),all);
   btn(bar,uiText('Ohne Verweis'),()=>{run++;draw(rows.filter(r=>!r.nodes.length&&!r.refs&&!r.history),uiText('Kein bekannter Verweis'))});
   btn(bar,uiText('Identische Bilder'),async()=>{
     const token=++run;list.textContent=uiText('Vergleiche Bilddateien lokal …');
     const result=await identical(rows,v.app.vault,()=>token===run&&list.isConnected);
-    if(result&&token===run)draw(result.groups.flat(),result.groups.length+' Gruppen gleicher Dateien · '+result.skipped+' übersprungen (über 32 MB oder nicht lesbar)')
+    if(result&&token===run)draw(result.groups.flat(),result.groups.length+uiText(' Gruppen gleicher Dateien · ')+result.skipped+uiText(' übersprungen (über 32 MB oder nicht lesbar)'))
   });
   all()
 }

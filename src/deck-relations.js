@@ -50,6 +50,7 @@ function relations(view,show,shot){
 function render(view,show,shot,scene,{el,btn,title,styleFor}){
  const {screen,mode}=show,world=view.world;
  show.activeEdge=show.relationToggle=show.relationMove=null;
+ show.activeSentence='';
  screen.classList.remove('kk-detail');
  screen.querySelector('.kk-maprelation')?.remove();
  const keys=new Set(shot.keys);
@@ -110,7 +111,7 @@ function render(view,show,shot,scene,{el,btn,title,styleFor}){
   rail.setAttribute('aria-hidden','true');
   endpoint(b);
   if(counter)counter.textContent=(i+1)+' / '+links.length;
-  live.textContent=accessible;
+  live.textContent=show.activeSentence=accessible;
   if(map)line.setAttribute('aria-label',accessible);
   else{
    const hint=t(show.detail?'Zurück zur Folie':'Beziehung vergrößern');

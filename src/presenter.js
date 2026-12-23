@@ -1,6 +1,7 @@
 'use strict';
 const {uiText}=require('./locale');
 const tools=require('./deck-tools');
+const lesson=require('./lesson');
 const type='konzeptkarten-presenter';
 function register(plugin,ItemView,ui){
   class Speaker extends ItemView{
@@ -22,10 +23,17 @@ function register(plugin,ItemView,ui){
       };
       tick();this.registerInterval(root.ownerDocument.defaultView.setInterval(tick,1000));
       btn(bar,uiText('Zeit zurücksetzen'),()=>{show.started=Date.now();tick()});
-      const step=el(root,'small'),title=el(root,'h2'),notes=el(root,'div','speakertext');
+      const step=el(root,'small'),title=el(root,'h2'),cue=el(root,'div','livecue'),notes=el(root,'div','speakertext');
+      cue.setAttribute('aria-label',uiText('Im Vortrag sichtbar'));
+      step.setAttribute('role','status');
       el(root,'small',null,uiText('Als Nächstes'));
       const next=el(root,'h3'),nav=el(root,'div','speakerbar');
-      const go=d=>{if(v.playback===show){if(v.deckGo)v.deckGo(d);else v.playShot(show.index+d)}};
+      const run=fn=>{
+        if(v.playback!==show||show.speaker!==this)return;
+        fn();
+        if(root.isConnected)root.focus({preventScroll:true})
+      };
+      const go=d=>run(()=>{if(v.deckGo)v.deckGo(d);else v.playShot(show.index+d)});
       const back=btn(nav,uiText('← Zurück'),()=>go(-1)),forward=btn(nav,uiText('Weiter →'),()=>go(1));
       btn(nav,uiText('Beenden'),()=>{if(v.playback===show)v.stopTour()});
       let select,editor,comments,lastKey;
@@ -33,14 +41,20 @@ function register(plugin,ItemView,ui){
         const privateTools=el(root,'div','speakerbar');
         select=el(privateTools,'select');select.setAttribute('aria-label',uiText('Gliederung'));
         for(const [i,s] of show.slides.entries())el(select,'option',null,(i+1)+' · '+s.name).value=i;
-        select.onchange=()=>v.playShot(+select.value);
+        select.onchange=()=>run(()=>v.playShot(+select.value));
         if(show.mode!=='recall'){
           for(const [label,kind] of [['Zwischenübersicht','review'],['Beziehung aufbauen','build'],['Definition','definition']]){
             if(kind==='review'&&show.mode==='map')continue;
-            btn(privateTools,uiText(label),()=>v.lesson(kind)).dataset.regie=kind
+            const b=btn(privateTools,uiText(label),()=>run(()=>v.lesson(kind)));
+            b.dataset.regie=kind;
+            b.title+=' · '+({review:'M',build:'E',definition:'D'})[kind]
           }
-          btn(privateTools,uiText('Nächste Beziehung'),()=>{if(!show.interlude)show.relationMove?.(1)}).dataset.regie='next';
-          btn(privateTools,uiText('Zurück zur Folie'),()=>{if(show.interlude||show.detail)v.deckEscape()}).dataset.regie='back'
+          for(const [delta,key,label] of [[-1,'prev','Vorherige Beziehung'],[1,'next','Nächste Beziehung']]){
+            const b=btn(privateTools,uiText(label),()=>run(()=>show.relationMove?.(delta)));
+            b.dataset.regie=key;b.title+=' · '+(delta<0?'[':']')
+          }
+          btn(privateTools,uiText('Beziehung vergrößern'),()=>run(()=>show.relationToggle?.())).dataset.regie='detail';
+          btn(privateTools,uiText('Zurück zur Folie'),()=>run(()=>v.deckEscape())).dataset.regie='back'
         }
         if(!v.preview&&!v.model){
           el(root,'small',null,uiText('Kommentare'));
@@ -55,24 +69,39 @@ function register(plugin,ItemView,ui){
       }
       root.tabIndex=0;
       root.onkeydown=e=>{
-        if(e.target.closest('input,textarea,select')||e.isComposing)return;
-        if(e.key==='ArrowRight'||e.key==='ArrowLeft'||e.key===' '&&e.target===root){
-          e.preventDefault();e.stopPropagation();go(e.key==='ArrowLeft'?-1:1)
+        if(e.target.closest('input,textarea,select')||e.isComposing||e.metaKey||e.ctrlKey||e.altKey)return;
+        const key=e.key.toLowerCase(),shortcut={e:'build',m:'review',d:'definition',r:show.detail?'back':'detail','[':'prev',']':'next',escape:'back'}[key];
+        const control=shortcut&&root.querySelector('[data-regie="'+shortcut+'"]');
+        if(control&&!control.hidden&&!control.disabled){
+          e.preventDefault();e.stopPropagation();if(!e.repeat)control.click()
+        }else if(key==='c'&&this.focusComment){
+          e.preventDefault();e.stopPropagation();this.focusComment()
+        }else if(['arrowright','arrowleft','pagedown','pageup'].includes(key)||key===' '&&e.target===root){
+          e.preventDefault();e.stopPropagation();go(['arrowleft','pageup'].includes(key)?-1:1)
         }
       };
       this.update=()=>{
         const {slides,index}=show,shot=slides[index],keys=new Set([...shot.keys,shot.topic?.edge,shot.edge].filter(Boolean));
         if(show.activeEdge)keys.add(show.activeEdge.id);
-        for(const [kind,enabled] of [['build',!show.buildButton?.disabled],['definition',!!shot.keys.length],
-          ['next',!!show.relationMove&&!show.interlude],['back',!!show.interlude||!!show.detail]]){
-          const button=root.querySelector('[data-regie="'+kind+'"]');
-          if(button)button.disabled=!enabled
+        const pause=show.interlude;
+        if(pause?.key)keys.add(pause.key);
+        if(show.screen){
+          for(const [kind,visible] of [['build',!!show.buildButton&&!show.buildButton.disabled],['definition',!!lesson.topic(v,shot)],
+            ['review',lesson.canReview(show)],['detail',!!show.relationToggle&&!show.detail],
+            ['next',!!show.relationMove],['prev',!!show.relationMove],['back',!!pause||!!show.detail]]){
+            const button=root.querySelector('[data-regie="'+kind+'"]');
+            if(button)button.hidden=!visible||!!pause&&kind!=='back'
+          }
+          cue.textContent=pause?.kind==='definition'?pause.root.querySelector('h2')?.textContent:
+            pause?.kind==='review'?pause.root.querySelector('h2')?.textContent:
+            pause?.sentence||show.activeSentence||'';
+          cue.hidden=!cue.textContent
         }
         step.textContent=uiText('Schritt ')+(index+1)+uiText(' von ')+slides.length+
-          (show.interlude?' · '+show.interlude.root.querySelector('.kk-chaptertag').textContent:'');
+          (pause?' · '+pause.root.querySelector('.kk-chaptertag').textContent+(pause.kind==='build'?' · '+(pause.stage+1)+' / 4':''):'');
         if(select)select.value=String(index);
         if(editor){
-          const key=[index,show.activeEdge?.id,show.detail].join('/');
+          const key=JSON.stringify([index,show.activeEdge?.id,show.detail,pause?.kind,pause?.key]);
           if(lastKey!==key){
             lastKey=key;
             editor.replaceChildren();
@@ -83,9 +112,13 @@ function register(plugin,ItemView,ui){
             el(comments,'p',null,c.author+' · '+c.text)
           }
         }
-        title.textContent=shot.name;next.textContent=slides[index+1]?.name||uiText('Ende');
-        notes.textContent=(v.m.notes||[]).filter(n=>keys.has(n.anchor)).map(n=>noteText(n.body)).join('\n\n')||uiText('Keine Sprechernotizen für diesen Schritt.');
-        notes.scrollTop=0;back.disabled=!index&&!show.interlude;forward.disabled=index===slides.length-1&&!show.interlude
+        title.textContent=shot.name;
+        next.textContent=pause&&!pause.advance?(pause.steps?.[pause.stage+1]||uiText('Zurück zur Folie')):
+          slides[index+1]?.name||uiText('Ende');
+        const copy=(v.m.notes||[]).filter(n=>keys.has(n.anchor)).map(n=>noteText(n.body)).join('\n\n')||uiText('Keine Sprechernotizen für diesen Schritt.');
+        if(notes.textContent!==copy){notes.textContent=copy;notes.scrollTop=0}
+        back.disabled=pause?.kind==='build'?pause.stage===0:!index&&!pause;
+        forward.disabled=index===slides.length-1&&!pause
       };
       this.update();root.focus()
     }

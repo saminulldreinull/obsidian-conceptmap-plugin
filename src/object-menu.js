@@ -25,8 +25,10 @@ module.exports=function objectMenu(v,event,obj,Menu){
     }
   }else{
     const group=v.frameOfSelection();
+    if(keys.size===2&&map.nodes.filter(n=>keys.has(n.id)).length===2)
+      add('route','Pfad-Explorer',()=>v.openLab('paths'));
     if(group)add('ungroup','Gruppe auflösen',()=>v.breakGroup(group));
-    else add('group','Gruppieren · ⌘ G',()=>v.makeGroup());
+    else if(v.frameMembers().length>=2)add('group','Gruppieren · ⌘ G',()=>v.makeGroup());
     add('scan','Auswahl einpassen',()=>v.fit(v.groupBox))
   }
   line();

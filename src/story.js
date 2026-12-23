@@ -47,10 +47,10 @@ function panel(v,ui){
  const {body,heading,row,icon,confirm,el}=ui,m=v.m;
  heading(t('Vortragswege'));
  const editable=!v.preview&&!v.model;
+ const keys=new Set(m.nodes.map(n=>n.id));
  if(editable)row('plus',t('Neuer Vortragsweg'),()=>edit(v,null,ui),t('Themen, Leitfragen und Kernaussagen'));
  for(const path of m.stories||[]){
   const ribbon=el(body,'div','labribbon');
-  const keys=new Set(m.nodes.map(n=>n.id));
   const missing=path.stops.filter(s=>!keys.has(s.key)).length;
   const start=row('play',path.name,()=>v.startTour(0,'story',null,path.id),
    missing?missing+' '+t('fehlende Themen werden übersprungen'):path.stops.length+' '+t('Themen'),ribbon);
@@ -67,7 +67,13 @@ function edit(v,path,{Modal,id,el,btn,title,normQuery}){
  const m=v.m,modal=new Modal(v.app);
  const stops=structuredClone(path?.stops||[]),nodes=new Map(m.nodes.map(n=>[n.id,n]));
  const defs=new Map();
+ const catalog=m.nodes.map(n=>({key:n.id,label:title(n),query:normQuery(title(n))}));
+ const history=[];
  let selected=0;
+ function snapshot(){
+  history.push({stops:stops.slice(),selected,first:stops[0],chapter:stops[selected]?.chapter});
+  if(history.length>50)history.shift()
+ }
  modal.onOpen=()=>{
   modal.setTitle(t('Vortragsweg'));
   modal.modalEl?.classList.add('kk-storymodal');
@@ -83,10 +89,23 @@ function edit(v,path,{Modal,id,el,btn,title,normQuery}){
   const list=el(left,'div','storylist');
   const footer=el(root,'div','storyfooter');
   const status=el(footer,'small');status.setAttribute('role','status');
+  const undo=btn(footer,t('Rückgängig'),()=>{
+   const state=history.pop();if(!state)return;
+   const first=stops[0];
+   stops.splice(0,stops.length,...state.stops);selected=state.selected;
+   if(stops[selected])stops[selected].chapter=state.chapter;
+   if(first&&first!==state.first&&(first.ask||first.take))first.chapter=true;
+   draw();
+   if(undo.disabled)search.focus()
+  },t('Letzte Änderung der Reihenfolge oder Kapitel rückgängig machen'));
   const save=play=>{
-   if(v.m!==m||v.preview||v.model||path&&!m.stories?.includes(path))return;
-   if(!name.value.trim()){name.focus();return}
-   if(!stops.length){search.focus();return}
+   if(v.m!==m||v.preview||v.model||path&&!m.stories?.includes(path)){
+    status.textContent=t('Karte geändert. Vortragsweg erneut öffnen.');return
+   }
+   if(!name.value.trim()){status.textContent=t('Gib dem Vortrag einen Namen.');name.focus();return}
+   if(!stops.length||play&&!stops.some(s=>nodes.has(s.key))){
+    status.textContent=t('Füge ein verfügbares Thema hinzu.');search.focus();return
+   }
    const item={id:path?.id||id(),name:name.value.trim(),stops};
    v.remember();
    if(path)m.stories[m.stories.indexOf(path)]=item;else (m.stories??=[]).push(item);
@@ -101,49 +120,66 @@ function edit(v,path,{Modal,id,el,btn,title,normQuery}){
   btn(footer,t('Speichern und starten'),()=>save(true)).classList.add('mod-cta');
   function filter(){
    const q=normQuery(search.value);
-   matches.replaceChildren();
-   for(const n of m.nodes){
-    if(q&&!normQuery(title(n)).includes(q))continue;
-    const b=btn(matches,'＋  '+title(n),()=>{
-     stops.push({key:n.id,id:id(),chapter:!stops.length});
-     selected=stops.length-1;search.value='';filter();draw();search.focus()
-    },title(n));
+   const fragment=matches.ownerDocument.createDocumentFragment();
+   for(const n of catalog){
+    if(q&&!n.query.includes(q))continue;
+    const b=btn(fragment,'＋  '+n.label,()=>{
+     snapshot();stops.push({key:n.key,id:id(),chapter:!stops.length});
+     selected=stops.length-1;
+     if(search.value){search.value='';filter()}
+     draw();search.focus({preventScroll:true})
+    },n.label);
     b.classList.add('kk-addstop')
    }
+   matches.replaceChildren(fragment);matches.scrollTop=0;
    if(!matches.children.length)el(matches,'small',null,t('Keine Treffer'))
   }
   search.oninput=filter;
   search.onkeydown=e=>{
    if(e.key==='Enter'&&!e.isComposing){e.preventDefault();matches.querySelector('button')?.click()}
   };
-  function draw(){
-   status.textContent=stops.length+' '+t('Themen');
+  function draw(focus){
+   undo.disabled=!history.length;
+   const missing=stops.filter(s=>!nodes.has(s.key)).length;
+   status.textContent=stops.length+' '+t('Themen')+(missing?' · '+missing+' '+t('fehlende Themen werden übersprungen'):'');
    list.replaceChildren();right.replaceChildren();
-   if(!stops.length){el(right,'p',null,t('Wähle links die Themen in Vortragsreihenfolge aus.'));return}
+   if(!stops.length){el(right,'p',null,t('Wähle links die Themen in Vortragsreihenfolge aus.'));if(focus)search.focus();return}
    for(const [i,s] of stops.entries()){
     const n=nodes.get(s.key);
-    const b=btn(list,(i+1)+'   '+(n?title(n):t('Thema fehlt')),()=>{selected=i;draw()});
+    const b=btn(list,(i+1)+'   '+(n?title(n):t('Thema fehlt')),()=>{selected=i;draw('item')});
     b.setAttribute('aria-pressed',String(i===selected));
     if(!i||s.chapter)b.classList.add('kk-storychapter');
-    if(i===selected)b.scrollIntoView?.({block:'nearest'})
+    if(i===selected)b.setAttribute('aria-current','step')
    }
+   const active=list.children[selected];
+   active.scrollIntoView?.({block:'nearest'});
    const stop=stops[selected],n=nodes.get(stop.key);
    el(right,'strong',null,n?title(n):t('Thema fehlt'));
    const actions=el(right,'div','storyactions');
    for(const [d,arrow,label] of [[-1,'↑','Nach oben'],[1,'↓','Nach unten']]){
-    btn(actions,arrow,()=>{
-     stops.splice(selected,1);selected+=d;stops.splice(selected,0,stop);draw()
-    },t(label)).disabled=!stops[selected+d]
+    const move=btn(actions,arrow,()=>{
+     snapshot();
+     stops.splice(selected,1);selected+=d;stops.splice(selected,0,stop);draw(d)
+    },t(label));
+    move.setAttribute('aria-label',t(label));move.disabled=!stops[selected+d]
    }
-   btn(actions,t('Entfernen'),()=>{stops.splice(selected,1);selected=Math.max(0,selected-1);draw()});
+   btn(actions,t('Entfernen'),()=>{snapshot();stops.splice(selected,1);selected=Math.max(0,selected-1);draw('item')});
    const label=el(right,'label'),check=el(label,'input');
    check.type='checkbox';check.checked=!selected||!!stop.chapter;check.disabled=!selected;
-   check.onchange=()=>{stop.chapter=check.checked;draw()};
+   check.onchange=()=>{snapshot();stop.chapter=check.checked;draw('chapter')};
    el(label,'span',null,t('Kapitel beginnen'));
+   if(focus){
+    const target=focus==='chapter'?check:focus===-1?actions.children[0]:focus===1?actions.children[1]:active;
+    (target.disabled?active:target).focus({preventScroll:true})
+   }
    if(check.checked){
     for(const [key,label] of [['ask','Leitfrage'],['take','Kernaussage']]){
      el(right,'small',null,t(label));
-     const f=field(right,label,stop[key]||'','textarea');f.oninput=()=>stop[key]=f.value.trim()
+     const f=field(right,label,stop[key]||'','textarea');f.oninput=()=>{
+      stop[key]=f.value.trim();
+      // Keep chapter text attached when the implicit first topic moves down.
+      if(!selected&&stop[key])stop.chapter=true
+     }
     }
    }
    if(n){
@@ -158,4 +194,4 @@ function edit(v,path,{Modal,id,el,btn,title,normQuery}){
  modal.onClose=()=>modal.contentEl.replaceChildren();
  modal.open()
 }
-module.exports={slides,panel,validate};
+module.exports={slides,panel,validate,edit};

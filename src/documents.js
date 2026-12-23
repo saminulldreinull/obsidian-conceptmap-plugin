@@ -117,7 +117,13 @@ function mount(v,s,compose,bar,{el,iconButton},refresh){
  const busy=!!s.abort;
  const attach=list=>{
   if(s.abort||v.chat!==s)return;
-  try{for(const file of list)add(s,{file})}catch(e){s.info=e.message}
+  if(!list.length)return;
+  // Validate a whole drop first. Keep the prior context and history on failure.
+  const next={attachments:[...s.attachments||[]]};
+  try{
+   for(const file of list)add(next,{file});
+   if(next.attachments.length!==s.attachments?.length){s.attachments=next.attachments;reset(s)}
+  }catch(e){s.info=t('Keine Anhänge ergänzt.')+' '+e.message}
   refresh()
  };
  iconButton(bar,'paperclip',t('Dokumente anhängen'),()=>picker(bar.ownerDocument,attach),null,true).disabled=busy;

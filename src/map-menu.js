@@ -22,15 +22,15 @@ function menuFor(p,{Menu,Modal,Notice,id},visit){
   if(action==='trash')el('p',t('Diese Karte wird auf allen synchronisierten Geräten in den Papierkorb verschoben. Seiten und Anhänge bleiben erhalten.'));
   const field=(label,kind)=>{
    const a=el('input');a.type=kind;a.placeholder=t(label);a.setAttribute('aria-label',t(label));a.maxLength=512;
-   a.autocomplete=unlocking?'current-password':'new-password';return a
+   a.autocomplete=kind==='text'?'off':unlocking?'current-password':'new-password';return a
   };
   const secret=(locking||unlocking)&&field('Passwort · mindestens 12 Zeichen','password');
   const repeat=locking&&field('Passwort bestätigen','password');
   const tags=action==='tags'&&field('Tags mit Komma trennen','text');
-  if(tags)tags.value=(m.tags||[]).join(', ');
+  if(tags){tags.removeAttribute('maxlength');tags.value=(m.tags||[]).join(', ')}
   const error=el('div');error.setAttribute('role','alert');
   const footer=el('div');footer.className='modal-button-container';
-  const cancel=el('button',t('Abbrechen')),submit=el('button',t(labels[action]));
+  const cancel=el('button',t('Abbrechen')),submit=el('button',t(tags?'Speichern':labels[action]));
   footer.append(cancel,submit);submit.className=action==='trash'?'mod-warning':'mod-cta';
   cancel.onclick=()=>modal.close();
   submit.onclick=async()=>{
@@ -40,9 +40,10 @@ function menuFor(p,{Menu,Modal,Notice,id},visit){
     if(repeat&&secret.value!==repeat.value)throw Error('Passwörter stimmen nicht überein.');
     if(tags){
      if(active(m.id)!==m)throw Error('Karte wurde geändert.');
-     const v=await visit(m.id);if(!v||v.m!==m)throw Error('Karte wurde geändert.');
-     const next=[...new Set(tags.value.split(',').map(s=>s.trim()).filter(Boolean))].slice(0,20);
+     const next=[...new Set(tags.value.split(',').map(s=>s.trim()).filter(Boolean))];
      if(JSON.stringify(next)!==JSON.stringify(m.tags||[])){
+      if(next.length>20)throw Error('Bis zu 20 Tags pro Karte. Entferne überzählige Tags und speichere erneut.');
+      const v=await visit(m.id);if(!v||v.m!==m)throw Error('Karte wurde geändert.');
       v.remember();m.tags=next;await p.save();v.draw()
      }
     }else{
@@ -50,7 +51,7 @@ function menuFor(p,{Menu,Modal,Notice,id},visit){
      if(unlocking||action==='restore')await visit(m.id)
     }
     modal.close()
-   }catch(e){error.textContent=t(e.message);submit.disabled=cancel.disabled=false}
+   }catch(e){error.textContent=t(e.message);submit.disabled=cancel.disabled=false;if(tags)tags.focus()}
   };
   root.onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'&&!e.isComposing){e.preventDefault();submit.click()}};
   modal.onClose=()=>{for(const f of root.querySelectorAll('input'))f.value=''};

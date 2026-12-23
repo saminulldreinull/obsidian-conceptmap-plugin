@@ -24,7 +24,7 @@ function count(c){
  const n=c.replies?.length||0;
  return n===1?uiText('1 Antwort'):n+uiText(' Antworten')
 }
-function renderThread(v,card,c,api,fmt,author){
+function renderThread(v,card,c,api,fmt,author,requestName){
  const {btn,el,id,iconButton}=api;
  const replies=c.replies||[],m=v.m,active=v.threadId===c.id;
  const icon=(p,i,n,f)=>iconButton(p,i,n,f,n,true);
@@ -59,7 +59,7 @@ function renderThread(v,card,c,api,fmt,author){
   const reply=btn(actions,uiText('Antworten'),()=>{
    v.threadId=c.id;
    const box=rerender()?.querySelector('textarea');
-   if(box){const field=author.value.trim()?box:v.side.querySelector('.kk-composer input');field.focus();field.scrollIntoView?.({block:'nearest'})}
+   if(box){box.focus();box.scrollIntoView?.({block:'nearest'})}
   });
   reply.classList.add('kk-answer');reply.hidden=active;
   if(active){
@@ -70,7 +70,7 @@ function renderThread(v,card,c,api,fmt,author){
    const send=()=>{
     if(!fresh()||c.done)return;
     const name=author.value.trim(),text=field.value.trim();
-    if(!name){author.focus();return}
+    if(!name){requestName(field);return}
     if(!text){field.focus();return}
     v.commentAuthor=name;
     try{v.app.saveLocalStorage('konzeptkarten:author',name)}catch{}

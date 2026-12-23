@@ -28,7 +28,7 @@ function outline(view,show,root,{el,btn,normQuery}){
   for(const [i,s] of slides.entries()){
    if(chaptersOnly&&!chapter(s))continue;
    // Do not leak solutions into the recall outline, even via search.
-   const label=show.mode==='recall'?'':s.topic?.label?.trim()||'';
+   const label=show.mode==='recall'||show.opts.relations===false?'':s.topic?.label?.trim()||'';
    if(exact?i+1!==number:q&&!normQuery(s.name+' '+label).includes(q))continue;
    const b=btn(fragment,'',()=>open(i),s.name);
    b.classList.toggle('kk-chapterrow',chapter(s));
@@ -95,6 +95,8 @@ function targets(view,show,{title,noteTitle}){
  const ids=new Set();
  if(show.mode==='recall'&&s.question)ids.add(s.source.key);
  else{
+  if(show.interlude?.kind==='definition')ids.add(show.interlude.key);
+  if(show.interlude?.kind==='build')ids.add(edge?.id||s.topic?.edge);
   if(show.detail)ids.add(edge?.id);
   ids.add(s.key);ids.add(s.edge);
   for(const k of s.keys)ids.add(k);
@@ -113,11 +115,15 @@ function composer(view,show,root,ui){
  const {el,btn,id}=ui,m=view.m;
  const choices=targets(view,show,ui);
  const drafts=show[ui.private?'regieDrafts':'drafts']??=new Map();
+ const targetsBySlide=show[ui.private?'regieTargets':'commentTargets']??=new Map();
+ const scope=JSON.stringify([show.mode,show.index,show.activeEdge?.id,!!show.detail,show.interlude?.kind,show.interlude?.key]);
  const warning=ui.private?t('Eingabe nur in der Regie sichtbar.'):t('Beim Teilen ist deine Eingabe sichtbar.');
  const select=el(root,'select','decktarget');
  select.setAttribute('aria-label',t('Kommentar zu'));
  for(const item of choices)el(select,'option',null,item.label).value=item.key;
  if(!choices.length)el(select,'option',null,m.name).value='';
+ const previous=targetsBySlide.get(scope);
+ if(choices.some(item=>item.key===previous))select.value=previous;
  const author=el(root,'input','deckauthor');
  author.placeholder=t('Dein Anzeigename');author.maxLength=80;
  author.setAttribute('aria-label',author.placeholder);
@@ -129,22 +135,22 @@ function composer(view,show,root,ui){
  status.setAttribute('role','status');
  const submit=btn(root,t('Kommentieren'),async()=>{
   if(view.playback!==show||view.m!==m||!root.isConnected||view.model||view.preview||submit.disabled)return;
-  if(!author.value.trim()){author.focus();return}
-  if(!text.value.trim()){text.focus();return}
+  if(!author.value.trim()){status.textContent=t('Bitte einen Anzeigenamen eingeben.');author.focus();return}
+  if(!text.value.trim()){status.textContent=t('Bitte einen Kommentar eingeben.');text.focus();return}
   const key=select.value;
-  if(key&&!targets(view,show,ui).some(item=>item.key===key))return;
+  if(key&&!targets(view,show,ui).some(item=>item.key===key)){status.textContent=t('Bitte das Ziel neu wählen.');select.focus();return}
   const c=discussion.add(view,id,author.value,text.value,key);
   drafts.delete(key);text.value='';
   if(ui.private)show.speaker?.update?.();
   submit.disabled=true;
-  const update=()=>{if(root.isConnected)status.textContent=t('Kommentar auf der Karte gespeichert.')};
+  const update=()=>{if(root.isConnected&&select.value===key&&!text.value)status.textContent=t('Kommentar auf der Karte gespeichert.')};
   try{
    await view.p.save();
    if(view.p.storageError)throw Error();
    update()
   }catch{status.textContent=t('Kommentar im Speicher. Bitte Kartenspeicher prüfen.')}
   finally{submit.disabled=false}
-  if(root.isConnected&&view.playback===show&&m.comments.includes(c))text.focus()
+  if(root.isConnected&&view.playback===show&&m.comments.includes(c)&&root.ownerDocument.activeElement===submit)text.focus()
  },t('Kommentieren · ⌘ Enter'));
  submit.classList.add('kk-post');
  if(!ui.private){
@@ -161,6 +167,7 @@ function composer(view,show,root,ui){
   }
  };
  select.onchange=()=>{
+  targetsBySlide.set(scope,select.value);
   text.value=drafts.get(select.value)||'';
   status.textContent=warning;
   select.title=select.selectedOptions[0]?.textContent||'';

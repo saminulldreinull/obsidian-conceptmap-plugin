@@ -39,11 +39,12 @@ function registerSidebar(plugin,{ItemView,setIcon,Platform,Notice,Modal},actions
    this.filter.type='search';this.filter.value=query;
    this.filter.placeholder=uiText('Karten filtern …');
    this.filter.setAttribute('aria-label',this.filter.placeholder);
+   this.filter.title=uiText('Karten oder #Tags filtern …');
    this.list=make(root,'div','kk-browser-list');
    this.list.setAttribute('role','navigation');this.list.setAttribute('aria-label',this.getDisplayText());
-   this.filter.oninput=()=>this.render();
+   this.filter.oninput=()=>{this.list.scrollTop=0;this.render()};
    this.filter.onkeydown=e=>{
-    if(e.isComposing)return;
+    if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
     if(e.key==='Escape'&&this.filter.value){this.filter.value='';this.render()}
     else if(e.key==='ArrowDown')this.list.querySelector('.kk-browser-map')?.focus();
     else if(e.key==='Enter')this.list.querySelector('.kk-browser-map')?.click();
@@ -51,12 +52,14 @@ function registerSidebar(plugin,{ItemView,setIcon,Platform,Notice,Modal},actions
     e.preventDefault();e.stopPropagation()
    };
    this.list.onkeydown=e=>{
+    if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
     const i=['ArrowDown','ArrowUp','Home','End'].indexOf(e.key);
     if(i===-1&&e.key!=='Escape')return;
     e.preventDefault();e.stopPropagation();
     if(e.key==='Escape'){if(this.dismiss)this.dismiss();else this.filter.focus();return}
     const rows=[...this.list.querySelectorAll('.kk-browser-map')];
     const at=rows.indexOf(e.target.closest('.kk-browser-row')?.firstElementChild);
+    if(at===0&&e.key==='ArrowUp'){this.filter.focus();return}
     rows[[Math.min(at+1,rows.length-1),Math.max(0,at-1),0,rows.length-1][i]]?.focus()
    };
    const footer=make(root,'div','kk-browser-footer');
@@ -75,9 +78,14 @@ function registerSidebar(plugin,{ItemView,setIcon,Platform,Notice,Modal},actions
   render(stamp=signature()){
    this.stamp=stamp;
    const list=this.list,scroll=list.scrollTop,selected=list.ownerDocument.activeElement;
-   const focusId=selected?.closest('.kk-browser-row')?.dataset.mapId,star=selected?.classList.contains('kk-browser-star');
-   const query=normalize(this.filter.value),favorites=new Set(prefs.favorites);
-   const matches=m=>normalize([m.name,...Array.isArray(m.tags)?m.tags:[]].join(' ')).includes(query);
+   const focusId=list.contains(selected)&&selected?.closest('.kk-browser-row')?.dataset.mapId,star=selected?.classList.contains('kk-browser-star');
+   const words=normalize(this.filter.value).split(/\s+/).filter(Boolean),favorites=new Set(prefs.favorites);
+   const matches=m=>{
+    if(!words.length)return true;
+    const title=normalize(m.name),tags=Array.isArray(m.tags)?m.tags.map(t=>normalize(t).replace(/^#/,'')):[];
+    return words.every(w=>w.startsWith('#')?tags.some(tag=>tag.startsWith(w.slice(1))):
+      title.includes(w)||tags.some(tag=>tag.includes(w)))
+   };
    const maps=plugin.data.maps.filter(matches),hidden=[...plugin.storage.hidden.values()].map(e=>e.hidden).filter(matches);
    list.replaceChildren();
    if(!maps.length&&!hidden.length)make(list,'p','kk-browser-none',uiText('Keine passende Karte'));
@@ -100,7 +108,7 @@ function registerSidebar(plugin,{ItemView,setIcon,Platform,Notice,Modal},actions
      const text=make(open,'span','kk-browser-text');
      make(text,'span','kk-browser-name',m.name);
      if(!m.kind)make(text,'small','',m.nodes.length+' '+uiText(m.nodes.length===1?'Knoten':'Knoten (Plural)')+' · '+m.edges.length+' '+uiText(m.edges.length===1?'Verbindung':'Verbindungen'));
-     if(Array.isArray(m.tags)&&m.tags.length)make(text,'small','kk-rowtags',m.tags.map(t=>'#'+t).join(' '));
+     if(Array.isArray(m.tags)&&m.tags.length)make(text,'small','kk-rowtags',m.tags.map(t=>'#'+t.replace(/^#/,'')).join(' '));
      const options=e=>{
       e?.preventDefault();e?.stopPropagation();
       const current=plugin.data.maps.find(a=>a.id===m.id)||plugin.storage.hidden.get(m.id)?.hidden;
@@ -132,10 +140,13 @@ function registerSidebar(plugin,{ItemView,setIcon,Platform,Notice,Modal},actions
      }
      const more=button(row,'ellipsis',uiText('Kartenoptionen')+' · '+m.name,()=>options());
      more.classList.add('kk-browser-more');more.setAttribute('aria-haspopup','menu');
-     if(focusId===m.id&&selected.classList.contains('kk-browser-more'))focus=more
+     if(focusId===m.id&&selected.classList.contains('kk-browser-more'))focus=more;
+     else if(focusId===m.id&&!focus)focus=open
     }
    }
-   list.scrollTop=scroll;focus?.focus({preventScroll:true})
+   list.scrollTop=scroll;
+   if(focus){focus.focus({preventScroll:true});focus.scrollIntoView?.({block:'nearest'})}
+   else if(focusId)this.filter.focus({preventScroll:true})
   }
  }
  class Browser extends withMaps(ItemView){}

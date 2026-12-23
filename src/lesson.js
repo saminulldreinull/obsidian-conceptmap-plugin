@@ -37,15 +37,41 @@ function edgeFor(v,show){
 }
 async function definition(v,n){
  if(n.deckDefinition?.trim())return n.deckDefinition.trim();
- const vault=v.app.vault,file=vault.getAbstractFileByPath(n.path);
- if(!file||file.extension!=='md')return '';
+ if(!n.path)return '';
  try{
+  const vault=v.app.vault,file=vault.getAbstractFileByPath(n.path);
+  if(!file||file.extension!=='md')return '';
   const raw=await (vault.cachedRead?vault.cachedRead(file):vault.read(file));
-  // Only an explicitly marked line is public. Ignore code, front matter and hidden text.
-  const text=raw.replace(/^---\r?\n[\s\S]*?\n---(?:\r?\n|$)/,'')
-   .replace(/(?:^|\n)(```|~~~)[^\n]*\n[\s\S]*?(?:\n\1[^\n]*|$)/g,'\n')
-   .replace(/%%[\s\S]*?(?:%%|$)|<!--[\s\S]*?(?:-->|$)/g,'');
-  return text.match(/^Definition:[ \t]*([^\r\n]+)/im)?.[1].trim().slice(0,600)||''
+  // Scan once. A longer code fence can contain a shorter one, and an
+  // unfinished front matter block or comment must never become public.
+  const lines=raw.replace(/^\uFEFF/,'').split(/\r?\n/);
+  let yaml=/^---\s*$/.test(lines[0]),fence='',hidden='';
+  for(let i=yaml?1:0;i<lines.length;i++){
+   const line=lines[i];
+   if(yaml){if(/^(?:---|\.\.\.)\s*$/.test(line))yaml=false;continue}
+   const mark=/^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+   if(fence){
+    if(mark&&mark[1].startsWith(fence)&&!mark[2].trim())fence='';
+    continue
+   }
+   if(!hidden&&mark){fence=mark[1];continue}
+   let visible='',start=0;
+   while(start<line.length){
+    if(hidden){
+     const close=line.indexOf(hidden,start);
+     if(close<0)break;
+     start=close+hidden.length;hidden='';continue
+    }
+    const a=line.indexOf('%%',start),b=line.indexOf('<!--',start);
+    if(a<0&&b<0){visible+=line.slice(start);break}
+    const obsidian=b<0||a>=0&&a<b,pos=obsidian?a:b;
+    visible+=line.slice(start,pos);
+    hidden=obsidian?'%%':'-->';start=pos+(obsidian?2:4)
+   }
+   const text=visible.match(/^Definition:[ \t]*(.+)/i)?.[1].trim();
+   if(text)return text.slice(0,600)
+  }
+  return ''
  }catch{return ''}
 }
 function open(v,kind,advance,{el,btn,title,styleFor}){
@@ -65,6 +91,7 @@ function open(v,kind,advance,{el,btn,title,styleFor}){
  const count=el(nav,'span');
  btn(nav,'›',()=>go(v,1),t('Weiter'));
  btn(nav,'×',()=>close(v),t('Zurück zur Folie'));
+ for(const b of nav.querySelectorAll('button'))b.setAttribute('aria-label',b.title);
  const names=new Map(v.m.nodes.map(n=>[n.id,title(n)]));
  if(kind==='definition'){
   tag.textContent=t('Definition');
@@ -74,6 +101,7 @@ function open(v,kind,advance,{el,btn,title,styleFor}){
   const select=node=>{
    p.key=node.id;
    heading.textContent=title(node);copy.textContent='…';
+   show.speaker?.update?.();
    for(const b of tabs.children)b.setAttribute('aria-pressed',String(b.dataset.key===node.id));
    definition(v,node).then(value=>{
     if(show.interlude===p&&p.key===node.id)copy.textContent=value||t('Keine Definition hinterlegt.')
@@ -94,10 +122,12 @@ function open(v,kind,advance,{el,btn,title,styleFor}){
   const line=el(verb,'span','relationrail');
   const right=el(flow,'strong',null,names.get(edge.b));
   const target=direction==='start'?left:right;
+  p.sentence=[names.get(edge.a),label,names.get(edge.b),arrows[direction]].join(' ');
+  p.steps=['Ausgangspunkt','Beziehung','Richtung','Zusammenhang'].map(t);
   const parts=[verb,line,target];
   p.reveal=stage=>{
    p.stage=stage;
-   tag.textContent=t(['Ausgangspunkt','Beziehung','Richtung','Zusammenhang'][stage]);
+   tag.textContent=p.steps[stage];
    root.setAttribute('aria-label',tag.textContent);
    count.textContent=(stage+1)+' / 4';
    for(const [i,x] of parts.entries()){
@@ -106,6 +136,9 @@ function open(v,kind,advance,{el,btn,title,styleFor}){
    }
    line.setAttribute('aria-label',arrows[direction]);
    back.disabled=!stage;
+   const forward=nav.children[2];
+   forward.title=t(stage===3?'Zurück zur Folie':['Beziehung','Richtung','Zusammenhang'][stage]);
+   forward.setAttribute('aria-label',forward.title);
    show.speaker?.update?.()
   };
   p.reveal(0);
@@ -114,12 +147,18 @@ function open(v,kind,advance,{el,btn,title,styleFor}){
   tag.textContent=t('Zwischenübersicht');
   el(body,'h2',null,s.chapterName||s.section?.title||s.name);
   const recent=new Map();
+  const section=s.section?.key;
   for(let i=index;i>=0;i--){
    const item=slides[i];
    if(s.chapter&&item.chapter!==s.chapter)break;
+   if(section&&item.section?.key!==section&&item.key!==section)continue;
    if(item.kind&&item.kind!=='topic')continue;
    if(!recent.has(item.key))recent.set(item.key,i);
-   if(recent.size===5||!s.chapter&&item.idx===-1&&i!==index)break
+   if(recent.size===5||section&&item.key===section)break
+  }
+  if(section&&!recent.has(section)){
+   const parent=slides.findIndex(item=>item.key===section);
+   if(parent>=0)recent.set(section,parent)
   }
   if(!recent.size)recent.set(s.key,index);
   const path=el(body,'div','reviewpath');
@@ -129,7 +168,10 @@ function open(v,kind,advance,{el,btn,title,styleFor}){
   }
   const links=v.m.edges.filter(e=>recent.has(e.a)&&recent.has(e.b))
    .sort((a,b)=>Number(!!b.label)-Number(!!a.label)||Number(b.a===s.key||b.b===s.key)-Number(a.a===s.key||a.b===s.key));
-  if(edge&&!links.includes(edge))links.unshift(edge);
+  if(edge&&(!s.chapter||recent.has(edge.a)&&recent.has(edge.b))){
+   const pos=links.indexOf(edge);if(pos!==-1)links.splice(pos,1);
+   links.unshift(edge)
+  }
   if(!s.chapter&&!links.length&&s.idx===-1){
    const children=slides.filter(item=>item.section?.key===s.key&&item.idx>=0);
    for(const child of children.slice(0,3)){
