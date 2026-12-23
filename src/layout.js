@@ -121,6 +121,11 @@ function check(v,title,styleFor,luminance){
   }
   for(const e of m.edges)if(!keys.has(e.a)||!keys.has(e.b))add(e.label||'Verbindung','Ein Endpunkt fehlt');
   if(styleFor&&luminance){
+    for(const n of m.nodes)if(title(n).length>110)add(title(n),'Langen Titel für den Vortrag prüfen',n);
+    for(const e of m.edges)if(!e.tree&&!e.label?.trim()){
+      const endpoints=[e.a,e.b].map(k=>m.nodes.find(n=>n.id===k));
+      if(endpoints.every(Boolean))add(endpoints.map(title).join(' · '),'Querverbindung ohne Beschriftung',e)
+    }
     const labels=[];
     for(const t of [...m.nodes,...m.pins,...m.edges.filter(e=>e.label)]){
       const s=styleFor(m,t),name=t.path?title(t):t.label||t.text||'Zettel';

@@ -4,6 +4,51 @@ const __modules=Object.create(null);
 __modules["english"]=(()=>{const module={exports:{}};
 'use strict';
 module.exports={
+  "Z bewegt die Kamera, E baut eine Beziehung auf, M zeigt den Rückblick, D erklärt einen Begriff und P öffnet die Regie.": "Z toggles cinematic zoom. E builds a relationship, M opens a recap, D shows a definition and P opens presenter view.",
+  "Räumlicher Zoom": "Cinematic zoom",
+  "Beziehung aufbauen": "Build relationship",
+  "Zwischenübersicht": "Chapter recap",
+  "Definition": "Definition",
+  "Private Regie": "Presenter view",
+  "Eingabe nur in der Regie sichtbar.": "Only visible in presenter view while typing.",
+  "Automatische Zwischenübersichten": "Automatic chapter recaps",
+  "Gleiche Fragen bündeln": "Group matching questions",
+  "Doppelpfeile rückwärts abfragen": "Quiz two-way links in reverse",
+  "Vortragswege": "Story paths",
+  "Vortragsweg": "Story path",
+  "Neuer Vortragsweg": "New story path",
+  "Themen, Leitfragen und Kernaussagen": "Topics, guiding questions and takeaways",
+  "fehlende Themen werden übersprungen": "missing topics will be skipped",
+  "Themen": "Topics",
+  "Vortragsweg bearbeiten": "Edit story path",
+  "Vortragsweg löschen": "Delete story path",
+  "Nur diesen Vortragsweg löschen?": "Delete this story path only?",
+  "Name des Vortrags": "Presentation name",
+  "Thema hinzufügen …": "Add topic …",
+  "Speichern und starten": "Save and present",
+  "Wähle links die Themen in Vortragsreihenfolge aus.": "Select topics on the left in presentation order.",
+  "Thema fehlt": "Missing topic",
+  "Kapitel beginnen": "Start a chapter",
+  "Leitfrage": "Guiding question",
+  "Kernaussage": "Takeaway",
+  "Definition für alle Vorträge": "Definition for all presentations",
+  "Kurze Erklärung": "Brief explanation",
+  "Alternativ eine eigene Zeile „Definition: …“ in der Markdown-Notiz verwenden.": "Alternatively, add a separate “Definition: …” line in the Markdown note.",
+  "Keine verfügbaren Themen im Vortragsweg.": "There are no available topics on this path.",
+  "Keine Definition hinterlegt.": "No definition available.",
+  "Ausgangspunkt": "Starting point",
+  "Zusammenhang": "Connection",
+  "Nur das Präsentationsfenster teilen.": "Share only the presentation window.",
+  "Langen Text für den Vortrag prüfen": "Check long text before presenting",
+  "Langen Titel für den Vortrag prüfen": "Check long title before presenting",
+  "Querverbindung ohne Beschriftung": "Unlabelled cross-link",
+  "ist verbunden mit": "is connected to",
+  "hat als Unterthema": "has subtopic",
+  "An": "On",
+  "Weiter": "Next",
+  "Entfernen": "Remove",
+  "Regie · privat": "Presenter view · private",
+  "Nur Präsentation teilen": "Share only the presentation",
   "Thema oder Nummer …": "Topic or step number …",
   "Mit G zur Karte und mit F5 zurück. C öffnet einen Kommentar, R vergrößert die Beziehung. In der Gliederung führt eine Nummer mit Enter direkt zum Schritt.": "G shows the item on the map. F5 resumes the talk. C opens a comment and R focuses the relationship. In the outline, type a step number and press Enter to jump there.",
   "Davor": "Previous",
@@ -986,7 +1031,7 @@ __modules["merge"]=(()=>{const module={exports:{}};
 'use strict';
 // A whole object is the smallest unit. Never mix two edits of one connector,
 // silently resurrect a deleted object or assume that revision numbers prove ancestry.
-const groups=['nodes','edges','pins','notes','shots','frames','comments','reminders'];
+const groups=['nodes','edges','pins','notes','stories','shots','frames','comments','reminders'];
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 function choose(base,left,right){
   if(equal(left,right)||equal(base,right))return left;
@@ -1645,6 +1690,14 @@ function caption(host,info,el){
 }
 function relations(view,show,shot){
  if(show.mode==='recall'||show.opts.relations===false)return [];
+ if(show.mode==='story'){
+  if(shot.kind!=='topic')return [];
+  const previous=show.slides.slice(0,show.index).reverse().find(s=>s.kind==='topic');
+  const keys=show.storyKeys;
+  const rank=e=>Number(e.a===previous?.key||e.b===previous?.key)*2+Number(!!e.label);
+  return view.m.edges.filter(e=>(e.a===shot.key||e.b===shot.key)&&keys.has(e.a)&&keys.has(e.b))
+    .sort((a,b)=>rank(b)-rank(a))
+ }
  const map=show.mode==='map',keys=new Set(shot.keys);
  const bounds=[];
  if(map){
@@ -1739,6 +1792,7 @@ function render(view,show,shot,scene,{el,btn,title,styleFor}){
    line.title=hint+' · R'
   }
   highlight(edge);
+  if(delta)show.speaker?.update?.();
   if(delta&&show.drawer==='comment')view.deckDrawer('comment')
  }
  if(more)show.relationMove=update;
@@ -1752,7 +1806,7 @@ function render(view,show,shot,scene,{el,btn,title,styleFor}){
    show.detail=!show.detail;
    screen.classList.toggle('kk-detail',show.detail);
    show.paper.scrollTop=show.detail?0:show.overviewScroll||0;
-   update(0);view.focus();
+   update(0);view.focus();show.speaker?.update?.();
    if(show.drawer==='comment')view.deckDrawer('comment');
    moveEnd(line,before,show)
   };
@@ -2456,8 +2510,8 @@ __modules["compare"]=(()=>{const module={exports:{}};
 'use strict';
 const {uiText}=__modules["locale"];
 // Read-only comparison. Match persistent IDs, never titles or array positions.
-const groups={comments:'Kommentar',reminders:'Erinnerung',nodes:'Knoten',edges:'Verbindung',pins:'Haftnotiz',notes:'Note',frames:'Frame',shots:'Ansicht'};
-const fields={replies:'Antworten',author:'Name',done:'Erledigt',due:'Fällig',name:'Name',alias:'Titel',label:'Beschriftung',body:'Text',text:'Text',title:'Titel',path:'Seite',image:'Bild',
+const groups={stories:'Vortragsweg',comments:'Kommentar',reminders:'Erinnerung',nodes:'Knoten',edges:'Verbindung',pins:'Haftnotiz',notes:'Note',frames:'Frame',shots:'Ansicht'};
+const fields={stops:'Themen',deckDefinition:'Definition',replies:'Antworten',author:'Name',done:'Erledigt',due:'Fällig',name:'Name',alias:'Titel',label:'Beschriftung',body:'Text',text:'Text',title:'Titel',path:'Seite',image:'Bild',
   style:'Stil',theme:'Design',parent:'Übergeordnet',tree:'Hierarchie',area:'Fläche',bounds:'Ausschnitt',keys:'Auswahl',
   anchor:'Anker',a:'Quelle',b:'Ziel',fold:'Eingeklappt',closed:'Eingeklappt',linkedMap:'Kartenverweis',at:'Textposition',
   c1:'Kurve',c2:'Kurve',startPort:'Startpunkt',endPort:'Endpunkt',autoLayout:'Automatisch anordnen',side:'Seite',
@@ -2472,7 +2526,7 @@ function differences(a,b,{title,noteText,styleFor}){
       const arrow=({both:' ↔ ',start:' ← ',none:' — ',end:' → '})[styleFor(m,e).ends];
       names.set(e.id,(names.get(e.a)||'…')+(arrow||' → ')+(names.get(e.b)||'…'))
     }
-    for(const k of ['pins','frames','shots','notes'])for(const o of m[k]||[])
+    for(const k of ['pins','frames','shots','notes','stories'])for(const o of m[k]||[])
       names.set(o.id,o.name||o.text||o.title||names.get(o.anchor)||uiText(groups[k]));
     return names
   };
@@ -2490,6 +2544,7 @@ function differences(a,b,{title,noteText,styleFor}){
       const side=({left:uiText('Links'),right:uiText('Rechts'),top:uiText('Oben'),bottom:uiText('Unten')})[v.side];
       if(side&&Number.isFinite(v.t))return side+' · '+Math.round(v.t*100)+' %'
     }
+    if(k==='stops')return v.map(s=>[s.ask,map.get(s.key)||'…',s.take].filter(Boolean).join(' · ')).join('\n');
     if(k==='keys')return v.map(id=>map.get(id)||'…').join(', ');
     if(['parent','anchor','a','b'].includes(k))return map.get(v)||'unbekannt';
     if(typeof v==='boolean')return v?uiText('Ja'):uiText('Nein');
@@ -3398,74 +3453,6 @@ function show(v,api){
 module.exports={show,capture,recover,queue};
 
 return module.exports;})();
-__modules["presenter"]=(()=>{const module={exports:{}};
-'use strict';
-const {uiText}=__modules["locale"];
-const type='konzeptkarten-presenter';
-function register(plugin,ItemView,ui){
-  class Speaker extends ItemView{
-    getViewType(){return type}
-    getDisplayText(){return uiText('Regie · privat')}
-    getIcon(){return 'monitor-play'}
-    async onOpen(){
-      this.contentEl.textContent=uiText('Öffne die Regie über die laufende Präsentation.')
-    }
-    attach(v,show){
-      this.show=show;show.speaker=this;
-      const {el,btn,noteText}=ui,root=this.contentEl;
-      root.replaceChildren();root.classList.add('kk-speaker');
-      const bar=el(root,'div','speakerbar'),clock=el(bar,'time');
-      const tick=()=>{
-        const t=Math.floor((Date.now()-show.started)/1000);
-        clock.textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0')
-      };
-      tick();this.registerInterval(root.ownerDocument.defaultView.setInterval(tick,1000));
-      btn(bar,uiText('Zeit zurücksetzen'),()=>{show.started=Date.now();tick()});
-      const step=el(root,'small'),title=el(root,'h2'),notes=el(root,'div','speakertext');
-      el(root,'small',null,uiText('Als Nächstes'));
-      const next=el(root,'h3'),nav=el(root,'div','speakerbar');
-      const go=d=>{if(v.playback===show)v.playShot(show.index+d)};
-      const back=btn(nav,uiText('← Zurück'),()=>go(-1)),forward=btn(nav,uiText('Weiter →'),()=>go(1));
-      btn(nav,uiText('Beenden'),()=>{if(v.playback===show)v.stopTour()});
-      root.tabIndex=0;
-      root.onkeydown=e=>{
-        if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();e.stopPropagation();go(e.key==='ArrowRight'?1:-1)}
-      };
-      this.update=()=>{
-        const {slides,index}=show,shot=slides[index],keys=new Set([...shot.keys,shot.topic?.edge,shot.edge].filter(Boolean));
-        step.textContent=uiText('Schritt ')+(index+1)+' von '+slides.length;
-        title.textContent=shot.name;next.textContent=slides[index+1]?.name||uiText('Ende');
-        notes.textContent=(v.m.notes||[]).filter(n=>keys.has(n.anchor)).map(n=>noteText(n.body)).join('\n\n')||uiText('Keine Sprechernotizen für diesen Schritt.');
-        notes.scrollTop=0;back.disabled=!index;forward.disabled=index===slides.length-1
-      };
-      this.update();root.focus()
-    }
-    async onClose(){
-      if(this.show?.speaker===this)this.show.speaker=null;
-      this.contentEl.replaceChildren();this.contentEl.onkeydown=null;this.update=null;this.show=null
-    }
-  }
-  plugin.registerView(type,leaf=>new Speaker(leaf))
-}
-async function open(v,show,Notice){
-  if(show.speaker){show.speaker.contentEl.ownerDocument.defaultView.focus();return}
-  if(show.opening)return;
-  show.opening=true;
-  let leaf;
-  try{
-    leaf=v.app.workspace.getLeaf('window');
-    if(!leaf||leaf===v.leaf)throw Error();
-    await leaf.setViewState({type,active:true});
-    if(v.playback!==show||leaf.view.contentEl.ownerDocument===v.area.ownerDocument)throw Error();
-    show.opts.notes=false;v.playShot(show.index);leaf.view.attach(v,show)
-  }catch{
-    if(leaf&&leaf!==v.leaf&&leaf.view?.getViewType?.()===type)leaf.detach();
-    new Notice(uiText('Für die Regie wird ein separates Obsidian-Fenster benötigt.'))
-  }finally{show.opening=false}
-}
-module.exports={open,register};
-
-return module.exports;})();
 __modules["portal"]=(()=>{const module={exports:{}};
 'use strict';
 const {uiText}=__modules["locale"];
@@ -3684,6 +3671,11 @@ function check(v,title,styleFor,luminance){
   }
   for(const e of m.edges)if(!keys.has(e.a)||!keys.has(e.b))add(e.label||'Verbindung','Ein Endpunkt fehlt');
   if(styleFor&&luminance){
+    for(const n of m.nodes)if(title(n).length>110)add(title(n),'Langen Titel für den Vortrag prüfen',n);
+    for(const e of m.edges)if(!e.tree&&!e.label?.trim()){
+      const endpoints=[e.a,e.b].map(k=>m.nodes.find(n=>n.id===k));
+      if(endpoints.every(Boolean))add(endpoints.map(title).join(' · '),'Querverbindung ohne Beschriftung',e)
+    }
     const labels=[];
     for(const t of [...m.nodes,...m.pins,...m.edges.filter(e=>e.label)]){
       const s=styleFor(m,t),name=t.path?title(t):t.label||t.text||'Zettel';
@@ -4542,7 +4534,7 @@ function outline(view,show,root,{el,btn,normQuery}){
  const {slides,index}=show;
  const search=el(root,'input','outlineinput');
  search.type='search';search.placeholder=t('Thema oder Nummer …');search.setAttribute('aria-label',t('Thema suchen'));
- const chapter=s=>s.idx===-1;
+ const chapter=s=>s.idx===-1||s.chapterStart;
  const hasChapters=slides.some(chapter)&&slides.some(s=>!chapter(s));
  const tabs=el(root,'div','outlinebar');
  const list=el(root,'nav','outlinelist');list.setAttribute('aria-label',t('Gliederung'));
@@ -4573,7 +4565,7 @@ function outline(view,show,root,{el,btn,normQuery}){
    const name=el(b,'span','stepname');
    if(label&&s.idx>=0)el(name,'small',null,label);
    el(name,'span',null,s.name);
-   if(chapter(s)&&i>0&&slides[i-1].key===s.key)el(name,'small','overviewtag',t('Überblick'));
+   if(!s.kind&&chapter(s)&&i>0&&slides[i-1].key===s.key)el(name,'small','overviewtag',t('Überblick'));
    if(i===index){b.setAttribute('aria-current','step');current=b}
    else if(chaptersOnly&&i<index)current=b
   }
@@ -4606,10 +4598,10 @@ function outline(view,show,root,{el,btn,normQuery}){
 
 function context(view,show,shot,{el,btn}){
  const {bottom,slides,index,mode}=show;
- const allowed=mode==='cinema'||mode==='chapters';
+ const allowed=mode==='cinema'||mode==='chapters'||mode==='story';
  function nearby(direction){
   let i=index+direction;
-  while(slides[i]&&shot.key&&slides[i].key===shot.key)i+=direction;
+  while(mode!=='story'&&slides[i]&&shot.key&&slides[i].key===shot.key)i+=direction;
   return i
  }
  function preview(direction,i){
@@ -4647,7 +4639,8 @@ function targets(view,show,{title,noteTitle}){
 function composer(view,show,root,ui){
  const {el,btn,id}=ui,m=view.m;
  const choices=targets(view,show,ui);
- const drafts=show.drafts??=new Map();
+ const drafts=show[ui.private?'regieDrafts':'drafts']??=new Map();
+ const warning=ui.private?t('Eingabe nur in der Regie sichtbar.'):t('Beim Teilen ist deine Eingabe sichtbar.');
  const select=el(root,'select','decktarget');
  select.setAttribute('aria-label',t('Kommentar zu'));
  for(const item of choices)el(select,'option',null,item.label).value=item.key;
@@ -4659,7 +4652,7 @@ function composer(view,show,root,ui){
  author.oninput=()=>show.author=author.value;
  const text=el(root,'textarea','commenttext');text.maxLength=4000;
  text.placeholder=t('Kommentar schreiben …');text.setAttribute('aria-label',t('Kommentar schreiben'));
- const status=el(root,'div','deckhelp',t('Beim Teilen ist deine Eingabe sichtbar.'));
+ const status=el(root,'div','deckhelp',warning);
  status.setAttribute('role','status');
  const submit=btn(root,t('Kommentieren'),async()=>{
   if(view.playback!==show||view.m!==m||!root.isConnected||view.model||view.preview||submit.disabled)return;
@@ -4669,6 +4662,7 @@ function composer(view,show,root,ui){
   if(key&&!targets(view,show,ui).some(item=>item.key===key))return;
   const c=discussion.add(view,id,author.value,text.value,key);
   drafts.delete(key);text.value='';
+  if(ui.private)show.speaker?.update?.();
   submit.disabled=true;
   const update=()=>{if(root.isConnected)status.textContent=t('Kommentar auf der Karte gespeichert.')};
   try{
@@ -4680,11 +4674,13 @@ function composer(view,show,root,ui){
   if(root.isConnected&&view.playback===show&&m.comments.includes(c))text.focus()
  },t('Kommentieren · ⌘ Enter'));
  submit.classList.add('kk-post');
- const jump=btn(root,t('Auf Karte zeigen'),()=>view.deckJump(select.value));
- jump.disabled=!choices.length;
+ if(!ui.private){
+  const jump=btn(root,t('Auf Karte zeigen'),()=>view.deckJump(select.value));
+  jump.disabled=!choices.length
+ }
  text.oninput=()=>{
   if(text.value)drafts.set(select.value,text.value);else drafts.delete(select.value);
-  status.textContent=t('Beim Teilen ist deine Eingabe sichtbar.')
+  status.textContent=warning
  };
  text.onkeydown=e=>{
   if(!e.isComposing&&(e.metaKey||e.ctrlKey)&&e.key==='Enter'){
@@ -4693,14 +4689,524 @@ function composer(view,show,root,ui){
  };
  select.onchange=()=>{
   text.value=drafts.get(select.value)||'';
-  status.textContent=t('Beim Teilen ist deine Eingabe sichtbar.');
+  status.textContent=warning;
   select.title=select.selectedOptions[0]?.textContent||'';
-  text.focus()
+  if(!ui.private)text.focus()
  };
  select.onchange();
- if(!author.value)author.focus()
+ if(!ui.private&&!author.value)author.focus()
 }
 module.exports={outline,context,targets,composer};
+
+return module.exports;})();
+__modules["presenter"]=(()=>{const module={exports:{}};
+'use strict';
+const {uiText}=__modules["locale"];
+const tools=__modules["deck-tools"];
+const type='konzeptkarten-presenter';
+function register(plugin,ItemView,ui){
+  class Speaker extends ItemView{
+    getViewType(){return type}
+    getDisplayText(){return uiText('Regie · privat')}
+    getIcon(){return 'monitor-play'}
+    async onOpen(){
+      this.contentEl.textContent=uiText('Öffne die Regie über die laufende Präsentation.')
+    }
+    attach(v,show){
+      this.show=show;show.speaker=this;
+      show.screen?.classList.add('kk-audience');
+      const {el,btn,noteText}=ui,root=this.contentEl;
+      root.replaceChildren();root.classList.add('kk-speaker');
+      const bar=el(root,'div','speakerbar'),clock=el(bar,'time');
+      const tick=()=>{
+        const t=Math.floor((Date.now()-show.started)/1000);
+        clock.textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0')
+      };
+      tick();this.registerInterval(root.ownerDocument.defaultView.setInterval(tick,1000));
+      btn(bar,uiText('Zeit zurücksetzen'),()=>{show.started=Date.now();tick()});
+      const step=el(root,'small'),title=el(root,'h2'),notes=el(root,'div','speakertext');
+      el(root,'small',null,uiText('Als Nächstes'));
+      const next=el(root,'h3'),nav=el(root,'div','speakerbar');
+      const go=d=>{if(v.playback===show){if(v.deckGo)v.deckGo(d);else v.playShot(show.index+d)}};
+      const back=btn(nav,uiText('← Zurück'),()=>go(-1)),forward=btn(nav,uiText('Weiter →'),()=>go(1));
+      btn(nav,uiText('Beenden'),()=>{if(v.playback===show)v.stopTour()});
+      let select,editor,comments,lastKey;
+      if(show.screen){
+        const privateTools=el(root,'div','speakerbar');
+        select=el(privateTools,'select');select.setAttribute('aria-label',uiText('Gliederung'));
+        for(const [i,s] of show.slides.entries())el(select,'option',null,(i+1)+' · '+s.name).value=i;
+        select.onchange=()=>v.playShot(+select.value);
+        if(show.mode!=='recall'){
+          for(const [label,kind] of [['Zwischenübersicht','review'],['Beziehung aufbauen','build'],['Definition','definition']]){
+            if(kind==='review'&&show.mode==='map')continue;
+            btn(privateTools,uiText(label),()=>v.lesson(kind)).dataset.regie=kind
+          }
+          btn(privateTools,uiText('Nächste Beziehung'),()=>{if(!show.interlude)show.relationMove?.(1)}).dataset.regie='next';
+          btn(privateTools,uiText('Zurück zur Folie'),()=>{if(show.interlude||show.detail)v.deckEscape()}).dataset.regie='back'
+        }
+        if(!v.preview&&!v.model){
+          el(root,'small',null,uiText('Kommentare'));
+          comments=el(root,'div','privatecomments');
+          editor=el(root,'div','deckcomposer');
+          this.focusComment=()=>{
+            root.ownerDocument.defaultView.focus();
+            editor.querySelector('textarea')?.focus()
+          }
+        }
+        el(root,'small',null,uiText('Nur das Präsentationsfenster teilen.'))
+      }
+      root.tabIndex=0;
+      root.onkeydown=e=>{
+        if(e.target.closest('input,textarea,select')||e.isComposing)return;
+        if(e.key==='ArrowRight'||e.key==='ArrowLeft'||e.key===' '&&e.target===root){
+          e.preventDefault();e.stopPropagation();go(e.key==='ArrowLeft'?-1:1)
+        }
+      };
+      this.update=()=>{
+        const {slides,index}=show,shot=slides[index],keys=new Set([...shot.keys,shot.topic?.edge,shot.edge].filter(Boolean));
+        if(show.activeEdge)keys.add(show.activeEdge.id);
+        for(const [kind,enabled] of [['build',!show.buildButton?.disabled],['definition',!!shot.keys.length],
+          ['next',!!show.relationMove&&!show.interlude],['back',!!show.interlude||!!show.detail]]){
+          const button=root.querySelector('[data-regie="'+kind+'"]');
+          if(button)button.disabled=!enabled
+        }
+        step.textContent=uiText('Schritt ')+(index+1)+uiText(' von ')+slides.length+
+          (show.interlude?' · '+show.interlude.root.querySelector('.kk-chaptertag').textContent:'');
+        if(select)select.value=String(index);
+        if(editor){
+          const key=[index,show.activeEdge?.id,show.detail].join('/');
+          if(lastKey!==key){
+            lastKey=key;
+            editor.replaceChildren();
+            tools.composer(v,show,editor,{...ui,private:true})
+          }
+          comments.replaceChildren();
+          for(const c of v.m.comments||[])if(keys.has(c.anchor)){
+            el(comments,'p',null,c.author+' · '+c.text)
+          }
+        }
+        title.textContent=shot.name;next.textContent=slides[index+1]?.name||uiText('Ende');
+        notes.textContent=(v.m.notes||[]).filter(n=>keys.has(n.anchor)).map(n=>noteText(n.body)).join('\n\n')||uiText('Keine Sprechernotizen für diesen Schritt.');
+        notes.scrollTop=0;back.disabled=!index&&!show.interlude;forward.disabled=index===slides.length-1&&!show.interlude
+      };
+      this.update();root.focus()
+    }
+    async onClose(){
+      if(this.show?.speaker===this){
+        this.show.speaker=null;this.show.screen?.classList.remove('kk-audience')
+      }
+      this.focusComment=null;
+      this.contentEl.replaceChildren();this.contentEl.onkeydown=null;this.update=null;this.show=null
+    }
+  }
+  plugin.registerView(type,leaf=>new Speaker(leaf))
+}
+async function open(v,show,Notice){
+  if(show.speaker){show.speaker.contentEl.ownerDocument.defaultView.focus();return}
+  if(show.opening)return;
+  show.opening=true;
+  let leaf;
+  try{
+    leaf=v.app.workspace.getLeaf('window');
+    if(!leaf||leaf===v.leaf)throw Error();
+    await leaf.setViewState({type,active:true});
+    if(v.playback!==show||leaf.view.contentEl.ownerDocument===v.area.ownerDocument)throw Error();
+    if(show.drawer)v.deckDrawer(null);
+    show.opts.notes=false;v.playShot(show.index);leaf.view.attach(v,show)
+  }catch{
+    if(leaf&&leaf!==v.leaf&&leaf.view?.getViewType?.()===type)leaf.detach();
+    new Notice(uiText('Für die Regie wird ein separates Obsidian-Fenster benötigt.'))
+  }finally{show.opening=false}
+}
+module.exports={open,register};
+
+return module.exports;})();
+__modules["story"]=(()=>{const module={exports:{}};
+'use strict';
+const {uiText:t}=__modules["locale"];
+const palette=['#ad99ff','#70dacc','#f4ac70','#fa95b9','#89c7ff','#e1cf72'];
+function validate(m){
+ if(m.stories==null)return;
+ const ids=new Set();
+ if(!Array.isArray(m.stories))throw Error('Ungültige Vortragswege.');
+ for(const path of m.stories){
+  if(!path?.id||typeof path.id!=='string'||ids.has(path.id)||typeof path.name!=='string'||!Array.isArray(path.stops))
+   throw Error('Ungültiger Vortragsweg.');
+  ids.add(path.id);
+  const steps=new Set();
+  for(const s of path.stops){
+   if(!s?.id||typeof s.id!=='string'||steps.has(s.id)||typeof s.key!=='string'||
+    [s.ask,s.take].some(x=>x!=null&&typeof x!=='string'))throw Error('Ungültiges Kapitel.');
+   steps.add(s.id)
+  }
+ }
+}
+// A route only stores references. Deleted nodes never supply stale slide text.
+function slides(m,id,title){
+ const path=m.stories?.find(p=>p.id===id);
+ if(!path)return [];
+ const nodes=new Map(m.nodes.map(n=>[n.id,n]));
+ const chapters=[];
+ for(const stop of path.stops){
+  if(!nodes.has(stop.key))continue;
+  if(!chapters.length||stop.chapter)chapters.push([]);
+  chapters.at(-1).push(stop)
+ }
+ const out=[];
+ for(const [i,chapter] of chapters.entries()){
+  const first=chapter[0],last=chapter.at(-1);
+  function add(stop,kind,name){
+   const key=stop.key;
+   out.push({id:stop.id+'-'+kind,key,keys:[key],name,kind,chapter:first.id,chapterName:title(nodes.get(first.key)),
+    pathName:path.name,chapterNumber:i+1,color:palette[i%palette.length],depth:stop===first?0:1,
+    chapterStart:stop===first&&kind!=='take'&&(kind==='ask'||!first.ask)})
+  }
+  if(first.ask)add(first,'ask',first.ask);
+  for(const stop of chapter)add(stop,'topic',title(nodes.get(stop.key)));
+  if(first.take)add(last,'take',first.take)
+ }
+ return out
+}
+function panel(v,ui){
+ const {body,heading,row,icon,confirm,el}=ui,m=v.m;
+ heading(t('Vortragswege'));
+ const editable=!v.preview&&!v.model;
+ if(editable)row('plus',t('Neuer Vortragsweg'),()=>edit(v,null,ui),t('Themen, Leitfragen und Kernaussagen'));
+ for(const path of m.stories||[]){
+  const ribbon=el(body,'div','labribbon');
+  const keys=new Set(m.nodes.map(n=>n.id));
+  const missing=path.stops.filter(s=>!keys.has(s.key)).length;
+  const start=row('play',path.name,()=>v.startTour(0,'story',null,path.id),
+   missing?missing+' '+t('fehlende Themen werden übersprungen'):path.stops.length+' '+t('Themen'),ribbon);
+  start.disabled=missing===path.stops.length;
+  if(!editable)continue;
+  icon(ribbon,'pencil',t('Vortragsweg bearbeiten'),()=>edit(v,path,ui));
+  const remove=icon(ribbon,'trash-2',t('Vortragsweg löschen'),()=>confirm(remove,t('Nur diesen Vortragsweg löschen?'),()=>{
+   if(v.m!==m)return;
+   v.remember();m.stories=m.stories.filter(p=>p!==path);v.save()
+  }))
+ }
+}
+function edit(v,path,{Modal,id,el,btn,title,normQuery}){
+ const m=v.m,modal=new Modal(v.app);
+ const stops=structuredClone(path?.stops||[]),nodes=new Map(m.nodes.map(n=>[n.id,n]));
+ const defs=new Map();
+ let selected=0;
+ modal.onOpen=()=>{
+  modal.setTitle(t('Vortragsweg'));
+  modal.modalEl?.classList.add('kk-storymodal');
+  const root=el(modal.contentEl,'div','storyeditor');
+  const field=(parent,label,value='',tag='input')=>{
+   const f=el(parent,tag);f.placeholder=t(label);f.setAttribute('aria-label',t(label));f.value=value;f.maxLength=tag==='input'?120:440;return f
+  };
+  const name=field(root,'Name des Vortrags',path?.name);
+  const columns=el(root,'div','storycols');
+  const left=el(columns,'section'),right=el(columns,'section');
+  const search=field(left,'Thema hinzufügen …');
+  const matches=el(left,'div','storymatches');
+  const list=el(left,'div','storylist');
+  const footer=el(root,'div','storyfooter');
+  const status=el(footer,'small');status.setAttribute('role','status');
+  const save=play=>{
+   if(v.m!==m||v.preview||v.model||path&&!m.stories?.includes(path))return;
+   if(!name.value.trim()){name.focus();return}
+   if(!stops.length){search.focus();return}
+   const item={id:path?.id||id(),name:name.value.trim(),stops};
+   v.remember();
+   if(path)m.stories[m.stories.indexOf(path)]=item;else (m.stories??=[]).push(item);
+   for(const [key,text] of defs){
+    if(text.trim())nodes.get(key).deckDefinition=text.trim();else delete nodes.get(key).deckDefinition
+   }
+   modal.close();v.save();
+   if(play)v.startTour(0,'story',null,item.id)
+  };
+  btn(footer,t('Abbrechen'),()=>modal.close());
+  btn(footer,t('Speichern'),()=>save(false)).classList.add('kk-savestory');
+  btn(footer,t('Speichern und starten'),()=>save(true)).classList.add('mod-cta');
+  function filter(){
+   const q=normQuery(search.value);
+   matches.replaceChildren();
+   for(const n of m.nodes){
+    if(q&&!normQuery(title(n)).includes(q))continue;
+    const b=btn(matches,'＋  '+title(n),()=>{
+     stops.push({key:n.id,id:id(),chapter:!stops.length});
+     selected=stops.length-1;search.value='';filter();draw();search.focus()
+    },title(n));
+    b.classList.add('kk-addstop')
+   }
+   if(!matches.children.length)el(matches,'small',null,t('Keine Treffer'))
+  }
+  search.oninput=filter;
+  search.onkeydown=e=>{
+   if(e.key==='Enter'&&!e.isComposing){e.preventDefault();matches.querySelector('button')?.click()}
+  };
+  function draw(){
+   status.textContent=stops.length+' '+t('Themen');
+   list.replaceChildren();right.replaceChildren();
+   if(!stops.length){el(right,'p',null,t('Wähle links die Themen in Vortragsreihenfolge aus.'));return}
+   for(const [i,s] of stops.entries()){
+    const n=nodes.get(s.key);
+    const b=btn(list,(i+1)+'   '+(n?title(n):t('Thema fehlt')),()=>{selected=i;draw()});
+    b.setAttribute('aria-pressed',String(i===selected));
+    if(!i||s.chapter)b.classList.add('kk-storychapter');
+    if(i===selected)b.scrollIntoView?.({block:'nearest'})
+   }
+   const stop=stops[selected],n=nodes.get(stop.key);
+   el(right,'strong',null,n?title(n):t('Thema fehlt'));
+   const actions=el(right,'div','storyactions');
+   for(const [d,arrow,label] of [[-1,'↑','Nach oben'],[1,'↓','Nach unten']]){
+    btn(actions,arrow,()=>{
+     stops.splice(selected,1);selected+=d;stops.splice(selected,0,stop);draw()
+    },t(label)).disabled=!stops[selected+d]
+   }
+   btn(actions,t('Entfernen'),()=>{stops.splice(selected,1);selected=Math.max(0,selected-1);draw()});
+   const label=el(right,'label'),check=el(label,'input');
+   check.type='checkbox';check.checked=!selected||!!stop.chapter;check.disabled=!selected;
+   check.onchange=()=>{stop.chapter=check.checked;draw()};
+   el(label,'span',null,t('Kapitel beginnen'));
+   if(check.checked){
+    for(const [key,label] of [['ask','Leitfrage'],['take','Kernaussage']]){
+     el(right,'small',null,t(label));
+     const f=field(right,label,stop[key]||'','textarea');f.oninput=()=>stop[key]=f.value.trim()
+    }
+   }
+   if(n){
+    el(right,'small',null,t('Definition für alle Vorträge'));
+    const f=field(right,'Kurze Erklärung',defs.get(n.id)??n.deckDefinition??'','textarea');
+    f.oninput=()=>defs.set(n.id,f.value);
+    el(right,'small',null,t('Alternativ eine eigene Zeile „Definition: …“ in der Markdown-Notiz verwenden.'))
+   }
+  }
+  filter();draw();name.focus()
+ };
+ modal.onClose=()=>modal.contentEl.replaceChildren();
+ modal.open()
+}
+module.exports={slides,panel,validate};
+
+return module.exports;})();
+__modules["lesson"]=(()=>{const module={exports:{}};
+'use strict';
+const {uiText:t}=__modules["locale"];
+const arrows={end:'→',start:'←',both:'↔',none:'—'};
+function close(v){
+ const show=v.playback;
+ if(!show?.interlude)return;
+ show.interlude.root.remove();show.interlude=null;
+ show.screen.classList.remove('kk-paused');show.paper.inert=false;
+ v.focus();show.speaker?.update?.()
+}
+function canReview(show){return ['cinema','chapters','story'].includes(show.mode)}
+function boundary(show){
+ const a=show.slides[show.index],b=show.slides[show.index+1];
+ if(!canReview(show)||!b)return false;
+ return show.mode==='story'?a.chapter!==b.chapter:
+   show.mode==='cinema'?a.depth>0&&b.depth<=1&&b.key!==a.key&&a.depth>b.depth:
+   a.section.key!==b.section.key
+}
+function go(v,d){
+ const show=v.playback,p=show.interlude;
+ if(p){
+  if(p.kind==='build'&&p.stage+d>=0&&p.stage+d<=3){p.reveal(p.stage+d);return}
+  close(v);
+  if(p.advance&&d>0)v.playShot(show.index+1);
+  return
+ }
+ if(d===1&&show.opts.recaps&&boundary(show)&&!show.detail){v.lesson('review',true);return}
+ v.playShot(show.index+d)
+}
+function topic(v,shot){
+ return v.m.nodes.find(n=>n.id===(shot.key||shot.keys[0]))
+}
+function edgeFor(v,show){
+ const s=show.slides[show.index];
+ if(show.mode==='recall'||show.opts.relations===false)return;
+ return show.activeEdge||v.m.edges.find(e=>e.id===s.topic?.edge&&s.idx>=0)
+}
+async function definition(v,n){
+ if(n.deckDefinition?.trim())return n.deckDefinition.trim();
+ const vault=v.app.vault,file=vault.getAbstractFileByPath(n.path);
+ if(!file||file.extension!=='md')return '';
+ try{
+  const raw=await (vault.cachedRead?vault.cachedRead(file):vault.read(file));
+  // Only an explicitly marked line is public. Ignore code, front matter and hidden text.
+  const text=raw.replace(/^---\r?\n[\s\S]*?\n---(?:\r?\n|$)/,'')
+   .replace(/(?:^|\n)(```|~~~)[^\n]*\n[\s\S]*?(?:\n\1[^\n]*|$)/g,'\n')
+   .replace(/%%[\s\S]*?(?:%%|$)|<!--[\s\S]*?(?:-->|$)/g,'');
+  return text.match(/^Definition:[ \t]*([^\r\n]+)/im)?.[1].trim().slice(0,600)||''
+ }catch{return ''}
+}
+function open(v,kind,advance,{el,btn,title,styleFor}){
+ const show=v.playback;
+ if(!show||show.mode==='recall'||show.drawer)return;
+ if(show.interlude){const last=show.interlude.kind;close(v);if(last===kind)return}
+ const {screen,slides,index}=show,s=slides[index],n=topic(v,s),edge=edgeFor(v,show);
+ if(kind==='build'&&!edge||kind==='definition'&&!n||kind==='review'&&!canReview(show))return;
+ const root=el(screen,'section','interlude'),body=el(root,'div','moment');
+ root.tabIndex=-1;
+ const p=show.interlude={kind,advance,root};
+ root.dataset.kind=kind;root.setAttribute('role','region');body.setAttribute('aria-live','polite');
+ screen.classList.add('kk-paused');show.paper.inert=true;
+ const tag=el(body,'div','chaptertag');
+ const nav=el(root,'div','momentnav');
+ const back=btn(nav,'‹',()=>go(v,-1),t('Zurück'));
+ const count=el(nav,'span');
+ btn(nav,'›',()=>go(v,1),t('Weiter'));
+ btn(nav,'×',()=>close(v),t('Zurück zur Folie'));
+ const names=new Map(v.m.nodes.map(n=>[n.id,title(n)]));
+ if(kind==='definition'){
+  tag.textContent=t('Definition');
+  const heading=el(body,'h2'),copy=el(body,'p','definition','…');
+  const keys=new Set([n.id,s.section?.key,edge?.a,edge?.b]);
+  const tabs=el(body,'div','reviewpath');
+  const select=node=>{
+   p.key=node.id;
+   heading.textContent=title(node);copy.textContent='…';
+   for(const b of tabs.children)b.setAttribute('aria-pressed',String(b.dataset.key===node.id));
+   definition(v,node).then(value=>{
+    if(show.interlude===p&&p.key===node.id)copy.textContent=value||t('Keine Definition hinterlegt.')
+   })
+  };
+  for(const key of keys){
+   const item=v.m.nodes.find(o=>o.id===key);
+   if(item)btn(tabs,title(item),()=>select(item)).dataset.key=key
+  }
+  if(tabs.children.length<2)tabs.hidden=true;
+  select(n)
+ }else if(kind==='build'){
+  const direction=styleFor(v.m,edge).ends||'none';
+  const label=edge.label?.trim()||(edge.tree?t('Unterthema'):t('Verbindung'));
+  const flow=el(body,'div','relationflow');flow.dataset.direction=direction;
+  const left=el(flow,'strong',null,names.get(edge.a)),verb=el(flow,'span','predicate');
+  el(verb,'span','verbtext',label);
+  const line=el(verb,'span','relationrail');
+  const right=el(flow,'strong',null,names.get(edge.b));
+  const target=direction==='start'?left:right;
+  const parts=[verb,line,target];
+  p.reveal=stage=>{
+   p.stage=stage;
+   tag.textContent=t(['Ausgangspunkt','Beziehung','Richtung','Zusammenhang'][stage]);
+   root.setAttribute('aria-label',tag.textContent);
+   count.textContent=(stage+1)+' / 4';
+   for(const [i,x] of parts.entries()){
+    x.classList.toggle('kk-unseen',stage<=i);
+    x.setAttribute('aria-hidden',String(stage<=i))
+   }
+   line.setAttribute('aria-label',arrows[direction]);
+   back.disabled=!stage;
+   show.speaker?.update?.()
+  };
+  p.reveal(0);
+  body.onclick=()=>go(v,1)
+ }else{
+  tag.textContent=t('Zwischenübersicht');
+  el(body,'h2',null,s.chapterName||s.section?.title||s.name);
+  const recent=new Map();
+  for(let i=index;i>=0;i--){
+   const item=slides[i];
+   if(s.chapter&&item.chapter!==s.chapter)break;
+   if(item.kind&&item.kind!=='topic')continue;
+   if(!recent.has(item.key))recent.set(item.key,i);
+   if(recent.size===5||!s.chapter&&item.idx===-1&&i!==index)break
+  }
+  if(!recent.size)recent.set(s.key,index);
+  const path=el(body,'div','reviewpath');
+  for(const [key,i] of [...recent].reverse()){
+   const b=btn(path,names.get(key),()=>{close(v);v.playShot(i)});
+   if(key===s.key)b.setAttribute('aria-current','step')
+  }
+  const links=v.m.edges.filter(e=>recent.has(e.a)&&recent.has(e.b))
+   .sort((a,b)=>Number(!!b.label)-Number(!!a.label)||Number(b.a===s.key||b.b===s.key)-Number(a.a===s.key||a.b===s.key));
+  if(edge&&!links.includes(edge))links.unshift(edge);
+  if(!s.chapter&&!links.length&&s.idx===-1){
+   const children=slides.filter(item=>item.section?.key===s.key&&item.idx>=0);
+   for(const child of children.slice(0,3)){
+    const tree=v.m.edges.find(e=>e.id===child.topic.edge);
+    if(tree)links.push(tree)
+   }
+  }
+  if(show.opts.relations)for(const e of links.slice(0,3)){
+   const row=el(body,'div','reviewlink');
+   el(row,'span',null,names.get(e.a));
+   el(row,'strong',null,[e.label||(e.tree?t('Unterthema'):''),arrows[styleFor(v.m,e).ends]||'—'].join(' '));
+   el(row,'span',null,names.get(e.b))
+  }
+  const next=slides.slice(index+1).find(x=>x.kind||x.key!==s.key);
+  if(next)el(body,'p','reviewnext',t('Als Nächstes')+'   ·   '+next.name);
+  else el(body,'p','reviewnext',t('Ende'))
+ }
+ root.setAttribute('aria-label',tag.textContent);
+ count.textContent||=t('Zurück zur Folie');
+ if(advance)count.textContent=t('Weiter');
+ if(kind!=='build'){back.hidden=true;nav.children[2].hidden=!advance}
+ root.focus({preventScroll:true});show.speaker?.update?.()
+}
+// Zoom in world coordinates. Momentarily widen the field of view on long
+// journeys. The endpoints and their velocities agree with the static camera.
+function pullback(before,dest,w,h){
+ const offset=(k,size)=>(size/2-before[k])/before.z-(size/2-dest[k])/dest.z;
+ const distance=Math.hypot(offset('ox',w),offset('oy',h))*Math.min(before.z,dest.z);
+ return Math.max(0,Math.min(1.6,distance/Math.max(1,w,h)-.35))
+}
+function transition(v,show,prev,s,scene){
+ if(!prev||prev===s||!show.opts.zoom||show.drawer||!scene.animate||show.mode==='recall'||
+  show.opts.motion==='off'||scene.ownerDocument.defaultView.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+ const from=v.rect.get(prev.key),to=v.rect.get(s.key);
+ if(!from||!to||s.key===prev.key||prev.section&&prev.section.key===s.section?.key)return;
+ const dx=to.x-from.x,dy=to.y-from.y,len=Math.max(1,Math.hypot(dx,dy));
+ const zoom=s.depth>prev.depth ? .94 : s.depth<prev.depth ? 1.044 : .976;
+ scene.style.animation='none';
+ scene.animate([{opacity:.15,transform:'translate3d('+dx/len*36+'px,'+dy/len*28+'px,0) scale('+zoom+')'},
+  {opacity:1,transform:'none'}],{duration:show.opts.motion==='quick'?260:520,easing:'cubic-bezier(.18,.72,.2,1)'})
+}
+
+// A small, label-free view of the real map connects the old position with
+// the new one. Only the transform changes per frame, even on large maps.
+function locator(v,show,prev,s,scene){
+ const {screen,paper,opts}=show;
+ screen.querySelector('.kk-locator')?.remove();
+ if(!canReview(show)||screen.dataset.layout!=='full'||show.detail||!opts.zoom||
+   !v.rect.has(s.key)||paper.clientWidth<760||scene.offsetTop-paper.scrollTop<182)return;
+ const visible=show.storyKeys;
+ const points=new Map();
+ for(const [key,r] of v.rect)if(visible.has(key))points.set(key,[r.x+r.w/2,r.y+r.h/2]);
+ if(points.size<3||points.size>1200)return;
+ const doc=paper.ownerDocument;
+ function svg(parent,tag,attrs){
+  const node=doc.createElementNS('http://www.w3.org/2000/svg',tag);
+  for(const [key,value] of Object.entries(attrs))node.setAttribute(key,value);
+  parent.append(node);return node
+ }
+ const root=svg(screen,'svg',{class:'kk-locator',viewBox:'0 0 264 86','aria-hidden':'true'});
+ const group=svg(root,'g',{});
+ const here=points.get(s.key),before=points.get(prev?.key)||here;
+ const parents=new Map(v.m.nodes.map(n=>[n.id,n.parent]));
+ const neighbours=new Set([s.key,parents.get(s.key)]);
+ for(const [id,parent] of parents)if(parent===s.key||parent&&parent===parents.get(s.key))neighbours.add(id);
+ let radius=1;
+ for(const [key,[x,y]] of points)if(neighbours.has(key))radius=Math.max(radius,Math.abs(x-here[0])/103,Math.abs(y-here[1])/33);
+ const project=([x,y])=>[132+(x-here[0])/radius,43+(y-here[1])/radius];
+ let muted='',bright='';
+ for(const e of v.m.edges){
+  if(!points.has(e.a)||!points.has(e.b))continue;
+  const path='M'+project(points.get(e.a)).join(' ')+'L'+project(points.get(e.b)).join(' ');
+  if(e.a===s.key||e.b===s.key)bright+=path;else if(e.tree)muted+=path
+ }
+ for(const [d,opacity] of [[muted,.16],[bright,.65]])svg(group,'path',{d,opacity,fill:'none',stroke:'currentColor'});
+ for(const [key,p] of points){
+  const [cx,cy]=project(p);
+  svg(group,'circle',{cx,cy,r:neighbours.has(key)?2.7:1.55,fill:'currentColor',opacity:neighbours.has(key) ? .83 : .28})
+ }
+ svg(group,'circle',{cx:132,cy:43,r:10,fill:'var(--branch)',opacity:.35});
+ svg(group,'circle',{cx:132,cy:43,r:4.7,fill:'var(--deck-fg)'});
+ if(!bright&&!muted){root.remove();return}
+ if(!prev||prev.key===s.key||!group.animate||opts.motion==='off'||doc.defaultView.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+ const [x,y]=project(before);
+ const scale=Math.max(.12,Math.min(.9,110/Math.max(1,Math.abs(132-x)),37/Math.max(1,Math.abs(43-y))));
+ group.animate([{transform:'translate('+(132-x)*scale+'px,'+(43-y)*scale+'px) scale('+scale+')'},
+   {transform:'none'}],{duration:opts.motion==='quick'?275:610,easing:'cubic-bezier(.22,.72,.26,1)'})
+}
+module.exports={open,close,go,canReview,edgeFor,topic,definition,transition,pullback,locator};
 
 return module.exports;})();
 __modules["search"]=(()=>{const module={exports:{}};
@@ -6029,7 +6535,6 @@ const analysis=__modules["analysis"];
 const mediaIndex=__modules["media"];
 const tethers=__modules["tethers"];
 const archive=__modules["archive"];
-const presenter=__modules["presenter"];
 const portal=__modules["portal"];
 const touch=__modules["touch"];
 const planning=__modules["layout"];
@@ -6037,6 +6542,9 @@ const output=__modules["output"];
 const guest=__modules["guest"];
 const discussion=__modules["discussion"];
 const deckTools=__modules["deck-tools"];
+const presenter=__modules["presenter"];
+const story=__modules["story"];
+const lesson=__modules["lesson"];
 const annotations=__modules["annotations"];
 const search=__modules["search"];
 const mindmup=__modules["mindmup"];
@@ -6395,6 +6903,7 @@ const shortcutSections=[
   ['Präsentation',[
     ['F5','Präsentation starten oder fortsetzen'],['→ ↓ · Bild ↓ · Enter · Leertaste','Weiter oder Antwort aufdecken'],
     ['← ↑ · Bild ↑','Zurück'],['Pos1 / Ende','Erste oder letzte Ansicht'],
+    ['Z','Räumlicher Zoom'],['E','Beziehung aufbauen'],['M','Zwischenübersicht'],['D','Definition'],['P','Private Regie'],
     ['G','Auf Karte zeigen'],['C','Kommentieren'],['R','Beziehung vergrößern'],
     ['B','Steuerung ein- oder ausblenden'],['O oder /','Gliederung öffnen'],['S','Einstellungen'],
     ['Esc','Menü schließen oder Präsentation beenden']
@@ -6906,21 +7415,37 @@ class MapView extends ClipboardView {
     return slides
   }
   slideList(mode,opts){
+    if(mode==='story')return story.slides(this.m,opts.storyId,title);
     if(mode==='recall'){
       const sequence=this.autoSlides('chapters',opts),by=new Map(sequence.map(s=>[s.key,s]));
       const edges=new Map(this.m.edges.map(e=>[e.id,e])),seen=new Set(),out=[];
-      const include=e=>{
+      const groups=new Map();
+      const push=(e,reverse,back=false)=>{
+        const source=by.get(reverse?e.b:e.a),target=by.get(reverse?e.a:e.b);
+        const relation=e.label?.trim()||(!reverse&&e.tree?uiText('hat als Unterthema'):uiText('ist verbunden mit'));
+        const key=JSON.stringify([source.key,relation,back,opts.bundle?'':e.id]);
+        if(!groups.has(key))groups.set(key,[]);
+        groups.get(key).push({keys:[source.key,e.id,target.key],key:target.key,edge:e.id,source:source.topic,topic:target.topic,
+          relation:back?'↔ '+relation:relation,color:target.color})
+      };
+      const add=e=>{
         if(!e||seen.has(e.id)||!by.has(e.a)||!by.has(e.b))return;
         seen.add(e.id);
-        const reverse=!e.label?.trim()&&styleFor(this.m,e).ends==='start';
-        const source=by.get(reverse?e.b:e.a),target=by.get(reverse?e.a:e.b);
-        const pair={keys:[source.key,e.id,target.key],key:target.key,edge:e.id,source:source.topic,topic:target.topic,
-          relation:e.label?.trim()||(!reverse&&e.tree?'hat als Unterthema':'ist verbunden mit'),color:target.color,number:out.length/2+1};
-        out.push({...pair,name:'Frage '+pair.number+' · '+source.name,question:true},
-          {...pair,name:'Auflösung '+pair.number+' · '+source.name,question:false})
+        const ends=styleFor(this.m,e).ends;
+        push(e,!e.label?.trim()&&ends==='start');
+        if(opts.reverse&&ends==='both'&&e.a!==e.b)push(e,true,true)
       };
-      for(const s of sequence)include(edges.get(s.topic.edge));
-      for(const e of edges.values())include(e);
+      for(const s of sequence)add(edges.get(s.topic.edge));
+      for(const e of edges.values())add(e);
+      let number=0;
+      for(const answers of groups.values()){
+        number++;
+        const name=number+' · '+answers[0].source.title;
+        out.push({...answers[0],name:uiText('Frage ')+name,question:true,number,total:groups.size,count:answers.length});
+        const solutions=answers.map(a=>a.topic.title);
+        answers.forEach((a,i)=>out.push({...a,name:uiText('Auflösung ')+name,question:false,number,total:groups.size,
+          count:answers.length,revealed:i+1,solutions}))
+      }
       return out
     }
     if(mode==='map'){
@@ -6957,7 +7482,7 @@ class MapView extends ClipboardView {
     key??=targets[0]?.key;
     if(key&&!targets.some(item=>item.key===key))return;
     if(!key&&!shot.bounds)return;
-    const resume={map:m.id,index:show.index,mode:show.mode,step:shot.id||shot.key,
+    const resume={storyId:show.opts.storyId,map:m.id,index:show.index,mode:show.mode,step:shot.id||shot.key,
       section:shot.section?.key,edge:shot.edge,question:shot.question,detail:show.detail,
       relation:show.activeEdge?.id,drafts:show.drafts,author:show.author};
     this.stopTour();
@@ -6978,12 +7503,16 @@ class MapView extends ClipboardView {
     if(!saved||saved.map!==this.m.id)return this.startTour();
     this.startTour(saved.index,saved.mode,saved)
   }
-  startTour(from=0,mode,resume){
+  lesson(kind,advance=false){lesson.open(this,kind,advance,{el,btn,title,styleFor})}
+  deckGo(d){if(this.playback)lesson.go(this,d)}
+  startTour(from=0,mode,resume,storyId){
     if(this.tracking||this.busy||this.editing||this.playback)return;
     this.flushMapNotes();this.closeMenu();
-    const opts=this.deckPrefs??={relations:true,layout:'full',order:'path',color:true,folded:false,notes:false,motion:'soft',bounce:false};
+    const opts=this.deckPrefs??={bundle:false,reverse:false,zoom:true,recaps:false,relations:true,layout:'full',order:'path',color:true,folded:false,notes:false,motion:'soft',bounce:false};
     mode=mode||(this.m.shots?.length>1?'map':'cinema');
+    if(mode==='story')opts.storyId=storyId||resume?.storyId||opts.storyId;
     let slides=this.slideList(mode,opts);
+    if(!slides.length&&mode==='story'){new Notice(uiText('Keine verfügbaren Themen im Vortragsweg.'));return}
     if(!slides.length&&mode==='recall'){new Notice(uiText('Verbinde zuerst zwei sichtbare Themen für eine Lernfrage.'));return}
     if(!slides.length&&mode!=='map'){mode='map';slides=this.slideList(mode,opts)}
     if(!slides.length){new Notice(uiText('Erstelle zuerst einen Knoten oder eine Ansicht.'));return}
@@ -7008,7 +7537,7 @@ class MapView extends ClipboardView {
     show.aside=el(d,'aside','deckaside');show.aside.hidden=true;
     show.progress=el(d,'div','deckprogress');
     show.status=el(d,'div','deckstatus');show.status.setAttribute('role','status');
-    const go=delta=>{if(!show.drawer)this.playShot(show.index+delta)};
+    const go=delta=>{if(!show.drawer)this.deckGo(delta)};
     show.paper.onclick=e=>{
       if(!e.target.closest('button,a,input')&&!d.ownerDocument.getSelection()?.toString())go(1)
     };
@@ -7037,6 +7566,7 @@ class MapView extends ClipboardView {
   }
   rebuildDeck(i){
     const show=this.playback;
+    show.storyKeys=new Set(show.slides.map(s=>s.key));
     show.parentNames=new Map(show.slides.filter(s=>s.idx>=0).map(s=>[s.key,s.section.title]));
     this.openForTour=new Set(show.slides.flatMap(a=>a.keys));
     for(const p of this.m.pins)if(this.openForTour.has(p.id)&&p.anchor)this.openForTour.add(p.anchor);
@@ -7045,12 +7575,14 @@ class MapView extends ClipboardView {
   }
   deckEscape(){
     if(!this.playback)return;
-    if(this.playback.drawer)this.deckDrawer(null);
+    if(this.playback.interlude)lesson.close(this);
+    else if(this.playback.drawer)this.deckDrawer(null);
     else if(this.playback.detail)this.playback.relationToggle?.();
     else this.stopTour()
   }
   deckDrawer(which,step){
     const show=this.playback;if(!show)return;
+    if(which&&show.speaker)return;
     const opts=show.opts,a=show.aside;
     show.screen.classList.remove('kk-quiet');
     show.drawer=which;show.screen.classList.toggle('kk-draweropen',!!which);
@@ -7069,10 +7601,10 @@ class MapView extends ClipboardView {
     }
     const change=(key,value)=>{
       const old=show.slides[show.index],mode=key==='mode'?value:show.mode;
-      const slides=this.slideList(mode,{...opts,[key]:value});
+      const slides=['mode','order','folded','bundle','reverse'].includes(key)?this.slideList(mode,{...opts,[key]:value}):show.slides;
       if(!slides.length){new Notice(uiText('Keine sichtbaren Themen. Blende eingeklappte Äste ein.'));return}
       opts[key]=value;show.mode=mode;show.slides=slides;
-      const target=slides.findIndex(s=>s.question===old.question&&s.edge===old.edge&&s.keys[0]===old.keys[0]&&s.keys.length&&(!old.section||!s.section||s.section.key===old.section.key));
+      const target=slides===show.slides?show.index:mode==='story'?0:slides.findIndex(s=>s.question===old.question&&s.edge===old.edge&&s.keys[0]===old.keys[0]&&s.keys.length&&(!old.section||!s.section||s.section.key===old.section.key));
       this.rebuildDeck(target<0?Math.min(show.index,slides.length-1):target);
       const oldTop=a.scrollTop;this.deckDrawer('settings');a.scrollTop=oldTop
     };
@@ -7094,6 +7626,12 @@ class MapView extends ClipboardView {
       const wrap=el(b,'span');el(wrap,'strong',null,name);el(wrap,'small',null,info);
       b.setAttribute('aria-pressed',String(mode===show.mode))
     }
+    for(const path of this.m.stories||[]){
+      const option=btn(a,path.name,()=>{opts.storyId=path.id;change('mode','story')});
+      option.classList.add('kk-deckmode');
+      option.setAttribute('aria-pressed',String(show.mode==='story'&&opts.storyId===path.id));
+      option.disabled=!story.slides(this.m,path.id,title).length
+    }
     heading(uiText('Karte und Präsentation'));
     const surfaces=el(a,'div','decksegments');surfaces.classList.add('kk-surfacechoices');
     for(const [id,label] of surfaceChoices()){
@@ -7106,9 +7644,18 @@ class MapView extends ClipboardView {
     }
     heading(uiText('Darstellung'));
     if(show.mode!=='recall')toggle('relations',uiText('Beziehungen anzeigen'));
-    toggle('color',uiText('Zweigfarben'));if(!show.speaker)toggle('notes',uiText('Notes einblenden'));else heading(uiText('Notes bleiben in der Regie'));
+    else{
+      toggle('bundle',uiText('Gleiche Fragen bündeln'));
+      toggle('reverse',uiText('Doppelpfeile rückwärts abfragen'))
+    }
+    toggle('color',uiText('Zweigfarben'));if(!show.speaker&&show.mode!=='story')toggle('notes',uiText('Notes einblenden'));else heading(uiText('Notes bleiben in der Regie'));
     heading(uiText('Übergänge'));group('motion',[['off',uiText('Aus')],['soft',uiText('Sanft')],['quick',uiText('Schnell')]]);
-    if(opts.motion!=='off')toggle('bounce',uiText('Nachfedern'));
+    if(lesson.canReview(show))toggle('recaps',uiText('Automatische Zwischenübersichten'));
+    if(opts.motion!=='off'){
+      toggle('zoom',uiText('Räumlicher Zoom'));
+      toggle('bounce',uiText('Nachfedern'))
+    }
+    if(show.mode==='story')return this.playShot(show.index);
     if(show.mode!=='map'||(!this.m.shots?.length&&!this.m.frames?.length)){
       heading(uiText('Reihenfolge'));group('order',[['path',uiText('Ast für Ast')],['level',uiText('Geschwister zuerst')]]);
       toggle('folded',uiText('Eingeklappte Äste zeigen'))
@@ -7119,7 +7666,7 @@ class MapView extends ClipboardView {
     const {paper,screen,opts,mode,slides,index,top,bottom}=show;
     const map=mode==='map',recall=mode==='recall',wide=!recall&&screen.clientWidth-(show.drawer?316:0)>720;
     paper.scrollTop=0;paper.scrollLeft=0;
-    const layout=wide?opts.layout:'full';
+    const layout=wide&&mode!=='story'?opts.layout:'full';
     this.deckSurface();screen.dataset.mode=mode;screen.dataset.layout=layout;
     screen.style.setProperty('--branch',opts.color?(shot.color||'#ad99ff'):'#b9bdc9');
     screen.style.setProperty('--move',opts.motion==='off'?'0ms':opts.motion==='quick'?'230ms':'490ms');
@@ -7135,8 +7682,16 @@ class MapView extends ClipboardView {
       if(!wide&&k!=='full')continue;
       group(display,icon,name,()=>{opts.layout=k;this.playShot(index);this.focus()},layout===k)
     }
-    if(recall)display.hidden=true;
+    if(recall||mode==='story')display.hidden=true;
     const right=el(top,'div','deckcluster');
+    if(!recall){
+      const tools=el(top,'div','deckcluster');
+      tools.classList.add('kk-lessonbar');
+      const action=(icon,label,kind,key)=>group(tools,icon,uiText(label)+' · '+key,()=>this.lesson(kind));
+      if(lesson.canReview(show))action('waypoints','Zwischenübersicht','review','M');
+      if(lesson.topic(this,shot))action('book-open','Definition','definition','D');
+      show.buildButton=action('step-forward','Beziehung aufbauen','build','E')
+    }
     if(!this.model&&!this.preview){
       const jump=group(right,'locate-fixed',uiText('Auf Karte zeigen'),()=>this.deckJump());
       jump.title=uiText('Auf Karte zeigen')+' · G';
@@ -7144,7 +7699,7 @@ class MapView extends ClipboardView {
       const comment=group(right,'message-square-plus',uiText('Kommentieren'),()=>this.deckDrawer(show.drawer==='comment'?null:'comment'),show.drawer==='comment');
       comment.title=uiText('Kommentieren')+' · C'
     }
-    if(!require('obsidian').Platform?.isMobile)group(right,'monitor-play','Private Regie in separatem Fenster · nur das Präsentationsfenster teilen',()=>presenter.open(this,show,Notice));
+    if(!require('obsidian').Platform?.isMobile)group(right,'monitor-play',uiText('Private Regie')+' · P',()=>presenter.open(this,show,Notice));
     group(right,'eye-off',uiText('Steuerung ausblenden'),()=>{this.focus();screen.classList.add('kk-quiet')}).title=uiText('Steuerung ausblenden · B · Maus bewegen zum Anzeigen');
     group(right,'settings-2',uiText('Präsentation einstellen'),()=>this.deckDrawer(show.drawer==='settings'?null:'settings'),show.drawer==='settings');
     const end=btn(right,uiText('Beenden'),()=>this.stopTour(),uiText('Präsentation beenden · Esc'));end.classList.add('kk-deckend');end.setAttribute('aria-label',uiText('Präsentation beenden'));
@@ -7153,10 +7708,10 @@ class MapView extends ClipboardView {
     show.progress.style.width=((index+1)*100/slides.length)+'%';
     const bar=this.tourbar;bar.replaceChildren();
     group(bar,'rotate-ccw',uiText('Neu starten'),()=>this.playShot(0)).disabled=!index;
-    group(bar,'chevron-left',uiText('Vorherige Ansicht'),()=>this.playShot(index-1)).disabled=!index;
+    group(bar,'chevron-left',uiText('Vorherige Ansicht'),()=>this.deckGo(-1)).disabled=!index;
     el(bar,'span','slidecount',(index+1)+' / '+slides.length);
     if(index===slides.length-1)group(bar,'check',uiText('Vortrag abschließen'),()=>this.stopTour());
-    else group(bar,'chevron-right',uiText('Nächste Ansicht'),()=>this.playShot(index+1));
+    else group(bar,'chevron-right',uiText('Nächste Ansicht'),()=>this.deckGo(1));
     group(bar,'list-tree',uiText('Gliederung'),()=>this.deckDrawer(show.drawer==='outline'?null:'outline'),show.drawer==='outline');
     const prior=show.lastShot,carry=prior&&prior!==shot&&shot.section&&prior.section&&
       (prior.section.key===shot.section.key||prior.key===shot.section.key);
@@ -7179,18 +7734,18 @@ class MapView extends ClipboardView {
     else if(carry)scene.classList.add('kk-continuation');
     show.lastShot=shot;
     const noteKeys=new Set((recall?[shot.key,shot.edge]:[...shot.keys,n?.edge]).filter(Boolean));
-    const notes=opts.notes&&!show.speaker&&!shot.question?(this.m.notes||[]).filter(r=>noteKeys.has(r.anchor)).map(r=>noteText(r.body).trim()).filter(Boolean):[];
+    const notes=opts.notes&&!show.speaker&&!shot.question&&mode!=='story'?(this.m.notes||[]).filter(r=>noteKeys.has(r.anchor)).map(r=>noteText(r.body).trim()).filter(Boolean):[];
     const media=this.m.nodes.find(x=>x.id===shot.key&&x.image);
     if(recall){
       scene.classList.add('kk-recall');
-      el(scene,'div','chaptertag',(shot.question?uiText('Frage '):uiText('Auflösung '))+shot.number+uiText(' von ')+slides.length/2);
+      el(scene,'div','chaptertag',(shot.question?uiText('Frage '):uiText('Auflösung '))+shot.number+uiText(' von ')+shot.total+(shot.count>1?'   ·   '+(shot.revealed||0)+' / '+shot.count:''));
       el(scene,'h1',null,shot.source.title);
       el(scene,'div','relationship',shot.relation);
       if(shot.question){
         const reveal=btn(scene,uiText('Antwort aufdecken'),()=>this.playShot(index+1),uiText('Antwort aufdecken · Leertaste'));
         reveal.classList.add('kk-reveal')
       }else{
-        el(scene,'div','answer',shot.topic.title);
+        for(const text of shot.solutions.slice(0,shot.revealed))el(scene,'div','answer',text);
         this.renderImage(scene,media,true);
         show.status.textContent+=' · '+shot.topic.title
       }
@@ -7200,6 +7755,11 @@ class MapView extends ClipboardView {
       if(layout==='split')slides.forEach((s,i)=>{
         const b=btn(scene,s.name,()=>this.playShot(i));b.classList.toggle('kk-now',i===index)
       })
+    }else if(mode==='story'){
+      scene.classList.add('kk-storyscene');
+      el(scene,'div','chaptertag',shot.pathName+'   ·   '+shot.chapterNumber+'   /   '+(shot.kind==='ask'?uiText('Leitfrage'):shot.kind==='take'?uiText('Kernaussage'):shot.chapterName));
+      el(scene,'h1',null,shot.name);
+      if(shot.kind==='topic')this.renderImage(scene,media,true)
     }else if(shot.idx===-1){
       const parent=show.parentNames?.get(shot.key);
       if(parent||this.m.name!==shot.name)el(scene,'div','chaptertag',parent||this.m.name);
@@ -7254,6 +7814,7 @@ class MapView extends ClipboardView {
       })
     }
     deckRelations.render(this,show,shot,scene,{el,btn,title,styleFor});
+    if(show.buildButton)show.buildButton.disabled=!lesson.edgeFor(this,show);
     for(const text of notes)el(scene,'p','speakernote',text);
     screen.classList.toggle('kk-withnotes',!!notes.length);
     const sceneWide=paper.clientWidth||800;
@@ -7263,11 +7824,13 @@ class MapView extends ClipboardView {
     const maxTitle=paper.clientHeight*(pair?.45:scene.querySelector('.kk-agenda')?.32:.60);
     h.style.fontSize=Math.max(24,size)+'px';
     for(let i=0;i<8&&h.scrollHeight>maxTitle&&parseFloat(h.style.fontSize)>24;i++)h.style.fontSize=Math.max(24,parseFloat(h.style.fontSize)*.82)+'px';
-    const active=scene.querySelector('.kk-now')||scene.querySelector('.kk-answer,.kk-reveal');
+    const active=scene.querySelector('.kk-now')||scene.querySelectorAll('.kk-answer')[shot.revealed-1]||scene.querySelector('.kk-reveal');
     if(active&&paper.clientHeight&&paper.scrollHeight>paper.clientHeight){
       const offset=active.getBoundingClientRect().bottom-paper.getBoundingClientRect().bottom+94;
       if(offset>0)paper.scrollTop=offset
     }
+    if(!carry)lesson.transition(this,show,previous,shot,scene);
+    lesson.locator(this,show,previous,shot,scene);
     deckRelations.moveEnd(h,priorTitle,show);
     if(positions.size)for(const row of scene.querySelectorAll('.kk-branchlist > button')){
       deckRelations.moveEnd(row,positions.get(row.dataset.topic),show)
@@ -7278,6 +7841,7 @@ class MapView extends ClipboardView {
     const win=this.area.ownerDocument.defaultView;
     if(show.raf)win.cancelAnimationFrame(show.raf);
     const next=clamp(i,0,show.slides.length-1);
+    if(next!==show.index&&show.interlude)lesson.close(this);
     if(next!==show.index&&show.drawer)return this.deckDrawer(null,next);
     show.index=next;
     const shot=show.slides[show.index];
@@ -7291,13 +7855,14 @@ class MapView extends ClipboardView {
     const width=this.area.clientWidth,height=Math.max(40,this.area.clientHeight-(dock?92+dock.offsetHeight:show.screen.dataset.layout==='pip'?0:68));
     const dest=fitCamera(b,width,height,2.1);
     const before=this.captureView();
+    const dip=show.opts.zoom?lesson.pullback(before,dest,width,height):0;
     let start;
     const instant=show.opts.motion==='off'||!win.requestAnimationFrame||win.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const step=time=>{
       if(this.playback!==show)return;
       start??=time;
-      const t=instant?1:clamp((time-start)/(show.opts.motion==='quick'?260:520),0,1),p=t*t*(3-2*t);
-      this.z=before.z*Math.pow(dest.z/before.z,p);
+      const t=instant?1:clamp((time-start)/(show.opts.motion==='quick'?260:520+dip*140),0,1),p=t*t*(3-2*t);
+      this.z=before.z*Math.pow(dest.z/before.z,p)/(1+dip*Math.sin(Math.PI*p)**2);
       for(const [k,size] of [['ox',width],['oy',height]]){
         const a=(size/2-before[k])/before.z,y=(size/2-dest[k])/dest.z;
         this[k]=size/2-(a+(y-a)*p)*this.z
@@ -7323,16 +7888,31 @@ class MapView extends ClipboardView {
       if(mod||k==='Tab')return true;
       e.preventDefault();e.stopPropagation();
       if(k==='Escape')this.deckEscape();
+      else if(this.playback.interlude){
+        if(['ArrowRight','ArrowDown',' ','Enter','PageDown'].includes(k))this.deckGo(1);
+        else if(['ArrowLeft','ArrowUp','PageUp'].includes(k))this.deckGo(-1);
+        else if(['e','d','m'].includes(k.toLowerCase()))lesson.close(this)
+      }
+      else if(k.toLowerCase()==='p'&&!require('obsidian').Platform?.isMobile)presenter.open(this,this.playback,Notice);
+      else if(k.toLowerCase()==='c'&&this.playback.speaker)this.playback.speaker.focusComment?.();
+      else if(this.playback.speaker&&['g','s','o','/','b'].includes(k.toLowerCase()))return true;
       else if(k.toLowerCase()==='c'&&!this.model&&!this.preview)this.deckDrawer(this.playback.drawer==='comment'?null:'comment');
       else if(k.toLowerCase()==='g'&&!this.model&&!this.preview)this.deckJump();
       else if(k.toLowerCase()==='b'&&!this.playback.drawer)this.playback.screen.classList.toggle('kk-quiet');
       else if(k==='/'||k==='o')this.deckDrawer(this.playback.drawer==='outline'?null:'outline');
       else if(k==='s')this.deckDrawer(this.playback.drawer==='settings'?null:'settings');
       else if(this.playback.drawer)this.deckDrawer(null);
+      else if(k.toLowerCase()==='e')this.lesson('build');
+      else if(k.toLowerCase()==='m')this.lesson('review');
+      else if(k.toLowerCase()==='d')this.lesson('definition');
+      else if(k.toLowerCase()==='z'){
+        const show=this.playback;show.opts.zoom=!show.opts.zoom;this.playShot(show.index);
+        new Notice(uiText('Räumlicher Zoom')+' · '+uiText(show.opts.zoom?'An':'Aus'))
+      }
       else if(k.toLowerCase()==='r'&&this.playback.relationToggle)this.playback.relationToggle();
       else if(this.playback.relationMove&&(k==='['||k===']'))this.playback.relationMove(k==='['?-1:1);
-      else if(['ArrowRight','ArrowDown',' ','Enter','PageDown'].includes(k))this.playShot(this.playback.index+1);
-      else if(['ArrowLeft','ArrowUp','PageUp'].includes(k))this.playShot(this.playback.index-1);
+      else if(['ArrowRight','ArrowDown',' ','Enter','PageDown'].includes(k))this.deckGo(1);
+      else if(['ArrowLeft','ArrowUp','PageUp'].includes(k))this.deckGo(-1);
       else if(k==='Home'||k==='End')this.playShot(k==='Home'?0:this.playback.slides.length-1);
       return true
     }
@@ -7839,10 +8419,21 @@ class MapView extends ClipboardView {
     }
     if(section==='check'){
       const issues=planning.check(this,title,styleFor,luminance);
+      for(const path of m.stories||[]){
+        for(const stop of path.stops){
+          const n=m.nodes.find(n=>n.id===stop.key);
+          if(!n)issues.push({name:path.name,detail:uiText('Thema fehlt')});
+          else if([stop.ask,stop.take].some(text=>text?.length>180))issues.push({name:path.name,detail:uiText('Langen Text für den Vortrag prüfen'),node:n})
+        }
+      }
       heading(issues.length?issues.length+' Hinweise':uiText('Keine Auffälligkeiten gefunden'));
       help(uiText('Prüft Seiten, Bilder, Verweise, Kontrast, Beschriftungen und Bildausschnitte. Probiere den Ablauf zusätzlich im Präsentationsmodus aus.'));
       for(const issue of issues){
-        if(issue.node)row('locate',issue.name,()=>{this.ensureVisible(m,issue.node);this.select(issue.node)},issue.detail);
+        if(issue.node)row('locate',issue.name,()=>{
+          this.ensureVisible(m,issue.node);this.select(issue.node);
+          const box=issue.node.a&&this.shotBox([issue.node.a,issue.node.b,issue.node.id]);
+          if(box)this.fit(box)
+        },uiText(issue.detail));
         else help(issue.name+' · '+issue.detail)
       }
       row('play',uiText('Präsentation starten'),()=>this.startTour());return
@@ -7985,10 +8576,12 @@ class MapView extends ClipboardView {
       row('list-checks',uiText('Präsentationsprüfung'),()=>this.openLab('check'),uiText('Dateien, Verweise und Ausschnitte'));
       const start=row('play',uiText('Präsentation starten'),()=>this.startTour(),shots.length>1?shots.length+uiText(' eigene Ansichten · F5'):uiText('Kino aus der Karte · F5'));
       start.classList.add('kk-tourstart');
+      story.panel(this,{el,btn,body,heading,row,icon,confirm,title,id,normQuery,Modal});
       heading(uiText('Modus wählen'));
       for(const [mode,icon,name,hint] of deckModes)row(icon,uiText(name),()=>this.startTour(0,mode),uiText(hint));
       help(uiText('Weiter mit Leertaste oder →, zurück mit ←. O öffnet die Gliederung, S die Einstellungen. B blendet die Steuerung aus, Esc beendet die Präsentation.'));
       help(uiText('Mit G zur Karte und mit F5 zurück. C öffnet einen Kommentar, R vergrößert die Beziehung. In der Gliederung führt eine Nummer mit Enter direkt zum Schritt.'));
+      help(uiText('Z bewegt die Kamera, E baut eine Beziehung auf, M zeigt den Rückblick, D erklärt einen Begriff und P öffnet die Regie.'));
       heading(uiText('Eigene Kartentour'));
       help(uiText('Wähle Elemente aus oder positioniere die Karte und speichere den Ausschnitt. Die Pfeiltasten wechseln die Ansicht. Esc bringt dich zurück.'));
       const name=field(uiText('Name der Ansicht'),this.target?objectTitle(m,this.target).slice(0,55):'');
@@ -10640,6 +11233,8 @@ function validateMap(m){
   for(const e of m.edges)if(e.bendSpan&&![e.bendSpan.x,e.bendSpan.y].every(Number.isFinite))throw Error('Ungültige Kurve in '+m.name);
   for(const n of m.notes||[])if(!Array.isArray(n?.body))throw Error('Ungültige Note in '+m.name);
   for(const shot of m.shots||[])if(!Array.isArray(shot?.keys))throw Error('Ungültige Präsentationsansicht in '+m.name);
+  story.validate(m);
+  if(m.nodes.some(n=>n.deckDefinition!=null&&typeof n.deckDefinition!=='string'))throw Error('Ungültige Definition.');
   __modules["threads"].validateThreads(m.comments||[]);
   for(const r of m.reminders||[])if(!r||typeof r.id!=='string'||typeof r.anchor!=='string'||!Number.isFinite(r.due))throw Error('Ungültige Erinnerung.');
   for(const t of m.pins||[])if(t.tethers&&(!Array.isArray(t.tethers)||t.tethers.some(k=>!k||typeof k.id!=='string'||!Number.isFinite(k.bend)||Math.abs(k.bend)>1.5)))throw Error('Ungültige Zettelkurve.');
@@ -10918,7 +11513,7 @@ class Karten extends Plugin {
     if(this.storage.legacyBackup)new Notice('Übernahme geprüft. '+this.data.maps.length+' Karten im Ordner '+MAP_DIR+'. Original gesichert.',8000);
     if(this.storage.warnings.length)new Notice(this.storage.warnings.join('\n'),0);
     this.preferences=preferences(this,require('obsidian'));
-    presenter.register(this,ItemView,{el,btn,noteText});
+    presenter.register(this,ItemView,{el,btn,noteText,id,title,noteTitle});
     this.registerView(TYPE,leaf=>new MapView(leaf,this));
     const {Menu,Platform}=require('obsidian');
     this.watchMaps();

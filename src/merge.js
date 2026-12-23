@@ -1,7 +1,7 @@
 'use strict';
 // A whole object is the smallest unit. Never mix two edits of one connector,
 // silently resurrect a deleted object or assume that revision numbers prove ancestry.
-const groups=['nodes','edges','pins','notes','shots','frames','comments','reminders'];
+const groups=['nodes','edges','pins','notes','stories','shots','frames','comments','reminders'];
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 function choose(base,left,right){
   if(equal(left,right)||equal(base,right))return left;

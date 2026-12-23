@@ -1,8 +1,8 @@
 'use strict';
 const {uiText}=require('./locale');
 // Read-only comparison. Match persistent IDs, never titles or array positions.
-const groups={comments:'Kommentar',reminders:'Erinnerung',nodes:'Knoten',edges:'Verbindung',pins:'Haftnotiz',notes:'Note',frames:'Frame',shots:'Ansicht'};
-const fields={replies:'Antworten',author:'Name',done:'Erledigt',due:'Fällig',name:'Name',alias:'Titel',label:'Beschriftung',body:'Text',text:'Text',title:'Titel',path:'Seite',image:'Bild',
+const groups={stories:'Vortragsweg',comments:'Kommentar',reminders:'Erinnerung',nodes:'Knoten',edges:'Verbindung',pins:'Haftnotiz',notes:'Note',frames:'Frame',shots:'Ansicht'};
+const fields={stops:'Themen',deckDefinition:'Definition',replies:'Antworten',author:'Name',done:'Erledigt',due:'Fällig',name:'Name',alias:'Titel',label:'Beschriftung',body:'Text',text:'Text',title:'Titel',path:'Seite',image:'Bild',
   style:'Stil',theme:'Design',parent:'Übergeordnet',tree:'Hierarchie',area:'Fläche',bounds:'Ausschnitt',keys:'Auswahl',
   anchor:'Anker',a:'Quelle',b:'Ziel',fold:'Eingeklappt',closed:'Eingeklappt',linkedMap:'Kartenverweis',at:'Textposition',
   c1:'Kurve',c2:'Kurve',startPort:'Startpunkt',endPort:'Endpunkt',autoLayout:'Automatisch anordnen',side:'Seite',
@@ -17,7 +17,7 @@ function differences(a,b,{title,noteText,styleFor}){
       const arrow=({both:' ↔ ',start:' ← ',none:' — ',end:' → '})[styleFor(m,e).ends];
       names.set(e.id,(names.get(e.a)||'…')+(arrow||' → ')+(names.get(e.b)||'…'))
     }
-    for(const k of ['pins','frames','shots','notes'])for(const o of m[k]||[])
+    for(const k of ['pins','frames','shots','notes','stories'])for(const o of m[k]||[])
       names.set(o.id,o.name||o.text||o.title||names.get(o.anchor)||uiText(groups[k]));
     return names
   };
@@ -35,6 +35,7 @@ function differences(a,b,{title,noteText,styleFor}){
       const side=({left:uiText('Links'),right:uiText('Rechts'),top:uiText('Oben'),bottom:uiText('Unten')})[v.side];
       if(side&&Number.isFinite(v.t))return side+' · '+Math.round(v.t*100)+' %'
     }
+    if(k==='stops')return v.map(s=>[s.ask,map.get(s.key)||'…',s.take].filter(Boolean).join(' · ')).join('\n');
     if(k==='keys')return v.map(id=>map.get(id)||'…').join(', ');
     if(['parent','anchor','a','b'].includes(k))return map.get(v)||'unbekannt';
     if(typeof v==='boolean')return v?uiText('Ja'):uiText('Nein');

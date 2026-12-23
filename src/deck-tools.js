@@ -7,7 +7,7 @@ function outline(view,show,root,{el,btn,normQuery}){
  const {slides,index}=show;
  const search=el(root,'input','outlineinput');
  search.type='search';search.placeholder=t('Thema oder Nummer …');search.setAttribute('aria-label',t('Thema suchen'));
- const chapter=s=>s.idx===-1;
+ const chapter=s=>s.idx===-1||s.chapterStart;
  const hasChapters=slides.some(chapter)&&slides.some(s=>!chapter(s));
  const tabs=el(root,'div','outlinebar');
  const list=el(root,'nav','outlinelist');list.setAttribute('aria-label',t('Gliederung'));
@@ -38,7 +38,7 @@ function outline(view,show,root,{el,btn,normQuery}){
    const name=el(b,'span','stepname');
    if(label&&s.idx>=0)el(name,'small',null,label);
    el(name,'span',null,s.name);
-   if(chapter(s)&&i>0&&slides[i-1].key===s.key)el(name,'small','overviewtag',t('Überblick'));
+   if(!s.kind&&chapter(s)&&i>0&&slides[i-1].key===s.key)el(name,'small','overviewtag',t('Überblick'));
    if(i===index){b.setAttribute('aria-current','step');current=b}
    else if(chaptersOnly&&i<index)current=b
   }
@@ -71,10 +71,10 @@ function outline(view,show,root,{el,btn,normQuery}){
 
 function context(view,show,shot,{el,btn}){
  const {bottom,slides,index,mode}=show;
- const allowed=mode==='cinema'||mode==='chapters';
+ const allowed=mode==='cinema'||mode==='chapters'||mode==='story';
  function nearby(direction){
   let i=index+direction;
-  while(slides[i]&&shot.key&&slides[i].key===shot.key)i+=direction;
+  while(mode!=='story'&&slides[i]&&shot.key&&slides[i].key===shot.key)i+=direction;
   return i
  }
  function preview(direction,i){
@@ -112,7 +112,8 @@ function targets(view,show,{title,noteTitle}){
 function composer(view,show,root,ui){
  const {el,btn,id}=ui,m=view.m;
  const choices=targets(view,show,ui);
- const drafts=show.drafts??=new Map();
+ const drafts=show[ui.private?'regieDrafts':'drafts']??=new Map();
+ const warning=ui.private?t('Eingabe nur in der Regie sichtbar.'):t('Beim Teilen ist deine Eingabe sichtbar.');
  const select=el(root,'select','decktarget');
  select.setAttribute('aria-label',t('Kommentar zu'));
  for(const item of choices)el(select,'option',null,item.label).value=item.key;
@@ -124,7 +125,7 @@ function composer(view,show,root,ui){
  author.oninput=()=>show.author=author.value;
  const text=el(root,'textarea','commenttext');text.maxLength=4000;
  text.placeholder=t('Kommentar schreiben …');text.setAttribute('aria-label',t('Kommentar schreiben'));
- const status=el(root,'div','deckhelp',t('Beim Teilen ist deine Eingabe sichtbar.'));
+ const status=el(root,'div','deckhelp',warning);
  status.setAttribute('role','status');
  const submit=btn(root,t('Kommentieren'),async()=>{
   if(view.playback!==show||view.m!==m||!root.isConnected||view.model||view.preview||submit.disabled)return;
@@ -134,6 +135,7 @@ function composer(view,show,root,ui){
   if(key&&!targets(view,show,ui).some(item=>item.key===key))return;
   const c=discussion.add(view,id,author.value,text.value,key);
   drafts.delete(key);text.value='';
+  if(ui.private)show.speaker?.update?.();
   submit.disabled=true;
   const update=()=>{if(root.isConnected)status.textContent=t('Kommentar auf der Karte gespeichert.')};
   try{
@@ -145,11 +147,13 @@ function composer(view,show,root,ui){
   if(root.isConnected&&view.playback===show&&m.comments.includes(c))text.focus()
  },t('Kommentieren · ⌘ Enter'));
  submit.classList.add('kk-post');
- const jump=btn(root,t('Auf Karte zeigen'),()=>view.deckJump(select.value));
- jump.disabled=!choices.length;
+ if(!ui.private){
+  const jump=btn(root,t('Auf Karte zeigen'),()=>view.deckJump(select.value));
+  jump.disabled=!choices.length
+ }
  text.oninput=()=>{
   if(text.value)drafts.set(select.value,text.value);else drafts.delete(select.value);
-  status.textContent=t('Beim Teilen ist deine Eingabe sichtbar.')
+  status.textContent=warning
  };
  text.onkeydown=e=>{
   if(!e.isComposing&&(e.metaKey||e.ctrlKey)&&e.key==='Enter'){
@@ -158,11 +162,11 @@ function composer(view,show,root,ui){
  };
  select.onchange=()=>{
   text.value=drafts.get(select.value)||'';
-  status.textContent=t('Beim Teilen ist deine Eingabe sichtbar.');
+  status.textContent=warning;
   select.title=select.selectedOptions[0]?.textContent||'';
-  text.focus()
+  if(!ui.private)text.focus()
  };
  select.onchange();
- if(!author.value)author.focus()
+ if(!ui.private&&!author.value)author.focus()
 }
 module.exports={outline,context,targets,composer};

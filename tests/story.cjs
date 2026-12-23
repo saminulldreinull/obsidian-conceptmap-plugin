@@ -1,0 +1,83 @@
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const {JSDOM}=require('jsdom'),mock=require('./mock.js');
+const lesson=require('../src/lesson'),story=require('../src/story');
+const dom=new JSDOM('<main></main>');
+global.window=dom.window;global.document=window.document;
+Object.defineProperties(window.HTMLElement.prototype,{clientWidth:{get(){return 1280}},clientHeight:{get(){return 760}}});
+const main=fs.readFileSync('../main.js','utf8'),data=JSON.parse(fs.readFileSync('original.json','utf8'));
+(async()=>{
+ let factory;
+ await mock({main,data,setup(lib){
+  const original=lib.Plugin.prototype.registerView;
+  lib.Plugin.prototype.registerView=function(k,f){
+   if(k==='konzeptkarten-presenter')factory=f;
+   original.call(this,k,f)
+  }
+ }});
+ const v=window.v,m=v.m,[root,a,b,c]=m.nodes;
+ const q=s=>document.querySelector(s),key=k=>(v.playback?.interlude?document.activeElement:v.area).dispatchEvent(new window.KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true}));
+ const type=(input,value)=>{input.value=value;input.dispatchEvent(new window.Event('input'))};
+ const click=label=>{const btn=[...document.querySelectorAll('button')].find(x=>x.title===label||x.textContent===label);assert(btn,label);btn.click()};
+ const field=name=>q('.kk-storyeditor [aria-label="'+name+'"]');
+ const add=idx=>document.querySelectorAll('.kk-addstop')[idx].click();
+ v.openLab('tour');click('Neuer Vortragsweg');
+ type(field('Name des Vortrags'),'Test');add(0);type(field('Leitfrage'),'Worum geht es?');
+ type(field('Kernaussage'),'Das ist die Antwort.');type(field('Kurze Erklärung'),'Eine Definition.');
+ add(2);add(1);click('↑');click('↓');q('.kk-storyeditor input[type=checkbox]').click();
+ type(field('Leitfrage'),'Was folgt?');click('Speichern und starten');await v.p.pending;
+ assert.deepEqual(m.stories[0].stops.map(s=>s.key),[root.id,b.id,a.id]);
+ assert.equal(window.saved.maps[0].stories[0].name,'Test');
+ const show=v.playback;
+ assert.equal(show.mode,'story');assert.equal(q('h1').textContent,'Worum geht es?');
+ assert.deepEqual(show.slides.map(s=>s.kind),['ask','topic','topic','take','ask','topic']);
+ key('ArrowRight');assert(q('.kk-relationflow'));assert(!show.paper.textContent.includes('Deutungsmacht'));
+ key('d');await Promise.resolve();assert.equal(q('.kk-definition').textContent,'Eine Definition.');
+ key('Escape');assert.equal(show.index,1);key('ArrowRight');
+ key('e');assert.equal(document.activeElement,show.interlude.root);assert.equal(q('.kk-unseen').getAttribute('aria-hidden'),'true');
+ for(let i=1;i<=3;i++){key(' ');assert.equal(show.interlude.stage,i);assert.equal(document.querySelectorAll('.kk-unseen').length,3-i)}
+ key('ArrowLeft');assert.equal(show.interlude.stage,2);key('Escape');assert.equal(show.index,2);
+ key('m');assert(q('.kk-reviewlink').textContent.includes('umfasst'));key('Escape');
+ show.opts.recaps=true;key('ArrowRight');assert.equal(q('h1').textContent,'Das ist die Antwort.');
+ key('ArrowRight');assert.equal(show.interlude.kind,'review');key(' ');assert.equal(show.index,4);
+ key('g');assert.equal(v.sel,a.id);key('F5');assert.equal(v.playback.index,4);
+ assert.equal(v.playback.mode,'story');v.stopTour();
+ console.log('PASS route editor, order, questions, conclusions, automatic recap, stepped relationship and resume');
+ v.openLab('tour');click('Vortragsweg bearbeiten');type(field('Name des Vortrags'),'Lang');click('Speichern');
+ assert.equal(m.stories[0].name,'Lang');
+ click('Neuer Vortragsweg');type(field('Name des Vortrags'),'Kurz');add(0);click('Speichern');
+ assert.equal(m.stories.length,2);
+ root.alias='Aktuell';
+ const slides=story.slides(m,m.stories[1].id,n=>n.alias);
+ assert.equal(slides[0].name,'Aktuell');
+ assert.equal(story.slides({...m,nodes:[a]},m.stories[1].id,n=>n.alias).length,0);
+ assert.throws(()=>story.validate({stories:[{},{}]}));
+ const plugin=new v.p.constructor();await v.p.pending;await plugin.onload();
+ assert.equal(plugin.data.maps[0].stories.length,2);plugin.onunload();
+ const f=window.files.get(b.path);
+ f.body='---\nDefinition: geheim\n---\n%%\nDefinition: intern\n%%\nAuf keinen Fall zeigen.';
+ assert.equal(await lesson.definition(v,b),'');
+ f.body+='\nDefinition: Für alle.\nPrivat.';
+ assert.equal(await lesson.definition(v,b),'Für alle.');
+ assert(lesson.pullback({ox:10,oy:0,z:1},{ox:2000,oy:0,z:1},800,700)>0);
+ assert.equal(lesson.pullback({ox:0,oy:0,z:1},{ox:0,oy:0,z:1},800,700),0);
+ console.log('PASS multiple paths, reloading, renamed and deleted concepts, public definitions and camera distance');
+ m.edges[0].style.ends='both';v.deckPrefs.bundle=true;v.deckPrefs.reverse=true;
+ v.startTour(0,'recall');assert.equal(v.playback.slides[0].count,3);
+ key('d');assert(!q('.kk-interlude'));key('ArrowRight');key('ArrowRight');assert.equal(document.querySelectorAll('.kk-answer').length,2);
+ assert(v.playback.slides.some(s=>s.question&&s.source.key===a.id&&s.key===root.id));
+ v.stopTour();v.startTour(1,'cinema');
+ const deck=v.playback,doc=new JSDOM('<main></main>').window.document;
+ const speaker=factory({app:v.app});speaker.contentEl=doc.querySelector('main');
+ speaker.registerInterval=id=>doc.defaultView.clearInterval(id);
+ speaker.attach(v,deck);
+ assert(deck.screen.classList.contains('kk-audience'));
+ const input=doc.querySelector('textarea');type(doc.querySelector('.kk-deckauthor'),'Test');
+ type(input,'Nur privat');key('o');assert(!deck.drawer);assert(!deck.screen.textContent.includes('Nur privat'));
+ doc.querySelector('.kk-post').click();await v.p.pending;
+ assert.equal(m.comments[0].anchor,a.id);assert.equal(m.comments[0].text,'Nur privat');
+ type(input,'Entwurf');await speaker.onClose();assert(!deck.screen.classList.contains('kk-audience'));
+ key('c');assert.equal(q('.kk-deckcomposer textarea').value,'');
+ v.stopTour();doc.defaultView.close();await v.onClose();v.p.onunload();window.close();
+ console.log('PASS grouped recall, reverse quiz, audience isolation and private comments in a second document')
+})().catch(err=>{console.error(err.stack?.slice(0,800));process.exit(1)});

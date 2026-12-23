@@ -17,6 +17,14 @@ function caption(host,info,el){
 }
 function relations(view,show,shot){
  if(show.mode==='recall'||show.opts.relations===false)return [];
+ if(show.mode==='story'){
+  if(shot.kind!=='topic')return [];
+  const previous=show.slides.slice(0,show.index).reverse().find(s=>s.kind==='topic');
+  const keys=show.storyKeys;
+  const rank=e=>Number(e.a===previous?.key||e.b===previous?.key)*2+Number(!!e.label);
+  return view.m.edges.filter(e=>(e.a===shot.key||e.b===shot.key)&&keys.has(e.a)&&keys.has(e.b))
+    .sort((a,b)=>rank(b)-rank(a))
+ }
  const map=show.mode==='map',keys=new Set(shot.keys);
  const bounds=[];
  if(map){
@@ -111,6 +119,7 @@ function render(view,show,shot,scene,{el,btn,title,styleFor}){
    line.title=hint+' · R'
   }
   highlight(edge);
+  if(delta)show.speaker?.update?.();
   if(delta&&show.drawer==='comment')view.deckDrawer('comment')
  }
  if(more)show.relationMove=update;
@@ -124,7 +133,7 @@ function render(view,show,shot,scene,{el,btn,title,styleFor}){
    show.detail=!show.detail;
    screen.classList.toggle('kk-detail',show.detail);
    show.paper.scrollTop=show.detail?0:show.overviewScroll||0;
-   update(0);view.focus();
+   update(0);view.focus();show.speaker?.update?.();
    if(show.drawer==='comment')view.deckDrawer('comment');
    moveEnd(line,before,show)
   };
