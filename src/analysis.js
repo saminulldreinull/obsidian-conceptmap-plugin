@@ -24,8 +24,8 @@ function combine(original,keep,drop,validate){
   const a=m.nodes.find(n=>n.id===keep),b=m.nodes.find(n=>n.id===drop);
   if(!a||!b||a===b)throw Error('Zwei unterschiedliche Knoten wählen.');
   if(m.edges.some(e=>e.a===keep&&e.b===drop||e.a===drop&&e.b===keep))throw Error('Die beiden Knoten sind direkt verbunden. Zuerst diese Verbindung prüfen.');
-  for(const k of ['image','linkedMap']){
-    if(a[k]&&b[k]&&a[k]!==b[k])throw Error('Unterschiedliche Bilder oder Detailkarten. Bitte zuerst abgleichen.');
+  for(const k of ['image','linkedMap','deckDefinition']){
+    if(a[k]&&b[k]&&a[k]!==b[k])throw Error(k==='deckDefinition'?uiText('Unterschiedliche Definitionen. Bitte zuerst abgleichen.'):'Unterschiedliche Bilder oder Detailkarten. Bitte zuerst abgleichen.');
     if(!a[k]&&b[k]){a[k]=b[k];if(k==='image'&&b.hideCaption)a.hideCaption=true}
   }
   if(!a.parent&&b.parent){a.parent=b.parent;a.side=b.side}
@@ -46,6 +46,7 @@ function combine(original,keep,drop,validate){
     if(item.extraAnchors)item.extraAnchors=[...new Set(item.extraAnchors.map(replace))].filter(k=>k!==item.anchor)
   }
   for(const g of [...m.frames||[],...m.shots||[]])g.keys=[...new Set(g.keys.map(replace))];
+  for(const path of m.stories||[])for(const stop of path.stops)stop.key=replace(stop.key);
   const groups=(m.frames||[]).filter(g=>g.keys.includes(keep));
   if(groups.length>1)throw Error('Die Knoten gehören zu verschiedenen Gruppen.');
   validate(m);return m

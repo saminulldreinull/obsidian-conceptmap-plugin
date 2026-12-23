@@ -539,7 +539,7 @@
 .kk-root .kk-drawingframe .kk-world *{pointer-events:none!important}
 .kk-root .kk-framedraft{position:absolute;pointer-events:none;z-index:16;border:1.5px dashed var(--ka);border-radius:14px;background:var(--kk-wash);color:var(--kt);padding:10px;font-size:12px;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
 .kk-root .kk-freeframe{background:#8899b011;border:1.5px solid #8799af8a;border-radius:12px}
-.kk-root .kk-freeframe.kk-currentframe{outline:2px solid var(--ka);outline-offset:1px}
+.kk-root .kk-mapframe.kk-currentframe{outline:2px solid var(--ka);outline-offset:1px}
 .kk-root .kk-freeframe .kk-framehead{top:-2px;left:0;transform-origin:bottom left;transform:translateY(-100%) scale(clamp(.7,var(--kk-grip-scale),3));border:1px solid var(--kb);padding:1px 5px;max-width:320px;gap:0}
 .kk-root .kk-freeframe .kk-framecaption{max-width:230px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kk-root .kk-framegrip{position:absolute;left:0;top:0;pointer-events:auto;background:var(--kp);border:1.6px solid var(--ka);width:12px;height:12px;border-radius:4px;scale:var(--kk-grip-scale,1);translate:-50% -50%;cursor:nwse-resize}
@@ -1110,3 +1110,53 @@ body:not(.is-mobile):has(.status-bar) .workspace-leaf-content .view-content.kk-r
 .kk-screen .kk-locator g{transform-origin:132px 43px}
 .kk-screen:is(.kk-detail,.kk-paused) .kk-locator{display:none}
 .kk-screen .kk-recall .kk-answer:not(:last-of-type){opacity:.58;font-size:clamp(18px,3cqw,38px);margin-bottom:10px}
+
+/* Canvas outline, graph paths and diagnostics share a compact tool switcher. */
+.kk-root .kk-panel.kk-lab:has(.kk-graphnav){flex-basis:350px}
+.kk-root :is(.kk-graphnav,.kk-graphfilters){
+ display:flex;align-items:center;gap:3px;padding:3px;background:var(--ks);border-radius:10px;flex-wrap:wrap
+}
+.kk-root .kk-graphnav{margin-bottom:12px}
+.kk-root :is(.kk-graphnav,.kk-graphfilters) button.kk-btn{flex:1;gap:6px;min-width:0;font-size:12px;height:30px;color:var(--km);padding:4px 7px}
+.kk-root .kk-graphnav small{font-size:12px}
+.kk-root :is(.kk-graphnav,.kk-graphfilters) button.kk-btn[aria-pressed=true]{color:var(--kt);background:var(--kp);box-shadow:0 1px 5px #0001}
+.kk-root .kk-graphsearch{display:grid;gap:8px;position:sticky;top:48px;z-index:1;background:var(--kp);padding:4px 0}
+.kk-root .kk-graphstatus{padding:0 5px;color:var(--km);font-size:11px}
+.kk-root .kk-objectrow{display:flex;align-items:center;flex-wrap:wrap;min-height:34px;border-radius:7px;gap:1px;
+ padding-left:calc(10px * var(--level));margin:1px 0;transition:background .12s}
+.kk-root .kk-objectrow:hover,.kk-root .kk-objectrow:focus-within{background:var(--ks)}
+.kk-root :is(.kk-objectrow,.kk-lintrule .kk-btn).kk-current{background:var(--kk-wash);box-shadow:inset 2px 0 var(--ka)}
+.kk-root .kk-objectmark,.kk-root .kk-objectrow .kk-compact{display:grid;place-items:center;min-width:23px;width:23px;height:26px;padding:2px;color:var(--km)}
+.kk-root .kk-objectrow .kk-icon svg{width:14px;height:14px}
+.kk-root .kk-objectrow .kk-objectname,.kk-root .kk-lintrule .kk-btn{
+ display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;white-space:normal;
+ word-break:normal;overflow-wrap:anywhere;line-height:1.35;min-width:0;gap:2px;flex:1 1 74px;height:auto;padding:7px 5px;font-size:13px
+}
+.kk-root .kk-objectrow .kk-objectname span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.kk-root .kk-objectrow small,.kk-root .kk-lintrule small{color:var(--km);font-size:11px;font-weight:450}
+.kk-root .kk-edgecount{padding-inline:3px;font-variant-numeric:tabular-nums}
+.kk-root .kk-rootdrop{text-align:center;border:1px dashed var(--kb);padding:7px;color:var(--km);font-size:11px;border-radius:7px;margin:6px 0}
+.kk-root .kk-graphlist .kk-dropinto{background:var(--kk-wash);outline:2px solid var(--ka);outline-offset:-2px}
+.kk-root .kk-outlineedit{display:flex;align-items:center;gap:2px;flex:1 0 100%;min-width:0;padding:4px}
+.kk-root .kk-outlineedit :is(textarea,select){flex:1;min-width:0;width:100%;font-size:13px}
+.kk-root .kk-outlineedit textarea{min-height:62px;resize:vertical;line-height:1.35}
+.kk-root .kk-directioncheck{display:flex;align-items:center;gap:7px;padding:13px 3px}
+.kk-root .kk-swap{display:flex;margin:3px auto;color:var(--km)}
+.kk-root .kk-pathresult{margin-top:14px}
+.kk-root .kk-pathresult :is(.kk-pathnode,.kk-pathverb){
+ display:block;line-height:1.38;width:100%;height:auto;white-space:normal;overflow-wrap:anywhere;text-align:left;padding:9px 12px
+}
+.kk-root .kk-pathresult .kk-pathnode{background:var(--ks);font-weight:600}
+.kk-root .kk-pathresult .kk-pathverb{color:var(--km);margin-left:11px;width:calc(100% - 11px);border-left:2px solid var(--ka);border-radius:0}
+.kk-root .kk-lintrule{border-top:1px solid var(--kb);padding:5px 0}
+.kk-root .kk-lintrule summary{padding:10px 6px;cursor:pointer;font-size:13px;font-weight:580}
+.kk-root .kk-lintrule summary small{float:right;min-width:24px;text-align:center;border-radius:12px;padding:2px 5px;background:var(--ks)}
+.kk-root .kk-lintrule .kk-btn{width:100%;padding:8px 13px}
+.kk-root .kk-area .kk-world.kk-pathactive :is(.kk-node,.kk-edge,.kk-pin).kk-onpath{opacity:1!important;outline:2px solid var(--ka);outline-offset:3px}
+.kk-root .kk-area .kk-pathactive .kk-onpath>.kk-text{visibility:visible!important}
+.kk-root .kk-area .kk-pathactive g.kk-onpath path:not(.kk-hit){stroke:var(--ka)}
+.kk-root .kk-area .kk-pathactive g.kk-onpath path:first-child{stroke:var(--kk-halo)}
+.kk-root .kk-area .kk-pathactive g.kk-onpath polygon{fill:var(--ka)}
+.kk-root .kk-area .kk-pathactive :is(.kk-dimmed,.kk-mapframe){opacity:.14!important}
+@media (hover:hover){.kk-root .kk-objectrow:not(:hover,:focus-within,.kk-current) .kk-objectname~button{opacity:.62}}
+@media(prefers-reduced-motion:reduce){.kk-root .kk-objectrow{transition:none}}

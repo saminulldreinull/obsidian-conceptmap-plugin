@@ -4,6 +4,60 @@ const __modules=Object.create(null);
 __modules["english"]=(()=>{const module={exports:{}};
 'use strict';
 module.exports={
+  "Thema verschieben": "Move topic",
+  "Unterschiedliche Definitionen. Bitte zuerst abgleichen.": "The definitions differ. Review them before merging.",
+  "Canvas-Gliederung": "Canvas outline",
+  "Pfad-Explorer": "Path explorer",
+  "Canvas-Linter": "Canvas linter",
+  "Baum": "Tree",
+  "Pfade": "Paths",
+  "Prüfen": "Check",
+  "Objekte suchen, bearbeiten und verschachteln": "Search, edit and nest objects",
+  "Zwei Konzepte über Pfeile verbinden": "Find connections between two concepts",
+  "Struktur und Begriffe prüfen": "Check structure and terminology",
+  "Objekte und Verbindungen suchen": "Search objects and relationships",
+  "Übergeordnetes Thema": "Parent topic",
+  "Oberste Ebene": "Top level",
+  "Zum Lösen hierher ziehen": "Drag here to move to the top level",
+  "Ohne Beschriftung": "No label",
+  "Objekte": "Objects",
+  "Alle Pfeile": "All links",
+  "Querverweise": "Cross-links",
+  "Startkonzept": "Starting concept",
+  "Zielkonzept": "Target concept",
+  "Start und Ziel tauschen": "Swap start and target",
+  "Pfeilrichtung beachten": "Follow arrow direction",
+  "Auswahl übernehmen": "Use selection",
+  "Suchgrenze erreicht.": "Search limit reached.",
+  "Zwei Konzepte auswählen.": "Select two concepts.",
+  "Zwei verschiedene Konzepte wählen.": "Choose two different concepts.",
+  "Kein Weg in dieser Richtung.": "No path in this direction.",
+  "Keine Verbindung gefunden.": "No connection found.",
+  "Pfad": "Path",
+  "Gesamten Pfad zeigen": "Show entire path",
+  "Bis zu fünf kurze Wege ohne Schleifen.": "Up to five short paths without loops.",
+  "Linien ohne Spitze gelten in beiden Richtungen.": "Undirected links can be followed both ways.",
+  "Hinweise filtern": "Filter findings",
+  "Definitionen werden geprüft …": "Checking definitions …",
+  "Hinweise": "Findings",
+  "Prüfvorschläge, keine automatischen Änderungen.": "For review only. No automatic changes.",
+  "Erneut prüfen": "Run again",
+  "Geprüft werden unter anderem Gegenbegriffe, Verneinungen, Kürzel, sieben oder mehr Anschlüsse und mindestens drei parallele Pfeile.": "Checks include opposite terms, negation, acronyms, seven or more connections and three or more parallel links.",
+  "Isolierte Konzepte": "Isolated concepts",
+  "Fehlende Beschriftungen": "Missing labels",
+  "Mögliche Duplikate": "Potential duplicates",
+  "Mögliche Widersprüche": "Possible contradictions",
+  "Dichte Verbindungen": "Dense connections",
+  "Undefinierte Fachbegriffe": "Undefined terms",
+  "Kein Pfeil berührt dieses Thema.": "No link touches this topic.",
+  "Verbindungen an einem Knoten": "connections at one node",
+  "Ähnlicher Titel": "Similar title",
+  "Kürzel oder Fachbegriff ohne öffentliche Definition.": "Acronym or term without a public definition.",
+  "Elternbeziehung ohne Text": "Parent link without text",
+  "Pfeile zwischen zwei Themen": "links between two topics",
+  "Ein Thema kann nicht sein eigener Vorfahr sein.": "A topic cannot be its own ancestor.",
+  "Mehrere Elternpfeile zuerst prüfen.": "Check multiple parent links first.",
+  "Frames": "Frames",
   "Z bewegt die Kamera, E baut eine Beziehung auf, M zeigt den Rückblick, D erklärt einen Begriff und P öffnet die Regie.": "Z toggles cinematic zoom. E builds a relationship, M opens a recap, D shows a definition and P opens presenter view.",
   "Räumlicher Zoom": "Cinematic zoom",
   "Beziehung aufbauen": "Build relationship",
@@ -3170,8 +3224,8 @@ function combine(original,keep,drop,validate){
   const a=m.nodes.find(n=>n.id===keep),b=m.nodes.find(n=>n.id===drop);
   if(!a||!b||a===b)throw Error('Zwei unterschiedliche Knoten wählen.');
   if(m.edges.some(e=>e.a===keep&&e.b===drop||e.a===drop&&e.b===keep))throw Error('Die beiden Knoten sind direkt verbunden. Zuerst diese Verbindung prüfen.');
-  for(const k of ['image','linkedMap']){
-    if(a[k]&&b[k]&&a[k]!==b[k])throw Error('Unterschiedliche Bilder oder Detailkarten. Bitte zuerst abgleichen.');
+  for(const k of ['image','linkedMap','deckDefinition']){
+    if(a[k]&&b[k]&&a[k]!==b[k])throw Error(k==='deckDefinition'?uiText('Unterschiedliche Definitionen. Bitte zuerst abgleichen.'):'Unterschiedliche Bilder oder Detailkarten. Bitte zuerst abgleichen.');
     if(!a[k]&&b[k]){a[k]=b[k];if(k==='image'&&b.hideCaption)a.hideCaption=true}
   }
   if(!a.parent&&b.parent){a.parent=b.parent;a.side=b.side}
@@ -3192,6 +3246,7 @@ function combine(original,keep,drop,validate){
     if(item.extraAnchors)item.extraAnchors=[...new Set(item.extraAnchors.map(replace))].filter(k=>k!==item.anchor)
   }
   for(const g of [...m.frames||[],...m.shots||[]])g.keys=[...new Set(g.keys.map(replace))];
+  for(const path of m.stories||[])for(const stop of path.stops)stop.key=replace(stop.key);
   const groups=(m.frames||[]).filter(g=>g.keys.includes(keep));
   if(groups.length>1)throw Error('Die Knoten gehören zu verschiedenen Gruppen.');
   validate(m);return m
@@ -5209,6 +5264,495 @@ function locator(v,show,prev,s,scene){
 module.exports={open,close,go,canReview,edgeFor,topic,definition,transition,pullback,locator};
 
 return module.exports;})();
+__modules["graph"]=(()=>{const module={exports:{}};
+'use strict';
+const {uiText:t}=__modules["locale"];
+const arrows={start:'←',end:'→',both:'↔',none:'—'};
+function arrow(ends,flip=false){
+ if(flip&&['start','end'].includes(ends))ends=ends==='start'?'end':'start';
+ return arrows[ends]||'—'
+}
+function index(m,title,styleFor){
+ const nodes=new Map(m.nodes.map(n=>[n.id,n]));
+ const names=new Map(m.nodes.map(n=>[n.id,title(n)]));
+ const edges=new Map(),adj=new Map(m.nodes.map(n=>[n.id,[]]));
+ for(const e of m.edges){
+  if(!nodes.has(e.a)||!nodes.has(e.b))continue;
+  const ends=styleFor(m,e).ends;
+  edges.set(e.id,{e,ends});
+  adj.get(e.a).push({next:e.b,e,allowed:ends!=='start'});
+  adj.get(e.b).push({next:e.a,e,allowed:ends!=='end'})
+ }
+ return {nodes,names,edges,adj}
+}
+// Yen's loopless paths with unweighted breadth-first spur searches. Preserve
+// parallel edges and stop at a work budget on unusually large or dense graphs.
+function routes(g,from,to,directed=false,limit=5){
+ const results=[],pool=new Map();
+ let work=0,truncated=false;
+ if(from===to||!g.nodes.has(from)||!g.nodes.has(to))return {results,truncated};
+ function bfs(start,banned,omit){
+  const q=[start],seen=new Map([[start,null]]);
+  for(let i=0;i<q.length;i++){
+   const k=q[i];
+   for(const {next,e,allowed} of g.adj.get(k)){
+    if(++work>500000){truncated=true;return}
+    if(directed&&!allowed||seen.has(next)||banned.has(next)||omit.has(e.id))continue;
+    seen.set(next,{k,id:e.id});
+    if(next===to){
+     const nodes=[to],edges=[];
+     for(let step=seen.get(to);step;step=seen.get(step.k)){nodes.push(step.k);edges.push(step.id)}
+     return {nodes:nodes.reverse(),edges:edges.reverse()}
+    }
+    q.push(next)
+   }
+  }
+ }
+ const first=bfs(from,new Set(),new Set());
+ if(first)results.push(first);
+ while(results.length&&results.length<limit&&!truncated){
+  const last=results.at(-1),blocked=new Set();
+  let same=results.slice();
+  for(let i=0;i<last.edges.length&&!truncated;i++){
+   const spur=bfs(last.nodes[i],blocked,new Set(same.map(r=>r.edges[i])));
+   if(spur){
+    const edges=last.edges.slice(0,i).concat(spur.edges);
+    pool.set(JSON.stringify(edges),{nodes:last.nodes.slice(0,i).concat(spur.nodes),edges})
+   }
+   blocked.add(last.nodes[i]);same=same.filter(r=>r.edges[i]===last.edges[i]);
+   if(pool.size>500||i>=500)truncated=true
+  }
+  if(!pool.size||truncated)break;
+  let best;
+  for(const candidate of pool.values())if(!best||candidate.edges.length<best.edges.length)best=candidate;
+  pool.delete(JSON.stringify(best.edges));results.push(best)
+ }
+ return {results,truncated}
+}
+const rules=[
+ ['isolated','Isolierte Konzepte'],['labels','Fehlende Beschriftungen'],['duplicates','Mögliche Duplikate'],
+ ['conflicts','Mögliche Widersprüche'],['complex','Dichte Verbindungen'],['terms','Undefinierte Fachbegriffe']
+];
+function normalize(s){
+ return s.toLowerCase().normalize('NFKD').replace(/\p{M}/gu,'').replace(/ß/g,'ss').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
+}
+const opposites=[['erhöht','senkt'],['fördert','hemmt'],['ermöglicht','verhindert'],['enthält','schließt aus'],
+ ['increases','decreases'],['enables','prevents'],['supports','opposes'],['requires','excludes']].map(pair=>pair.map(normalize));
+function lint(g,defined=new Set()){
+ const issues=[],titles=new Map(),pairs=new Map(),threads=new Set();
+ const emit=(rule,label,ids,detail)=>issues.push({rule,label,ids,detail});
+ for(const [key,n] of g.nodes){
+  const name=g.names.get(key),list=g.adj.get(key);
+  if(!list.length)emit('isolated',name,[key],t('Kein Pfeil berührt dieses Thema.'));
+  if(list.length>=7)emit('complex',name,[key,...list.map(x=>x.e.id)],list.length+' '+t('Verbindungen an einem Knoten'));
+  const norm=normalize(name).replaceAll(' ','');
+  for(const token of [norm&&'name:'+norm,n.path?.trim()&&'path:'+n.path]){
+   if(!token)continue;
+   if(titles.has(token)){
+    const prev=titles.get(token),pair=JSON.stringify([prev,key]);
+    if(!threads.has(pair))emit('duplicates',name,[prev,key],g.names.get(prev)+' · '+t(token.startsWith('path:')?'Gleiche Seite':'Ähnlicher Titel'));
+    threads.add(pair)
+   }else titles.set(token,key)
+  }
+  if(!defined.has(key)&&!n.deckDefinition?.trim()&&/(?:^|[^\p{L}\d])(?:[A-ZÄÖÜ]{2,}[0-9]*|[A-Za-z]+[A-Z][a-z]+|[A-Z]+\d+[A-Za-z0-9]*)(?![\p{L}\d])/u.test(name))
+    emit('terms',name,[key],t('Kürzel oder Fachbegriff ohne öffentliche Definition.'))
+ }
+ for(const {e,ends} of g.edges.values()){
+  const a=ends==='start'?e.b:e.a,b=ends==='start'?e.a:e.b;
+  const name=g.names.get(e.a)+' '+arrow(ends)+' '+g.names.get(e.b);
+  if(!e.label?.trim())emit('labels',name,[e.id,e.a,e.b],t(e.tree?'Elternbeziehung ohne Text':'Querverbindung ohne Beschriftung'));
+  const pair=JSON.stringify([a,b].sort());
+  if(!pairs.has(pair))pairs.set(pair,[]);
+  pairs.get(pair).push({e,a,b,ends,name,label:normalize(e.label||'')})
+ }
+ for(const links of pairs.values()){
+  const {a,b,name}=links[0];
+  if(links.length>=3)emit('complex',name,[a,b,...links.map(x=>x.e.id)],links.length+' '+t('Pfeile zwischen zwei Themen'));
+  const seen=new Map(),conflicts=new Set();
+  for(const {e,a:source,ends,label} of links){
+   if(!label)continue;
+   const polarity=/(^| )(nicht|not|never|kein|keine|no)( |$)/.test(label);
+   const phrase=label.replace(/(^| )(nicht|not|never|kein|keine|no)(?= |$)/g,' ').replace(/ +/g,' ').trim();
+   const anti=opposites.find(x=>x.includes(phrase));
+   const token=JSON.stringify([['both','none'].includes(ends)?ends:source,anti?.[0]||phrase]);
+   const sign=polarity!==!!(anti&&phrase===anti[1]);
+   const prior=seen.get(token);
+   if(prior&&prior.sign!==sign&&!conflicts.has(token)){
+    emit('conflicts',name,[prior.e.id,e.id,a,b],prior.e.label+'  /  '+e.label);conflicts.add(token)
+   }else if(!prior)seen.set(token,{sign,e})
+  }
+ }
+ return issues
+}
+function children(m){
+ const by=new Map(),nodes=new Set(m.nodes.map(n=>n.id));
+ for(const n of m.nodes){
+  const parent=nodes.has(n.parent)?n.parent:null;
+  if(!by.has(parent))by.set(parent,[]);
+  by.get(parent).push(n)
+ }
+ for(const group of by.values())group.sort((a,b)=>(a.outlineOrder??Infinity)-(b.outlineOrder??Infinity)||a.y-b.y||a.x-b.x);
+ return by
+}
+function move(v,n,parent,ui){
+ const m=v.m,by=new Map(m.nodes.map(n=>[n.id,n]));
+ if(!n||by.get(n.id)!==n||parent&&by.get(parent.id)!==parent||v.preview||v.model||v.busy||v.editing||v.tracking||v.playback)return;
+ if((n.parent||null)===(parent?.id||null))return;
+ const visited=new Set([n.id]);
+ for(let p=parent;p;p=by.get(p.parent)){
+  if(visited.has(p.id))return t('Ein Thema kann nicht sein eigener Vorfahr sein.');
+  visited.add(p.id)
+ }
+ const old=m.edges.filter(e=>e.tree&&e.b===n.id);
+ if(old.length>1)return t('Mehrere Elternpfeile zuerst prüfen.');
+ v.remember();
+ delete n.outlineOrder;
+ if(!parent){
+  delete n.parent;
+  // Detaching never deletes captions, comments or notes anchored to the edge.
+  if(old[0])old[0].tree=false
+ }else{
+  n.parent=parent.id;parent.fold=false;
+  if(old[0]){old[0].a=parent.id;v.resetBend(old[0])}
+  else m.edges.push({id:ui.id(),a:parent.id,b:n.id,label:'',tree:true})
+ }
+ v.graphState?.collapsed.delete(parent?.id);
+ v.sel=n.id;v.save()
+}
+module.exports={index,arrow,routes,rules,lint,children,move};
+
+return module.exports;})();
+__modules["graph-panel"]=(()=>{const module={exports:{}};
+'use strict';
+const {uiText:t}=__modules["locale"];
+const graph=__modules["graph"];
+const {definition}=__modules["lesson"];
+const sections={outline:['list-tree','Canvas-Gliederung'],paths:['route','Pfad-Explorer'],lint:['list-checks','Canvas-Linter']};
+function state(v){
+ if(v.graphState?.map!==v.m)v.graphState={map:v.m,collapsed:new Set(),query:'',tab:'tree'};
+ return v.graphState
+}
+function active(v){
+ const s=v.graphState;
+ if(!v.playback&&s?.map===v.m&&sections[v.panel]&&s.panel===v.panel)return s
+}
+function render(v,ui){
+ const {el,btn,body,icon,title,styleFor}=ui,m=v.m,s=state(v);
+ if(s.panel!==v.panel){s.panel=v.panel;s.highlight=null;s.reveal=null;s.index=0}
+ const g=graph.index(m,title,styleFor);
+ const tabs=el(body,'nav','graphnav');
+ for(const [key,[symbol,label]] of Object.entries(sections)){
+  const b=icon(tabs,symbol,t(label),()=>v.openLab(key));
+  b.setAttribute('aria-pressed',String(key===v.panel));
+  el(b,'small',null,t(({outline:'Baum',paths:'Pfade',lint:'Prüfen'})[key]))
+ }
+ function expand(ids){
+  const keys=new Set(ids);
+  for(const id of ids){
+   const edge=g.edges.get(id)?.e;
+   if(edge){keys.add(edge.a);keys.add(edge.b)}
+   const pin=m.pins.find(p=>p.id===id);
+   if(pin?.anchor){
+    keys.add(pin.anchor);const anchor=g.edges.get(pin.anchor)?.e;
+    if(anchor){keys.add(anchor.a);keys.add(anchor.b)}
+   }
+  }
+  return keys
+ }
+ function show(ids,{highlight=false,frame=false,select=false,fit=false}={}){
+  if(v.m!==m||v.editing||v.busy||v.tracking||v.playback||!body.isConnected)return;
+  s.reveal=expand(ids);
+  s.highlight=highlight?new Set(s.reveal):null;
+  if(select){v.sel=frame?null:ids[0];if(frame)v.activeFrame=ids[0]}
+  v.paint();v.transform();v.quick();
+  const box=v.shotBox([...s.reveal]);
+  if(box){
+   if(fit||box.w*v.z>v.area.clientWidth-65||box.h*v.z>v.area.clientHeight-85||v.z<.42)v.fit(box);
+   else v.reveal(box)
+  }
+  if(select)for(const r of body.querySelectorAll('[data-object]'))r.classList.toggle('kk-current',r.dataset.object===ids[0])
+ }
+ const api={...ui,show,g,s,m};
+ if(v.panel==='outline')outline(v,api);
+ if(v.panel==='paths')explorer(v,api);
+ if(v.panel==='lint')lint(v,api)
+}
+function outline(v,ui){
+ const {el,btn,body,icon,field,normQuery,title,show,s,g,m}=ui;
+ const head=el(body,'div','graphsearch');
+ const input=field(t('Objekte und Verbindungen suchen'),s.query,head);input.type='search';
+ const filters=el(head,'div','graphfilters');
+ const list=el(body,'div','graphlist');
+ const children=graph.children(m);
+ const editable=!v.preview&&!v.model;
+ const status=el(head,'small','graphstatus');status.setAttribute('role','status');
+ const tabs=[];
+ let dragging,hover;
+ const clear=()=>{clearTimeout(hover);dragging=null;list.querySelector('.kk-dropinto')?.classList.remove('kk-dropinto')};
+ function drop(row,parent){
+  row.ondragover=e=>{
+   if(!dragging||dragging===parent)return;
+   e.preventDefault();e.stopPropagation();if(e.dataTransfer)e.dataTransfer.dropEffect='move';
+   row.classList.add('kk-dropinto')
+  };
+  row.ondragleave=e=>{if(!row.contains(e.relatedTarget))row.classList.remove('kk-dropinto')};
+  row.ondrop=e=>{
+   if(!dragging)return;
+   e.preventDefault();e.stopPropagation();
+   const n=dragging;clear();
+   const error=graph.move(v,n,parent,ui);
+   if(error)status.textContent=error
+  }
+ }
+ function edit(row,o,prop,label){
+  clear();
+  const old=prop==='alias'?title(o):o[prop]||'';
+  const form=el(row,'div','outlineedit');
+  const text=el(form,'textarea');text.setAttribute('aria-label',label);text.value=old;
+  const cancel=()=>{form.remove();row.draggable=prop==='alias'};
+  const save=()=>{
+   if(!form.isConnected||v.m!==m||v.busy||v.tracking||v.model||v.preview||v.playback)return;
+   const value=text.value.trim();
+   if(value===old)return cancel();
+   if(!value&&(prop==='name'||prop==='text')){text.focus();return}
+   v.remember();
+   if(!value&&prop==='alias')delete o.alias;else o[prop]=value;
+   v.save()
+  };
+  text.onkeydown=e=>{
+   e.stopPropagation();if(e.isComposing)return;
+   if(e.key==='Escape'){e.preventDefault();cancel()}
+   else if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();save()}
+  };
+  row.draggable=false;
+  icon(form,'check',t('Speichern'),save);icon(form,'x',t('Abbrechen'),cancel);
+  text.focus();text.select()
+ }
+ function actions(row,n,siblings){
+  const menu=el(row,'div','outlineedit');
+  const select=el(menu,'select','labfield');select.setAttribute('aria-label',t('Übergeordnetes Thema'));
+  el(select,'option',null,t('Oberste Ebene')).value='';
+  for(const x of m.nodes)if(x.id!==n.id)el(select,'option',null,title(x)).value=x.id;
+  select.value=n.parent||'';
+  icon(menu,'check',t('Thema verschieben'),()=>{
+   const error=graph.move(v,n,g.nodes.get(select.value),ui);
+   if(error)status.textContent=error;else menu.remove()
+  });
+  const i=siblings.indexOf(n);
+  for(const [delta,symbol,label] of [[-1,'arrow-up','Nach oben'],[1,'arrow-down','Nach unten']]){
+   const b=icon(menu,symbol,t(label),()=>{
+    if(!menu.isConnected||v.m!==m||v.preview||v.model)return;
+    const ordered=siblings.slice();ordered.splice(i,1);ordered.splice(i+delta,0,n);
+    v.remember();ordered.forEach((item,j)=>item.outlineOrder=j);v.save()
+   });
+   b.disabled=!siblings[i+delta]
+  }
+  icon(menu,'x',t('Abbrechen'),()=>menu.remove())
+ }
+ function add(o,prop,label,detail,depth=0){
+  const row=el(list,'div','objectrow');
+  const node=prop==='alias',frame=prop==='name';
+  row.dataset.object=o.id;row.style.setProperty('--level',Math.min(depth,6));
+  row.classList.toggle('kk-current',(frame?v.activeFrame:v.sel)===o.id);
+  if(node&&children.has(o.id)){
+   const folded=s.collapsed.has(o.id);
+   const button=icon(row,folded?'chevron-right':'chevron-down',t(folded?'Aufklappen':'Einklappen'),()=>{
+    if(folded)s.collapsed.delete(o.id);else s.collapsed.add(o.id);draw()
+   });
+   button.setAttribute('aria-expanded',String(!folded))
+  }else el(row,'span','objectmark',node?'·':frame?'▢':prop==='label'?'⤷':'✎');
+  const focus=()=>show([o.id],{select:true,frame});
+  const b=btn(row,'',e=>{
+   if(node&&(e.shiftKey||e.metaKey||e.ctrlKey)){clear();v.toggleKey(o.id);return}
+   focus()
+  },label);
+  b.classList.add('kk-objectname');
+  if(detail)el(b,'small',null,detail);
+  el(b,'span',null,label);
+  if(node&&g.adj.get(o.id)?.length)el(row,'small','edgecount',g.adj.get(o.id).length);
+  row.onpointerenter=e=>{
+   clearTimeout(hover);
+   if(!dragging&&!e.buttons&&!e.shiftKey&&!e.metaKey&&!e.ctrlKey&&e.pointerType!=='touch')
+    hover=setTimeout(()=>{if(row.isConnected&&!dragging&&!list.querySelector('.kk-outlineedit'))focus()},110)
+  };
+  row.onpointerleave=()=>clearTimeout(hover);
+  b.onfocus=()=>{if(b.matches(':focus-visible'))focus()};
+  if(!editable)return;
+  const editor=()=>{if(!row.querySelector('.kk-outlineedit'))edit(row,o,prop,label)};
+  icon(row,'pencil',t('Bearbeiten'),editor);b.ondblclick=editor;
+  if(!node)return;
+  icon(row,'corner-down-right',t('Thema verschieben'),()=>{
+   if(!row.querySelector('.kk-outlineedit'))actions(row,o,children.get(g.nodes.has(o.parent)?o.parent:null))
+  });
+  row.draggable=true;
+  row.ondragstart=e=>{
+   clearTimeout(hover);dragging=o;
+   e.dataTransfer?.setData('application/x-konzeptkarten-node',o.id);
+   if(e.dataTransfer)e.dataTransfer.effectAllowed='move'
+  };
+  row.ondragend=clear;drop(row,o)
+ }
+ function draw(){
+  clear();list.replaceChildren();const q=normQuery(s.query);
+  for(const b of tabs)b.setAttribute('aria-pressed',String(b.dataset.tab===s.tab));
+  const match=label=>!q||normQuery(label).includes(q);
+  if(s.tab==='tree'){
+   if(editable)drop(el(list,'div','rootdrop',t('Zum Lösen hierher ziehen')),null);
+   const todo=(children.get(null)||[]).map(n=>[n,0]).reverse(),seen=new Set();
+   while(todo.length){
+    const [n,d]=todo.pop();if(seen.has(n.id))continue;seen.add(n.id);
+    const relation=g.adj.get(n.id).find(x=>x.e.tree&&x.e.b===n.id)?.e;
+    const detail=relation?.label?graph.arrow(g.edges.get(relation.id).ends)+' '+relation.label:'';
+    if(match(title(n)+' '+detail))add(n,'alias',title(n),detail,q?0:d);
+    if(q||!s.collapsed.has(n.id))for(const child of [...children.get(n.id)||[]].reverse())todo.push([child,d+1])
+   }
+   for(const [arr,prop,type] of [[m.frames||[],'name','Frames'],[m.pins,'text','Haftnotizen']]){
+    const found=arr.filter(x=>match(x[prop]));
+    if(found.length)el(list,'div','labsub',t(type));
+    for(const o of found)add(o,prop,o[prop]||t(type))
+   }
+  }
+  if(q||s.tab!=='tree'){
+   if(s.tab==='tree')el(list,'div','labsub',t('Verbindungen'));
+   for(const {e,ends} of g.edges.values()){
+    if(s.tab==='cross'&&e.tree)continue;
+    const pair=g.names.get(e.a)+'  '+graph.arrow(ends)+'  '+g.names.get(e.b);
+    const label=e.label||t('Ohne Beschriftung');
+    if(match(pair+' '+label))add(e,'label',label,pair)
+   }
+  }
+  const total=list.querySelectorAll('[data-object]').length;
+  status.textContent=total?total+' '+t('Objekte'):t('Keine Treffer')
+ }
+ for(const [key,label] of [['tree','Baum'],['links','Alle Pfeile'],['cross','Querverweise']]){
+  const b=btn(filters,t(label),()=>{s.tab=key;draw()});b.dataset.tab=key;tabs.push(b)
+ }
+ input.oninput=()=>{s.query=input.value;draw()};
+ input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)list.querySelector('.kk-objectname')?.click()});
+ draw()
+}
+function explorer(v,{body,el,btn,s,g,show,help,icon}){
+ const picked=[...v.pickedKeys()].filter(key=>g.nodes.has(key));
+ if(!g.nodes.has(s.from))s.from=picked[0]||'';
+ if(!g.nodes.has(s.to))s.to=picked[1]||'';
+ if(picked.length===2&&s.seed!==JSON.stringify(picked)){[s.from,s.to]=picked;s.seed=JSON.stringify(picked)}
+ const sorted=[...g.names].sort((a,b)=>a[1].localeCompare(b[1]));
+ function choice(key,label){
+  const field=el(body,'select','labfield');field.setAttribute('aria-label',t(label));
+  el(field,'option',null,t(label)).value='';
+  for(const [id,name] of sorted)el(field,'option',null,name).value=id;
+  field.value=s[key];field.onchange=()=>{s[key]=field.value;s.index=0;search(true)};return field
+ }
+ const from=choice('from','Startkonzept');
+ const swap=icon(body,'arrow-down-up',t('Start und Ziel tauschen'),()=>{
+  [s.from,s.to]=[s.to,s.from];from.value=s.from;to.value=s.to;s.index=0;search(true)
+ });
+ swap.classList.add('kk-swap');
+ const to=choice('to','Zielkonzept');
+ const check=el(body,'label','directioncheck'),direction=el(check,'input');
+ direction.type='checkbox';direction.checked=!!s.directed;
+ el(check,'span',null,t('Pfeilrichtung beachten'));
+ direction.onchange=()=>{s.directed=direction.checked;s.index=0;search(true)};
+ const use=btn(body,t('Auswahl übernehmen'),()=>{
+  [s.from,s.to]=picked;from.value=s.from;to.value=s.to;s.index=0;search(true)
+ });
+ use.disabled=picked.length!==2;
+ btn(body,t('Zurücksetzen'),()=>{
+  s.from=s.to=from.value=to.value='';s.index=0;search(true);
+  if(s.before){const {ox,oy,z}=s.before;Object.assign(v,{ox,oy,z});v.transform()}
+ });
+ const out=el(body,'div','pathresult');
+ function search(repaint){
+  out.replaceChildren();
+  const {results,truncated}=graph.routes(g,s.from,s.to,s.directed);
+  if(!results.length){
+   s.reveal=s.highlight=null;
+   if(repaint){v.paint();v.transform();v.quick()}
+   el(out,'p','labhelp',t(truncated?'Suchgrenze erreicht.':!s.from||!s.to?'Zwei Konzepte auswählen.':
+    s.from===s.to?'Zwei verschiedene Konzepte wählen.':s.directed?'Kein Weg in dieser Richtung.':'Keine Verbindung gefunden.'));
+   return
+  }
+  s.index=Math.min(s.index||0,results.length-1);
+  const tabs=el(out,'div','graphfilters');
+  function choose(i){s.index=i;search(true)}
+  for(const [i,path] of results.entries()){
+   const b=btn(tabs,String(i+1),()=>choose(i),t('Pfad')+' '+(i+1));
+   b.setAttribute('aria-pressed',String(i===s.index))
+  }
+  const route=results[s.index],keys=[...route.nodes,...route.edges];
+  s.highlight=s.reveal=new Set(keys);
+  if(repaint)show(keys,{highlight:true,fit:true});
+  else if(s.fit){
+   s.fit=false;
+   queueMicrotask(()=>{if(out.isConnected&&active(v)===s)show(keys,{highlight:true,fit:true})})
+  }
+  el(out,'p','labhelp',t('Pfad')+' '+(s.index+1)+' / '+results.length+' · '+route.edges.length+' '+t('Verbindungen'));
+  for(const [i,k] of route.nodes.entries()){
+   const node=btn(out,g.names.get(k),()=>{const r=v.rect.get(k);if(r)v.fit(r)});
+   node.classList.add('kk-pathnode');
+   if(i===route.edges.length)break;
+   const {e,ends}=g.edges.get(route.edges[i]);
+   const arrow=graph.arrow(ends,e.a!==k);
+   const b=btn(out,({ '→':'↓','←':'↑','↔':'↕','—':'│' })[arrow]+'   '+(e.label||t(e.tree?'Unterthema':'Ohne Beschriftung')),()=>{
+    const r=v.shotBox([e.a,e.id,e.b]);if(r)v.fit(r)
+   });
+   b.classList.add('kk-pathverb')
+  }
+  btn(out,t('Gesamten Pfad zeigen'),()=>show(keys,{highlight:true,fit:true}));
+  el(out,'p','labhelp',t(truncated?'Suchgrenze erreicht.':'Bis zu fünf kurze Wege ohne Schleifen.'))
+ }
+ search(false);
+ help(t('Linien ohne Spitze gelten in beiden Richtungen.'))
+}
+function lint(v,{m,body,btn,el,g,s,show,field,normQuery}){
+ const search=field(t('Hinweise filtern'),s.lintQuery);
+ const status=el(body,'p','labhelp');status.setAttribute('role','status');
+ const list=el(body,'div','lintlist');
+ const defined=new Set();
+ let issues=graph.lint(g);
+ function render(){
+  const query=normQuery(search.value);
+  list.replaceChildren();
+  for(const [rule,label] of graph.rules){
+   const rows=issues.filter(x=>x.rule===rule&&normQuery([t(label),x.label,x.detail].join(' ')).includes(query));
+   const section=el(list,'details','lintrule');section.open=!!query||s.openRules?.has(rule)||false;
+   section.ontoggle=()=>{
+    if(!section.isConnected||query)return;
+    const set=s.openRules??=new Set();if(section.open)set.add(rule);else set.delete(rule)
+   };
+   const head=el(section,'summary',null,t(label));el(head,'small',null,rows.length);
+   for(const issue of rows){
+    const row=btn(section,'',()=>{
+     const keys=issue.ids;
+     show(keys,{highlight:true,select:true,fit:true});
+     for(const r of list.querySelectorAll('.kk-current'))r.classList.remove('kk-current');
+     row.classList.add('kk-current')
+    },issue.label);
+    el(row,'span',null,issue.label);el(row,'small',null,issue.detail)
+   }
+  }
+ }
+ search.oninput=()=>{s.lintQuery=search.value;render()};
+ const candidates=issues.filter(i=>i.rule==='terms').map(i=>g.nodes.get(i.ids[0]));
+ status.textContent=t('Definitionen werden geprüft …');
+ render();
+ async function scan(){
+  while(candidates.length&&body.isConnected){
+   const n=candidates.pop();
+   if(await definition(v,n))defined.add(n.id)
+  }
+ }
+ Promise.all(Array.from({length:Math.min(4,candidates.length)},scan)).then(()=>{
+  if(!body.isConnected||v.m!==m)return;
+  issues=graph.lint(g,defined);render();
+  status.textContent=issues.length+' '+t('Hinweise')+' · '+t('Prüfvorschläge, keine automatischen Änderungen.')
+ });
+ btn(body,t('Erneut prüfen'),()=>{s.highlight=s.reveal=null;v.draw()});
+ el(body,'p','labhelp',t('Geprüft werden unter anderem Gegenbegriffe, Verneinungen, Kürzel, sieben oder mehr Anschlüsse und mindestens drei parallele Pfeile.'))
+}
+module.exports={sections,active,render,state};
+
+return module.exports;})();
 __modules["search"]=(()=>{const module={exports:{}};
 'use strict';
 const {uiText}=__modules["locale"];
@@ -6545,6 +7089,7 @@ const deckTools=__modules["deck-tools"];
 const presenter=__modules["presenter"];
 const story=__modules["story"];
 const lesson=__modules["lesson"];
+const graphPanel=__modules["graph-panel"];
 const annotations=__modules["annotations"];
 const search=__modules["search"];
 const mindmup=__modules["mindmup"];
@@ -6912,6 +7457,7 @@ const shortcutSections=[
 
 const {modelSource,compileModel}=__modules["model"]({id,items,title,noteText,noteTitle,defaults,styleFor,mediaPath,TFile,originalBends,validateMap,DX,DY});
 const labSections={
+  ...Object.fromEntries(Object.entries(graphPanel.sections).map(([k,[icon,label]])=>[k,[label,icon]])),
   analysis:['Kartenanalyse','scan-search'],media:['Bilder im Vault','images'],
   discussion:['Kommentare','messages-square'],transfer:['Import & Export','arrow-right-left'],check:['Präsentationsprüfung','list-checks'],
   ai:['Kartenchat','sparkles'],shortcuts:["Tastenkürzel","keyboard"],
@@ -7177,10 +7723,11 @@ class MapView extends ClipboardView {
       return m.nodes.filter(n=>set.has(n.id))
     }
     const standard=visible(m).filter(n=>!blocked.has(n.id));
-    if(!this.openForTour)return standard;
-    for(const k of this.openForTour)blocked.delete(k);
+    const reveal=this.openForTour||graphPanel.active(this)?.reveal;
+    if(!reveal)return standard;
+    for(const k of reveal)blocked.delete(k);
     const show=new Set(standard.map(n=>n.id));
-    return m.nodes.filter(n=>show.has(n.id)||this.openForTour.has(n.id))
+    return m.nodes.filter(n=>show.has(n.id)||reveal.has(n.id))
   }
   drawGroups(){
     this.frameBoxes=new Map();
@@ -7195,6 +7742,7 @@ class MapView extends ClipboardView {
       const frame=el(layer,'div','mapframe');frame.dataset.frame=g.id;
       Object.assign(frame.style,{left:r.x+'px',top:r.y+'px',width:r.w+'px',height:r.h+'px'});
       if(g.area){this.drawAreaFrame(frame,g);continue}
+      frame.classList.toggle('kk-currentframe',this.activeFrame===g.id&&!this.playback);
       frame.classList.toggle('kk-folded',!!g.closed);
       const head=el(frame,'div','framehead');
       iconButton(head,g.closed?'chevron-right':'chevron-down',g.closed?uiText('Frame aufklappen'):uiText('Frame einklappen'),()=>this.foldGroup(g),null,true);
@@ -7374,7 +7922,7 @@ class MapView extends ClipboardView {
       if(!children.has(k))children.set(k,[]);
       children.get(k).push(n)
     }
-    for(const [k,list] of children)if(k)list.sort((a,b)=>a.y-b.y||a.x-b.x);
+    for(const [k,list] of children)if(k||list.some(n=>n.outlineOrder!==undefined))list.sort((a,b)=>(a.outlineOrder??Infinity)-(b.outlineOrder??Infinity)||a.y-b.y||a.x-b.x);
     const slides=[],seen=new Set(),palette=['#ad99ff','#70dacc','#f4ac70','#fa95b9','#89c7ff','#e1cf72'];
     const edges=new Map(map.edges.filter(e=>e.tree).map(e=>[e.b,e]));
     const detail=n=>{
@@ -7922,7 +8470,7 @@ class MapView extends ClipboardView {
     else if(!mod&&k==='?')fn=()=>this.openLab(this.panel==='shortcuts'?null:'shortcuts');
     else if(!mod&&e.shiftKey&&k.toLowerCase()==='k')fn=()=>this.openLab(this.panel==='ai'?null:'ai');
     else if(!mod&&e.shiftKey&&k.toLowerCase()==='e')fn=()=>this.openModel(true);
-    else if(!mod&&k==='Escape'&&this.panel==='shortcuts')fn=()=>this.openLab(null);
+    else if(!mod&&k==='Escape'&&(Object.hasOwn(graphPanel.sections,this.panel)||this.panel==='shortcuts'))fn=()=>this.openLab(null);
     else if(mod&&k.toLowerCase()==='g')fn=()=>e.shiftKey?this.breakGroup(this.frameOfSelection()):this.makeGroup();
     else if(!mod&&k==='/')fn=()=>this.openLab('findAll');
     else if(!mod&&k==='Escape'&&this.spotlight)fn=()=>this.leaveFocus();
@@ -8335,6 +8883,12 @@ class MapView extends ClipboardView {
     if(section==='ai'&&this.live)this.leaveModel(true,true);
     if(section!=='ai'&&this.panel==='ai')this.chat?.abort?.abort();
     this.stopPlacement();this.flushMapNotes();this.pickSource=false;this.binding=this.connect=null;
+    if(Object.hasOwn(graphPanel.sections,section)){
+      const state=graphPanel.state(this);
+      state.highlight=state.reveal=null;state.panel=section;state.index=0;
+      if(section==='paths'){state.fit=true;state.seed=null;state.before=this.captureView()}
+      this.spotlight=null;this.hand=false
+    }
     this.panel=section;this.draw();this.focus();
     if(section==='ai')this.side.querySelector('.kk-question')?.focus();
     if(section==='findAll'||section==='shortcuts'){const q=this.side.querySelector('input');q.focus();q.select()}
@@ -8371,6 +8925,9 @@ class MapView extends ClipboardView {
       btn(box,uiText('Abbrechen'),()=>box.remove());btn(box,uiText('Bestätigen'),()=>{box.remove();run()});
       b.after(box)
     };
+    if(Object.hasOwn(graphPanel.sections,section)){
+      graphPanel.render(this,{el,btn,body,icon,heading,row,field,help,title,id,styleFor,normQuery});return
+    }
     if(section==='analysis'){analysis.show(this,{title,styleFor,heading,row,help,compare:showComparison,validateMap,Notice});return}
     if(section==='media'){mediaIndex.show(this,{mediaPath,title,el,body,row,help,btn});return}
     if(section==='ai'&&kit().mobile){help(uiText('Der Kartenchat benötigt die Desktop-App. Du kannst diese Karte hier vollständig lokal bearbeiten.'));return}
@@ -8440,6 +8997,9 @@ class MapView extends ClipboardView {
     }
     if(section==='lab'){
       const go=(key,detail)=>row(labSections[key][1],uiText(labSections[key][0]),()=>this.openLab(key),detail);
+      go('outline',uiText('Objekte suchen, bearbeiten und verschachteln'));
+      go('paths',uiText('Zwei Konzepte über Pfeile verbinden'));
+      go('lint',uiText('Struktur und Begriffe prüfen'));
       go('findAll',uiText('Karten, Knoten, Pfeile, Zettel und Notes · /'));
       row('sparkles',uiText('Kartenchat'),()=>this.openLab('ai'),uiText('Fragen, Vorschläge und Änderungen · ⇧ K'));
       row('code-xml',uiText('Texteditor'),()=>this.openModel(true),uiText('Text und Karte gleichzeitig bearbeiten · ⇧ E'));
@@ -8613,6 +9173,7 @@ class MapView extends ClipboardView {
       else btn(b,s.depth===1?uiText('1 Ebene'):uiText('2 Ebenen'),()=>this.focusAround(n,s.depth===1?2:1),uiText('Nachbarschaft wechseln'))
     }
     button('search',uiText('Suche'),()=>this.openLab('findAll'));
+    button('list-tree',uiText('Canvas-Gliederung'),()=>this.openLab(this.panel==='outline'?null:'outline')).classList.toggle('kk-active',this.panel==='outline');
     button('layout-grid',uiText('Werkzeuge'),()=>this.openLab(this.panel==='lab'?null:'lab'),false).classList.toggle('kk-active',!!labSections[this.panel]);
     button('presentation',uiText('Präsentation'),()=>this.openLab('tour'))
   }
@@ -10064,7 +10625,7 @@ class MapView extends ClipboardView {
     if(f instanceof TFile)this.app.workspace.getLeaf('tab').openFile(f);else new Notice(uiText('Notiz fehlt.'));
   }
   switchTo(m,travel=false){
-    this.resumeDeck=null;this.stopPlacement();this.connect=null;this.commentPoint=null;this.threadId=null;
+    this.graphState=null;this.resumeDeck=null;this.stopPlacement();this.connect=null;this.commentPoint=null;this.threadId=null;
     this.cancelFrame?.();
     if(this.playback)this.stopTour();
     if(!travel)this.trail=[];
@@ -10873,12 +11434,16 @@ class MapView extends ClipboardView {
     if(this.live&&!this.model)this.syncLive();
     const w=this.world,m=this.m,ns=this.displayNodes();
     const centerKey=this.spotlight?.dim&&!this.connect&&!this.binding&&!this.pickSource?this.spotlight.key:null;
-    const bright=this.bright=centerKey?nearKeys(m,centerKey,1):null;
-    if(bright)for(const edge of m.edges)if(edge.a===centerKey||edge.b===centerKey)bright.add(edge.id);
+    const path=graphPanel.active(this)?.highlight;
+    const bright=this.bright=path?new Set(path):centerKey?nearKeys(m,centerKey,1):null;
+    w.classList.toggle('kk-pathactive',!!path);
+    if(centerKey&&bright)for(const edge of m.edges)if(edge.a===centerKey||edge.b===centerKey)bright.add(edge.id);
     if(bright)for(const pin of m.pins)if(bright.has(pin.anchor))bright.add(pin.id);
     const fade=(box,key)=>{
       if(!bright)return;
-      if(key===centerKey)box.classList.add('kk-litcenter');
+      if(path&&path.has(key))box.classList.add('kk-onpath');
+      else if(path)box.classList.add('kk-dimmed');
+      else if(key===centerKey)box.classList.add('kk-litcenter');
       else if(!bright.has(key)&&key!==this.sel&&!this.batch?.has(key))box.classList.add('kk-dimmed')
     };
     w.classList.toggle('kk-highlighting',!!bright);

@@ -166,6 +166,7 @@ const deckTools=require('./deck-tools');
 const presenter=require('./presenter');
 const story=require('./story');
 const lesson=require('./lesson');
+const graphPanel=require('./graph-panel');
 const annotations=require('./annotations');
 const search=require('./search');
 const mindmup=require('./mindmup');
@@ -533,6 +534,7 @@ const shortcutSections=[
 
 const {modelSource,compileModel}=require('./model')({id,items,title,noteText,noteTitle,defaults,styleFor,mediaPath,TFile,originalBends,validateMap,DX,DY});
 const labSections={
+  ...Object.fromEntries(Object.entries(graphPanel.sections).map(([k,[icon,label]])=>[k,[label,icon]])),
   analysis:['Kartenanalyse','scan-search'],media:['Bilder im Vault','images'],
   discussion:['Kommentare','messages-square'],transfer:['Import & Export','arrow-right-left'],check:['Präsentationsprüfung','list-checks'],
   ai:['Kartenchat','sparkles'],shortcuts:["Tastenkürzel","keyboard"],
@@ -798,10 +800,11 @@ class MapView extends ClipboardView {
       return m.nodes.filter(n=>set.has(n.id))
     }
     const standard=visible(m).filter(n=>!blocked.has(n.id));
-    if(!this.openForTour)return standard;
-    for(const k of this.openForTour)blocked.delete(k);
+    const reveal=this.openForTour||graphPanel.active(this)?.reveal;
+    if(!reveal)return standard;
+    for(const k of reveal)blocked.delete(k);
     const show=new Set(standard.map(n=>n.id));
-    return m.nodes.filter(n=>show.has(n.id)||this.openForTour.has(n.id))
+    return m.nodes.filter(n=>show.has(n.id)||reveal.has(n.id))
   }
   drawGroups(){
     this.frameBoxes=new Map();
@@ -816,6 +819,7 @@ class MapView extends ClipboardView {
       const frame=el(layer,'div','mapframe');frame.dataset.frame=g.id;
       Object.assign(frame.style,{left:r.x+'px',top:r.y+'px',width:r.w+'px',height:r.h+'px'});
       if(g.area){this.drawAreaFrame(frame,g);continue}
+      frame.classList.toggle('kk-currentframe',this.activeFrame===g.id&&!this.playback);
       frame.classList.toggle('kk-folded',!!g.closed);
       const head=el(frame,'div','framehead');
       iconButton(head,g.closed?'chevron-right':'chevron-down',g.closed?uiText('Frame aufklappen'):uiText('Frame einklappen'),()=>this.foldGroup(g),null,true);
@@ -995,7 +999,7 @@ class MapView extends ClipboardView {
       if(!children.has(k))children.set(k,[]);
       children.get(k).push(n)
     }
-    for(const [k,list] of children)if(k)list.sort((a,b)=>a.y-b.y||a.x-b.x);
+    for(const [k,list] of children)if(k||list.some(n=>n.outlineOrder!==undefined))list.sort((a,b)=>(a.outlineOrder??Infinity)-(b.outlineOrder??Infinity)||a.y-b.y||a.x-b.x);
     const slides=[],seen=new Set(),palette=['#ad99ff','#70dacc','#f4ac70','#fa95b9','#89c7ff','#e1cf72'];
     const edges=new Map(map.edges.filter(e=>e.tree).map(e=>[e.b,e]));
     const detail=n=>{
@@ -1543,7 +1547,7 @@ class MapView extends ClipboardView {
     else if(!mod&&k==='?')fn=()=>this.openLab(this.panel==='shortcuts'?null:'shortcuts');
     else if(!mod&&e.shiftKey&&k.toLowerCase()==='k')fn=()=>this.openLab(this.panel==='ai'?null:'ai');
     else if(!mod&&e.shiftKey&&k.toLowerCase()==='e')fn=()=>this.openModel(true);
-    else if(!mod&&k==='Escape'&&this.panel==='shortcuts')fn=()=>this.openLab(null);
+    else if(!mod&&k==='Escape'&&(Object.hasOwn(graphPanel.sections,this.panel)||this.panel==='shortcuts'))fn=()=>this.openLab(null);
     else if(mod&&k.toLowerCase()==='g')fn=()=>e.shiftKey?this.breakGroup(this.frameOfSelection()):this.makeGroup();
     else if(!mod&&k==='/')fn=()=>this.openLab('findAll');
     else if(!mod&&k==='Escape'&&this.spotlight)fn=()=>this.leaveFocus();
@@ -1956,6 +1960,12 @@ class MapView extends ClipboardView {
     if(section==='ai'&&this.live)this.leaveModel(true,true);
     if(section!=='ai'&&this.panel==='ai')this.chat?.abort?.abort();
     this.stopPlacement();this.flushMapNotes();this.pickSource=false;this.binding=this.connect=null;
+    if(Object.hasOwn(graphPanel.sections,section)){
+      const state=graphPanel.state(this);
+      state.highlight=state.reveal=null;state.panel=section;state.index=0;
+      if(section==='paths'){state.fit=true;state.seed=null;state.before=this.captureView()}
+      this.spotlight=null;this.hand=false
+    }
     this.panel=section;this.draw();this.focus();
     if(section==='ai')this.side.querySelector('.kk-question')?.focus();
     if(section==='findAll'||section==='shortcuts'){const q=this.side.querySelector('input');q.focus();q.select()}
@@ -1992,6 +2002,9 @@ class MapView extends ClipboardView {
       btn(box,uiText('Abbrechen'),()=>box.remove());btn(box,uiText('Bestätigen'),()=>{box.remove();run()});
       b.after(box)
     };
+    if(Object.hasOwn(graphPanel.sections,section)){
+      graphPanel.render(this,{el,btn,body,icon,heading,row,field,help,title,id,styleFor,normQuery});return
+    }
     if(section==='analysis'){analysis.show(this,{title,styleFor,heading,row,help,compare:showComparison,validateMap,Notice});return}
     if(section==='media'){mediaIndex.show(this,{mediaPath,title,el,body,row,help,btn});return}
     if(section==='ai'&&kit().mobile){help(uiText('Der Kartenchat benötigt die Desktop-App. Du kannst diese Karte hier vollständig lokal bearbeiten.'));return}
@@ -2061,6 +2074,9 @@ class MapView extends ClipboardView {
     }
     if(section==='lab'){
       const go=(key,detail)=>row(labSections[key][1],uiText(labSections[key][0]),()=>this.openLab(key),detail);
+      go('outline',uiText('Objekte suchen, bearbeiten und verschachteln'));
+      go('paths',uiText('Zwei Konzepte über Pfeile verbinden'));
+      go('lint',uiText('Struktur und Begriffe prüfen'));
       go('findAll',uiText('Karten, Knoten, Pfeile, Zettel und Notes · /'));
       row('sparkles',uiText('Kartenchat'),()=>this.openLab('ai'),uiText('Fragen, Vorschläge und Änderungen · ⇧ K'));
       row('code-xml',uiText('Texteditor'),()=>this.openModel(true),uiText('Text und Karte gleichzeitig bearbeiten · ⇧ E'));
@@ -2234,6 +2250,7 @@ class MapView extends ClipboardView {
       else btn(b,s.depth===1?uiText('1 Ebene'):uiText('2 Ebenen'),()=>this.focusAround(n,s.depth===1?2:1),uiText('Nachbarschaft wechseln'))
     }
     button('search',uiText('Suche'),()=>this.openLab('findAll'));
+    button('list-tree',uiText('Canvas-Gliederung'),()=>this.openLab(this.panel==='outline'?null:'outline')).classList.toggle('kk-active',this.panel==='outline');
     button('layout-grid',uiText('Werkzeuge'),()=>this.openLab(this.panel==='lab'?null:'lab'),false).classList.toggle('kk-active',!!labSections[this.panel]);
     button('presentation',uiText('Präsentation'),()=>this.openLab('tour'))
   }
@@ -3685,7 +3702,7 @@ class MapView extends ClipboardView {
     if(f instanceof TFile)this.app.workspace.getLeaf('tab').openFile(f);else new Notice(uiText('Notiz fehlt.'));
   }
   switchTo(m,travel=false){
-    this.resumeDeck=null;this.stopPlacement();this.connect=null;this.commentPoint=null;this.threadId=null;
+    this.graphState=null;this.resumeDeck=null;this.stopPlacement();this.connect=null;this.commentPoint=null;this.threadId=null;
     this.cancelFrame?.();
     if(this.playback)this.stopTour();
     if(!travel)this.trail=[];
@@ -4494,12 +4511,16 @@ class MapView extends ClipboardView {
     if(this.live&&!this.model)this.syncLive();
     const w=this.world,m=this.m,ns=this.displayNodes();
     const centerKey=this.spotlight?.dim&&!this.connect&&!this.binding&&!this.pickSource?this.spotlight.key:null;
-    const bright=this.bright=centerKey?nearKeys(m,centerKey,1):null;
-    if(bright)for(const edge of m.edges)if(edge.a===centerKey||edge.b===centerKey)bright.add(edge.id);
+    const path=graphPanel.active(this)?.highlight;
+    const bright=this.bright=path?new Set(path):centerKey?nearKeys(m,centerKey,1):null;
+    w.classList.toggle('kk-pathactive',!!path);
+    if(centerKey&&bright)for(const edge of m.edges)if(edge.a===centerKey||edge.b===centerKey)bright.add(edge.id);
     if(bright)for(const pin of m.pins)if(bright.has(pin.anchor))bright.add(pin.id);
     const fade=(box,key)=>{
       if(!bright)return;
-      if(key===centerKey)box.classList.add('kk-litcenter');
+      if(path&&path.has(key))box.classList.add('kk-onpath');
+      else if(path)box.classList.add('kk-dimmed');
+      else if(key===centerKey)box.classList.add('kk-litcenter');
       else if(!bright.has(key)&&key!==this.sel&&!this.batch?.has(key))box.classList.add('kk-dimmed')
     };
     w.classList.toggle('kk-highlighting',!!bright);
