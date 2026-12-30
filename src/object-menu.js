@@ -15,6 +15,7 @@ module.exports=function objectMenu(v,event,obj,Menu){
   const line=()=>menu.addSeparator?.();
   if(!v.batch){
     add('pencil','Text bearbeiten',()=>v.edit());
+    if(obj.path)add('calendar-range','Zeit planen',()=>v.plan('Roadmap',obj.id));
     if(obj.path)add('file-text','Obsidian-Seite öffnen · O',()=>v.openNote(obj));
     add('sliders-horizontal','Stil · S',()=>{v.panel='object';v.draw();v.focus()});
     if(obj.path||obj.a)add('sticky-note','Haftnotiz anheften · N',()=>v.addPin(obj));

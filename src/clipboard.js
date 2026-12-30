@@ -195,6 +195,7 @@ module.exports=(Base,{Notice,id,title,items,defaults,clamp,pinPos,validateMap})=
       const a=ids.get(old.a),b=ids.get(old.b);
       if(!a||!b||a===b){new Notice(uiText('Zum Einfügen zwei verschiedene Zielknoten auswählen.'));return}
       const e=copy('edges',old);e.a=a;e.b=b;
+      if(old.before){if(redirect||!ids.has(old.before))delete e.before;else e.before=ids.get(old.before)}
       if(e.tree&&byId.has(a)&&byId.has(b))byId.get(b).parent=a;
       else if(e.tree){
         e.tree=false;

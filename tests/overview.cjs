@@ -1,0 +1,88 @@
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const {JSDOM}=require('jsdom'),mock=require('./mock.js');
+const {period,range,proposal,validate}=require('../src/schedule');
+const brief=require('../src/brief');
+const p=start=>({start});
+const m={name:'Projekt',nodes:['a','b','c','d'].map((id,i)=>({id,path:id+'.md',x:i*250,y:0,plan:p('2028-02-2'+(5+i))})),
+ edges:[{id:'ab',a:'a',b:'b',before:'a',label:'liefert'},{id:'bc',a:'b',b:'c',before:'b'},{id:'ad',a:'a',b:'d'}]};
+assert.equal(period('2027-02-29'),undefined);assert.equal(period('2027-13'),undefined);
+assert.equal(range({start:'2027-04',end:'2027-03'}),undefined);
+assert.equal(period('2028-Q1')[1]-period('2028-Q1')[0],90);
+assert.throws(()=>validate({nodes:[{plan:p('2027-02-29')}],edges:[]}));
+const before=JSON.stringify(m),r=proposal(m,'a',p('2028-02-28'));
+assert.equal(r.moves.get('b').start,'2028-02-29');assert.equal(r.moves.get('c').start,'2028-03-01');
+assert(!r.moves.has('d'));assert.equal(JSON.stringify(m),before);
+assert(proposal({...m,edges:[...m.edges,{a:'a',b:'c',before:'c'}]},'a',p('2028-02-28')).error);
+assert(proposal(m,'a',p('2028-Q1')).uncertain.has('b'));
+const kit={styleFor:()=>({ends:'end'}),noteText:n=>n.join(''),title:n=>n.path[0]};
+const mat=brief.material(m,{},kit);
+assert.throws(()=>brief.parse('[{"section":"Kernaussage","text":"Test","refs":["R77"]}]',mat));
+assert.throws(()=>brief.parse('[{"section":"Ausgeklammert","text":"Test","refs":["R1"]}]',mat));
+assert.equal(brief.material({...m,nodes:[...m.nodes].reverse()}, {},kit).signature,mat.signature);
+console.log('PASS dates, leap years, explicit propagation, preview isolation, cycle detection and source rejection');
+const dom=new JSDOM('<main></main>');
+global.window=dom.window;global.document=window.document;
+Object.defineProperties(window.HTMLElement.prototype,{clientWidth:{get(){return 1280}},clientHeight:{get(){return 760}}});
+const errors=[];window.addEventListener('error',e=>errors.push(e.message));
+const q=x=>document.querySelector(x);
+const click=(label,parent=document)=>{
+ const b=[...parent.querySelectorAll('button')].find(x=>x.textContent===label||x.getAttribute('aria-label')===label);
+ assert(b&&!b.disabled,label+' '+errors.join(' '));b.click()
+};
+const type=(field,value)=>{field.value=value;field.dispatchEvent(new window.Event('input',{bubbles:true}))};
+const pause=async fn=>{for(let i=0;i<80;i++){if(fn())return;await new Promise(r=>setTimeout(r,5))}assert(fn(),errors.join(' '))};
+const source=fs.readFileSync('../main.js','utf8');
+assert(source.includes('module.exports={codex,api,flags}'));
+const main=source.replace('module.exports={codex,api,flags}','module.exports={codex:window.simulate,api:window.simulate}');
+let sent=[],pending;
+window.simulate=async (prompt,signal)=>{
+ sent.push(prompt);
+ if(pending)return new Promise(resolve=>{pending={resolve,signal}});
+ return JSON.stringify([{section:'Zusammenhang',text:'A liefert B',refs:['R1']},{section:'Offene Frage',text:'Wie lange?',refs:['N1']}])
+};
+(async()=>{
+ const data={active:'0000000000000001',maps:[{...structuredClone(m),id:'0000000000000001',notes:[{id:'free',title:'Privat',body:['Intern']}]}]};
+ await mock({main,data});
+ const v=window.v;v.select(v.m.edges[0]);const base=v.captureView();
+ click('Überblick',v.bar);click('＋ Canvas-Notiz',v.side);
+ assert.equal(v.sel,'ab');type(q('.kk-freetitle'),'Idee');
+ const ed=q('.kk-noteeditor');ed.textContent='Meine Notiz';ed.oninput();
+ click('Canvas',v.side);assert.equal(v.sel,'ab');assert.equal(v.m.notes.length,2);
+ assert.equal(v.m.notes[0].anchor,undefined);
+ click('Aktuellen Ausschnitt merken',v.side);assert.equal(v.m.brief.bookmark.view.keys[0],'ab');
+ click('Mit KI erstellen …',v.side);
+ assert.equal(sent.length,0);assert(!q('.kk-brief pre').textContent.includes('Privat'));
+ click('Senden & erstellen',v.side);await pause(()=>v.m.brief.draft);
+ assert(!sent[0].includes('Meine Notiz'));assert(!sent[0].includes('.md'));
+ assert(!v.m.brief.current);click('Übernehmen',v.side);
+ await pause(()=>v.side.textContent.includes('Stand der Karte aktuell'));
+ q('.kk-briefref').click();assert.equal(v.sel,'ab');assert(v.world.querySelector('.kk-dimmed'));
+ click('← Zurück zur Ausgangsansicht',v.side);assert.deepEqual(v.captureView(),base);
+ v.m.nodes[0].x+=20;v.draw();await pause(()=>v.side.textContent.includes('Stand der Karte aktuell'));
+ v.m.edges[0].label='benötigt';v.draw();await pause(()=>q('.kk-brief .kk-stale'));
+ click('Bearbeiten',v.side);type(q('.kk-briefstatement textarea'),'Eigene Fassung');click('Übernehmen',v.side);
+ assert.equal(v.m.brief.history.length,1);click('Präsentieren',v.side);assert(!q('.kk-briefshow').textContent.includes('Intern'));
+ click('Schließen',q('.kk-briefshow'));
+ pending=true;click('Aktualisieren …',v.side);click('Senden & erstellen',v.side);click('Abbrechen',v.side);
+ assert(pending.signal.aborted);pending.resolve('[]');await v.p.pending;
+ assert(!v.m.brief.draft);assert.equal(window.saved.maps[0].brief.current.lines[0].text,'Eigene Fassung');
+ console.log('PASS free canvas notes, scoped AI, source navigation, camera return, freshness, revisions, presentation and abort');
+ click('Ansicht',v.bar);window.menu.items.find(i=>i.setTitleValue==='Roadmap').onClickValue();
+ assert.equal(document.querySelectorAll('.kk-plancard').length,4);
+ const original=v.captureView();
+ q('.kk-planlane:nth-child(2)').ondrop({preventDefault(){},dataTransfer:{getData:()=> 'a'}});
+ assert.equal(v.m.nodes[0].plan.phase,'Jetzt');
+ click('Timeline',q('.kk-schedule'));assert.equal(document.querySelectorAll('.kk-plantime').length,4);
+ click('Gantt',q('.kk-schedule'));assert.equal(document.querySelectorAll('.kk-planbaritem').length,4);
+ q('.kk-plancard[data-key=a]').click();type(q('.kk-planfields input'),'2028-02-28');
+ click('Speichern',q('.kk-planform'));assert.equal(v.m.nodes[0].plan.start,'2028-02-25');
+ assert(q('.kk-planresult').textContent.includes('1. Mär 2028'));click('Plan bestätigen',q('.kk-planform'));
+ assert.equal(v.m.nodes[2].plan.start,'2028-03-01');
+ click('Rückgängig',q('.kk-schedule'));assert.equal(v.m.nodes[2].plan.start,'2028-02-27');
+ click('Wiederholen',q('.kk-schedule'));assert.equal(v.m.nodes[2].plan.start,'2028-03-01');
+ click('← Canvas',q('.kk-schedule'));assert.deepEqual(v.captureView(),original);
+ await v.p.pending;assert.equal(window.saved.maps[0].nodes[2].plan.start,'2028-03-01');
+ assert(!v.p.storageError,v.p.storageError);assert.deepEqual(errors,[]);
+ console.log('PASS Roadmap drop, Timeline, Gantt preview, confirmation, grouped undo and persisted redo')
+})().catch(err=>{console.error(err,errors);process.exitCode=1});

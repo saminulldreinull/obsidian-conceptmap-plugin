@@ -1221,3 +1221,249 @@ body:not(.is-mobile):has(.status-bar) .workspace-leaf-content .view-content.kk-r
 .kk-root .kk-composer .kk-validation[hidden]{display:none}
 .kk-root .kk-composer .kk-confirmbar{margin-top:7px;font-size:var(--font-ui-small,13px)}
 .kk-compare .kk-comparesearch{width:100%;flex-shrink:0}
+.kk-root .kk-brief{overflow:auto;flex:1;padding:2px 17px 30px;overflow-wrap:anywhere;outline:none}
+.kk-root .kk-briefblock{border-bottom:1px solid var(--kb);padding:11px 0}
+.kk-root :is(.kk-briefblock,.kk-briefold)>summary{font-weight:620;cursor:pointer;padding:4px 0;margin-bottom:5px}
+.kk-root .kk-briefold{font-size:13px;margin:9px 0}
+.kk-root .kk-briefold pre{white-space:pre-wrap;overflow:auto;max-height:210px;font-size:12px}
+.kk-root .kk-briefstatement{margin:14px 0;font-size:14px;line-height:1.55}
+.kk-root .kk-briefstatement p{margin:3px 0 6px;white-space:pre-wrap}
+.kk-root .kk-briefstatement strong,.kk-root .kk-briefshow>strong{font-size:.87em;color:var(--text-accent,var(--ka))}
+.kk-root .kk-briefhint{display:block;color:var(--km);margin:4px 0 7px;line-height:1.5}
+.kk-root .kk-stale{color:var(--text-warning,#ae6300)!important}
+.kk-root .kk-brief .kk-btn{padding:6px 9px;height:auto;white-space:normal;text-align:left;overflow-wrap:anywhere;font-size:13px}
+.kk-root .kk-brief .kk-btn.mod-cta,.kk-root .kk-planform .kk-btn.mod-cta{background:var(--ka);color:var(--kk-fg)}
+.kk-root .kk-brief .kk-briefref{background:var(--kk-wash);font-size:12px;max-width:100%;margin:1px 3px 2px 0}
+.kk-root .kk-brief .kk-briefback{position:sticky;top:0;background:var(--kp);width:100%;box-shadow:0 2px 5px #0001}
+.kk-root .kk-brief .kk-briefnote{display:flex;justify-content:flex-start;width:100%;border-left:2px solid var(--kb);margin-top:5px}
+.kk-root .kk-briefline,.kk-root .kk-briefcheck{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:7px 0}
+.kk-root .kk-briefcheck{cursor:pointer;font-size:13px}
+.kk-root .kk-brieffield,.kk-root .kk-planfields label{display:grid;gap:5px;color:var(--km);font-size:12px;margin:9px 0;min-width:0}
+.kk-root .kk-brieffield :is(textarea,select),.kk-root .kk-briefselect,.kk-root .kk-planfields :is(input,select),.kk-root .kk-plansearch{min-width:0;max-width:100%;width:100%;font:14px/1.45 var(--font-interface,system-ui);color:var(--kt);background:var(--kp);padding:7px 9px;border:1px solid var(--kb);border-radius:8px;resize:vertical;height:auto}
+.kk-root .kk-brieffield textarea{font:14px/1.45 var(--font-interface,system-ui)}
+.kk-root dialog:is(.kk-schedule,.kk-briefshow){position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;overflow:auto;background:var(--kp);color:var(--kt);border:0;margin:0;padding:0;overscroll-behavior:contain}
+.kk-root dialog.kk-briefshow{padding:6vh max(6vw,(100vw - 960px)/2);font-size:clamp(17px,2.1vw,30px);line-height:1.45}
+.kk-root .kk-briefshow p{margin:0 0 1em}
+.kk-root .kk-briefshow .kk-briefline{justify-content:space-between;font-size:15px}
+.kk-root .kk-schedule[open]{display:flex;flex-direction:column}
+.kk-root .kk-planbar,.kk-root .kk-plancaption{display:flex;align-items:center;gap:10px;padding:12px clamp(12px,3vw,54px);flex-wrap:wrap}
+.kk-root .kk-planbar{border-bottom:1px solid var(--kb)}
+.kk-root .kk-plantabs{display:flex;gap:3px;background:var(--ks);border-radius:9px;padding:3px}
+.kk-root .kk-plantabs [aria-pressed=true]{background:var(--kp);box-shadow:0 1px 5px #11182715}
+.kk-root .kk-plansearch{width:clamp(140px,20vw,320px);margin-left:auto}
+.kk-root .kk-plancaption{color:var(--km);padding-top:22px}
+.kk-root .kk-plancaption strong{color:var(--kt);margin-right:auto;font-size:18px;overflow-wrap:anywhere}
+.kk-root .kk-planbody{flex:1;overflow:auto;min-height:0;padding:10px clamp(12px,3vw,54px) 36px;outline:none}
+.kk-root .kk-planboard{display:flex;min-height:100%;gap:16px;align-items:stretch}
+.kk-root .kk-planlane{flex:1 0 248px;max-width:500px;background:var(--ks);padding:12px;border-radius:16px}
+.kk-root .kk-planlane.kk-over{outline:2px solid var(--ka);background:var(--kk-wash)}
+.kk-root .kk-planheading{display:flex;justify-content:space-between;padding:4px 6px 12px;color:var(--km);gap:10px;overflow-wrap:anywhere}
+.kk-root .kk-planheading strong{color:var(--kt);font-size:14px}
+.kk-root .kk-plancard{display:flex;align-items:flex-start;flex-direction:column;white-space:normal;overflow-wrap:anywhere;text-align:left;line-height:1.45;width:100%;height:auto;min-height:48px;padding:14px;font-size:14px;background:var(--kp);border:1px solid var(--kb);border-radius:11px;box-shadow:0 2px 4px #00000006;gap:4px}
+.kk-root .kk-plancard small,.kk-root .kk-plancard span{color:var(--km);font-size:12px}
+.kk-root .kk-planlane .kk-plancard{margin-bottom:9px;cursor:grab}
+.kk-root .kk-plancard.kk-planselected{border-color:var(--ka);box-shadow:0 0 0 3px var(--kk-wash)}
+.kk-root .kk-plantimeline,.kk-root .kk-planloose{max-width:920px;margin:auto}
+.kk-root .kk-plantime{display:grid;grid-template-columns:26% minmax(0,1fr);align-items:center;gap:24px;padding-bottom:14px;position:relative}
+.kk-root .kk-plantime time{text-align:right;font-size:13px;color:var(--km);font-variant-numeric:tabular-nums}
+.kk-root .kk-plantime:before,.kk-root .kk-plantime:after{content:"";position:absolute;left:calc(26% + 12px);background:var(--kb);width:1px;height:100%}
+.kk-root .kk-plantime:after{height:8px;width:8px;margin-left:-4px;top:calc(50% - 11px);background:var(--ka);border-radius:50%}
+.kk-root .kk-planloose{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(218px,100%),1fr));gap:10px;padding:22px 0}
+.kk-root .kk-planloose>strong{grid-column:1/-1;color:var(--km)}
+.kk-root .kk-plangrid{min-width:840px}
+.kk-root .kk-planrow{display:grid;grid-template-columns:245px 1fr;gap:14px;align-items:center;border-bottom:1px solid var(--kb);padding:8px 0}
+.kk-root .kk-planrow:first-child{position:sticky;top:-10px;background:var(--kp);z-index:2;font-weight:550}
+.kk-root .kk-planrow .kk-plancard{border:0;box-shadow:none;padding:7px}
+.kk-root .kk-planaxis{display:flex;justify-content:space-between;color:var(--km);font-variant-numeric:tabular-nums;font-size:12px}
+.kk-root .kk-plantrack{position:relative;background:var(--ks);height:22px;border-radius:6px}
+.kk-root .kk-plantrack .kk-planbaritem{position:absolute;height:22px;border:0;background:var(--ka);min-width:3px;padding:0;border-radius:6px}
+.kk-root .kk-plantrack .kk-estimate{background:repeating-linear-gradient(120deg,var(--kk-light),var(--kk-light) 4px,var(--ka) 4px,var(--ka) 7px)}
+.kk-root .kk-plantrack .kk-milestone{width:16px!important;height:16px;top:3px;border-radius:3px;transform:translateX(-50%) rotate(45deg)}
+.kk-root .kk-planlayer{position:absolute;inset:0;display:grid;place-items:center;padding:16px;background:#0f192940;z-index:4}
+.kk-root .kk-planform{width:min(465px,100%);background:var(--kp);max-height:100%;overflow:auto;box-shadow:0 15px 65px #11182733;padding:24px;border-radius:18px;overscroll-behavior:contain}
+.kk-root .kk-planform h2{margin:4px 0 14px;overflow-wrap:anywhere}
+.kk-root .kk-planfields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.kk-root .kk-planfields small{grid-column:1/-1;color:var(--km)}
+.kk-root .kk-planresult{color:var(--text-warning,var(--km));overflow-wrap:anywhere}
+.kk-root .kk-planform .kk-briefline{margin:16px 0 0}
+@media(max-width:640px){.kk-root .kk-planbar{gap:4px}.kk-root .kk-plansearch{margin-left:0;flex:1}.kk-root .kk-planform{padding:16px}}
+@container(max-width:610px){.kk-root .kk-panel.kk-notes{max-width:100%;width:min(100%,360px);flex-shrink:0;flex-basis:min(100%,360px)}}
+.kk-root .kk-planguide{display:flex;flex-wrap:wrap;gap:18px;font-size:12px;color:var(--km);margin:0 0 12px}
+.kk-root .kk-planguide span{display:inline-flex;align-items:center;gap:7px}
+.kk-root .kk-planguide span::before{content:"";width:20px;height:10px;background:var(--ka);border-radius:3px}
+.kk-root .kk-planguide span:nth-child(2)::before{width:10px;transform:rotate(45deg);border-radius:2px}
+.kk-root .kk-planguide span:nth-child(3)::before{background:repeating-linear-gradient(120deg,var(--kk-light),var(--kk-light) 4px,var(--ka) 4px,var(--ka) 7px)}
+.kk-root .kk-planrow.kk-dependency,.kk-root .kk-planrow.kk-dependency .kk-plancard{background:var(--kk-wash)}
+.kk-root .kk-plancard[data-status="In Arbeit"] small:first-of-type{color:var(--text-accent,var(--ka))}
+.kk-root .kk-plancard[data-status="Blockiert"] small:first-of-type{color:var(--text-error,#b44444)}
+.kk-root .kk-plancard[data-status="Erledigt"] small:first-of-type{color:var(--text-success,#268563)}
+.kk-root .kk-brief .kk-briefblock>.kk-btn:not(.kk-briefnote){color:var(--text-accent,var(--ka));background:var(--kk-wash)}
+@container(min-width:1040px){.kk-root .kk-bar button.kk-btn:is([data-icon="book-open"],[data-icon="calendar-range"]) .kk-caption{display:inline!important}}
+
+/* Common surface and input states. Map content keeps its authored colours. */
+.kk-root,.kk-browser{
+ --kk-hover:color-mix(in srgb,var(--text-normal,#363632) 6%,transparent);
+ --kk-down:color-mix(in srgb,var(--text-normal,#363632) 11%,transparent);
+ --kk-line:color-mix(in srgb,var(--text-normal,#363632) 12%,transparent);
+ --kk-float:0 0 0 1px var(--kk-line),0 2px 4px #18181508,0 6px 20px #18181510;
+ --kk-quiet:color-mix(in srgb,var(--kt,#373733) 68%,var(--kp,#fff));
+ --kk-ring:color-mix(in srgb,var(--ka) 72%,var(--kt));
+ --kk-ease:130ms cubic-bezier(.2,0,.2,1);
+}
+.kk-root .kk-bar{padding-block:7px;gap:3px;border-color:var(--kk-line)}
+.kk-root :is(.kk-bar,.kk-foot,.kk-tools,.kk-flyout,.kk-mini,.kk-panel) .kk-btn{border-radius:5px}
+.kk-root :is(.kk-bar,.kk-foot,.kk-tools,.kk-flyout,.kk-mini) .kk-btn:not(.mod-cta,.kk-destructive,.kk-remove-edge){color:var(--kk-quiet)}
+.kk-root .kk-bar .kk-maps{color:var(--kt);background:transparent;font-weight:600}
+.kk-root .kk-bar .kk-caption,.kk-root .kk-flyout .kk-actionname{font-size:13px;font-weight:480}
+.kk-root .kk-divider,.kk-root .kk-tools .kk-split,.kk-root .kk-navsep,.kk-root .kk-flyout .kk-newblock:before{background:var(--kk-line)}
+.kk-root :is(.kk-tools,.kk-flyout,.kk-foot,.kk-mini){
+ background:var(--kp);color:var(--kt);border:1px solid transparent;
+ box-shadow:var(--kk-float);border-radius:9px
+}
+.kk-root .kk-tools,.kk-root .kk-foot{padding:4px;gap:2px}
+.kk-root .kk-flyout{padding:5px;gap:1px;scrollbar-color:var(--kb) transparent}
+.kk-root .kk-actionrow kbd,.kk-root .kk-batchcount{color:var(--km)}
+.kk-root .kk-exactwidth,.kk-root .kk-samplegroup+.kk-samplegroup:not(.kk-miniopts){border-color:var(--kk-line)}
+.kk-root .kk-chips .kk-btn,.kk-root .kk-barcolor{border-color:var(--kk-line);outline-color:var(--kk-line)}
+.kk-root .kk-chips .kk-btn.kk-current,.kk-root .kk-swatches .kk-btn[aria-pressed=true]{outline:1.5px solid var(--kk-ring);outline-offset:2px}
+.kk-root .kk-minihead{padding:0 2px;color:var(--km)}
+.kk-root .kk-minipanel{background:var(--ks);border-radius:5px}
+.kk-root .kk-miniview{stroke:var(--kk-ring)}
+.kk-root :is(.kk-bar,.kk-foot,.kk-tools,.kk-flyout,.kk-mini,.kk-panel,.kk-planbar) button.kk-btn:not(:disabled,.kk-remove-edge,.kk-destructive,.kk-tourstart,.mod-cta,.kk-samplebutton):hover,
+.kk-root .kk-panel :is(summary,.kk-objectrow):hover,.kk-browser .kk-browser-row:hover{background-color:var(--kk-hover);color:var(--kt)}
+.kk-root :is(.kk-bar,.kk-foot,.kk-tools,.kk-flyout,.kk-mini,.kk-panel) button.kk-btn:is(.kk-active,.kk-on,.kk-selected,[aria-expanded=true],[aria-pressed=true]):not(.kk-samplebutton,.kk-planbaritem){
+ color:var(--kk-ring);background-color:var(--kk-wash);box-shadow:none
+}
+.kk-root :is(.kk-tools,.kk-flyout) button.kk-btn:is(.kk-remove-edge,.kk-destructive){color:var(--text-error,#bd4343)}
+.kk-root :is(.kk-tools,.kk-flyout) button.kk-btn:is(.kk-remove-edge,.kk-destructive):not(:disabled):hover{background:color-mix(in srgb,var(--text-error,#c64a4a) 10%,transparent)!important;color:var(--text-error,#bd4343)}
+.kk-root :is(.kk-bar,.kk-foot,.kk-tools,.kk-flyout,.kk-mini,.kk-panel,.kk-schedule) button.kk-btn:not(:disabled,.mod-cta,.kk-tourstart,.kk-planbaritem):active,
+.kk-browser .kk-browser-row:active{background-color:var(--kk-down);box-shadow:inset 0 0 0 1px var(--kk-line);transition-duration:35ms}
+.kk-root :is(.kk-panel,.kk-schedule,.kk-flyout) button.mod-cta:hover{filter:brightness(.94)}
+.kk-root :is(.kk-bar,.kk-foot,.kk-tools,.kk-flyout,.kk-mini,.kk-panel,.kk-schedule) :is(button.kk-btn,summary):focus-visible{
+ outline:2px solid var(--kk-ring);outline-offset:-2px
+}
+.kk-root .kk-panel summary{border-radius:5px;padding-inline:5px;cursor:pointer}
+.kk-root .kk-panel .kk-labsub,.kk-root .kk-section{letter-spacing:0;font-size:12px;font-weight:550;color:var(--km)}
+.kk-root .kk-panel.kk-properties{flex-basis:294px;padding-inline:15px;scroll-padding-top:48px}
+.kk-root .kk-properties .kk-section{margin:10px 0 6px;padding-top:12px}
+.kk-root .kk-properties .kk-setting{position:relative;min-height:36px;border-radius:6px;gap:8px;font-size:13px}
+.kk-root .kk-setting>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.kk-root .kk-panel.kk-properties .kk-choice{background-color:var(--ks);color:var(--kt);height:30px}
+.kk-root .kk-setting .kk-range{flex:1;max-width:96px;width:78px;cursor:pointer}
+.kk-root .kk-setting .kk-range::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(to right,var(--ka) var(--progress),var(--kk-line) var(--progress))}
+.kk-root .kk-setting .kk-range::-webkit-slider-thumb{appearance:none;width:13px;height:13px;margin-top:-4.5px;background:var(--kp);border:1px solid var(--kk-line);box-shadow:0 1px 3px #1112}
+.kk-root .kk-setting .kk-range{appearance:none;background:transparent;height:22px;box-shadow:none}
+.kk-root .kk-setting .kk-color{width:24px;height:24px;cursor:pointer;border-radius:5px}
+.kk-root .kk-setting .kk-color::-webkit-color-swatch{border-radius:4px;border:1px solid var(--kk-line)}
+.kk-root .kk-swatches{margin:1px 3px 8px;gap:6px}
+.kk-root .kk-swatches .kk-btn{flex:1;min-width:10px;max-width:22px;height:18px;border-radius:4px}
+.kk-root .kk-flyout .kk-exactsize{display:flex;align-items:center;justify-content:space-between;grid-column:1/-1;gap:4px;padding:4px 5px 8px;border-bottom:1px solid var(--kk-line);font-size:12px}
+.kk-root .kk-flyout .kk-exactsize small{color:var(--km)}
+.kk-root :is(.kk-panel,.kk-flyout) input:is(.kk-num,.kk-hex){
+ width:49px;min-width:34px;height:28px;padding:3px 6px;font:500 13px/1.35 var(--font-interface,system-ui);
+ font-variant-numeric:tabular-nums;color:var(--kt);border:1px solid transparent;background:var(--kk-hover);border-radius:5px;box-shadow:none
+}
+.kk-root .kk-panel input.kk-hex{width:83px;font:12px/1.4 var(--font-monospace,monospace)}
+.kk-root :is(.kk-panel,.kk-schedule,.kk-flyout,.kk-bar) :is(input:not([type=color],[type=range],[type=checkbox],[type=radio]),textarea,select):hover{border-color:var(--kk-line);background-color:var(--ks)}
+.kk-root :is(.kk-panel,.kk-schedule,.kk-flyout,.kk-bar) :is(input:not([type=color],[type=range],[type=checkbox],[type=radio]),textarea,select):focus{
+ border-color:var(--kk-ring);outline:0;box-shadow:0 0 0 3px var(--kk-wash);background-color:var(--kp);color:var(--kt)
+}
+.kk-root :is(.kk-panel,.kk-schedule,.kk-flyout) input[aria-invalid=true]{border-color:var(--text-error,#c44344)!important;color:var(--text-error,#c44344)}
+.kk-root .kk-valuehint{position:absolute;right:0;bottom:calc(100% - 1px);z-index:3;background:var(--kp);color:var(--text-error,#c44344);box-shadow:var(--kk-float);border-radius:5px;font-size:12px;padding:4px 8px;pointer-events:none}
+.kk-root .kk-setting.kk-applied>span{color:var(--kk-ring)}
+.kk-root .kk-setting.kk-applied::before{content:'✓';position:absolute;left:-12px;color:var(--kk-ring);font-size:11px}
+.kk-root .kk-panel .kk-noteeditor:focus{box-shadow:inset 2px 0 var(--kk-ring)}
+.kk-root .kk-notetabs,.kk-root .kk-plantabs{background:transparent;padding:0;gap:5px;border-bottom:1px solid var(--kk-line);border-radius:0}
+.kk-root :is(.kk-notetabs,.kk-plantabs) button.kk-btn[aria-pressed=true]:not(.kk-samplebutton){color:var(--kt);border-radius:0;background:transparent;box-shadow:inset 0 -2px var(--kt)}
+.kk-root .kk-briefstatement strong,.kk-root .kk-briefshow>strong{color:var(--km)}
+.kk-root .kk-brief .kk-briefblock>.kk-btn:not(.kk-briefnote){background:var(--ks);color:var(--kt)}
+.kk-root .kk-brief .kk-briefblock>.kk-btn.mod-cta{background:var(--ka);color:var(--kk-fg)}
+/* Distinguish a passive hover from persistent selection and dragging. */
+.kk-root .kk-area:not(.kk-linking,.kk-hand,.kk-dragging) .kk-world :is(.kk-node,.kk-edge,.kk-pin):not(.kk-writing,.kk-chosen,.kk-multi,.kk-source):is(:hover,.kk-overline){
+ outline:1.5px solid color-mix(in srgb,var(--ka) 44%,transparent);outline-offset:2px
+}
+.kk-root .kk-area .kk-world :is(.kk-node,.kk-edge,.kk-pin).kk-chosen{outline:2px solid var(--ka);outline-offset:3px}
+.kk-root .kk-world .kk-hit:hover{stroke:var(--kk-wash)}
+.kk-root .kk-world .kk-overline .kk-shaft{stroke:var(--kk-ring)}
+.kk-root .kk-world .kk-press:not(.kk-chosen){filter:brightness(.94)}
+.kk-root .kk-area.kk-dragging,.kk-root .kk-area.kk-dragging .kk-world *{cursor:grabbing!important}
+.kk-root .kk-area.kk-dragging .kk-world :is(.kk-node,.kk-edge,.kk-pin):not(.kk-chosen,.kk-multi):hover{outline:none}
+.kk-root .kk-world .kk-handle:not(.kk-stretch){border-color:var(--ka)}
+.kk-root .kk-world .kk-handle.kk-socket{background:var(--ka);border-color:var(--kp)}
+.kk-root .kk-world .kk-handle:hover{outline-color:var(--kk-halo)}
+.kk-root .kk-world .kk-node .kk-plus{border-color:var(--kp);width:23px;height:23px;min-width:23px;font-size:18px}
+.kk-root .kk-world .kk-node .kk-plus:hover{background:var(--kk-ring)}
+/* Time views share title, metadata and editable properties. */
+.kk-root .kk-planbar{border-color:var(--kk-line);padding-block:10px}
+.kk-root .kk-plancaption{align-items:baseline;padding-top:24px;padding-bottom:14px}
+.kk-root .kk-plancaption strong{font-size:23px;letter-spacing:-.025em;font-weight:650}
+.kk-root .kk-planlane{border-radius:8px;padding:8px;background:color-mix(in srgb,var(--kt) 3.2%,var(--kp));min-width:0}
+.kk-root .kk-planheading{align-items:center;font-size:13px;font-weight:500;justify-content:flex-start;padding:4px 3px 11px}
+.kk-root .kk-planheading strong{display:flex;align-items:center;gap:6px;border-radius:4px;background:var(--kk-hover);font-size:12.5px;font-weight:550;padding:3px 7px}
+.kk-root .kk-planheading strong::before{content:"";height:7px;width:7px;flex-shrink:0;border-radius:50%;background:var(--lane,#959690)}
+.kk-root .kk-planlane:nth-child(2){--lane:#4a9779}
+.kk-root .kk-planlane:nth-child(3){--lane:#5180c1}
+.kk-root .kk-planlane:nth-child(4){--lane:#c29551}
+.kk-root .kk-planitem{background:var(--kp);border:1px solid var(--kk-line);border-radius:7px;box-shadow:0 1px 2px #15150f0b;min-width:0;position:relative}
+.kk-root .kk-planitem:has(.kk-planselected){box-shadow:0 0 0 2px var(--kk-ring)}
+.kk-root .kk-planitem:hover{border-color:color-mix(in srgb,var(--kt) 21%,transparent);box-shadow:0 2px 6px #15150f0e}
+.kk-root .kk-planitem button.kk-plancard{padding:12px 12px 8px;gap:5px;border:0;background:transparent;box-shadow:none;margin:0;border-radius:6px;min-height:0;cursor:pointer}
+.kk-root .kk-planitem button.kk-plancard:hover{background-color:var(--kk-hover)}
+.kk-root .kk-planitem button.kk-plancard strong{font-weight:560}
+.kk-root .kk-planlane .kk-planitem{margin-bottom:8px}
+.kk-root .kk-planlane .kk-plancard[draggable=true]{cursor:grab}
+.kk-root .kk-planlane .kk-plancard[draggable=true]:active{cursor:grabbing}
+.kk-root .kk-planitem .kk-plancard small:first-of-type{color:var(--km)}
+.kk-root .kk-planprops{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:0 12px 11px}
+.kk-root .kk-planprops select.kk-planprop{
+ font:500 12px/1.3 var(--font-interface,system-ui);field-sizing:content;appearance:none;
+ cursor:pointer;border:1px solid transparent;width:auto;height:23px;max-width:100%;
+ padding:2px 6px;color:var(--kt);background:var(--kk-hover);border-radius:4px;box-shadow:none;text-overflow:ellipsis
+}
+.kk-root .kk-planprops [data-prop=phase]{color:var(--km);background:transparent}
+.kk-root .kk-planprops [data-value="In Arbeit"]{--tone:#3788ce}
+.kk-root .kk-planprops [data-value="Blockiert"]{--tone:#d05146}
+.kk-root .kk-planprops [data-value="Erledigt"]{--tone:#359667}
+.kk-root .kk-planprops select[data-prop=status]:not([data-value=""],[data-value="Offen"]){background:color-mix(in srgb,var(--tone) 15%,transparent);color:color-mix(in srgb,var(--tone) 58%,var(--kt))}
+.kk-root .kk-planprops select.kk-planprop:hover{border-color:var(--kk-line);box-shadow:inset 0 0 0 20px var(--kk-hover)}
+.kk-root .kk-planrow .kk-planitem{border-color:transparent;background:transparent;box-shadow:none}
+.kk-root .kk-planrow .kk-planprops{padding-bottom:2px}
+.kk-root .kk-planrow .kk-planitem .kk-plancard{padding-block:4px}
+.kk-root .kk-plantrack{height:16px;border-radius:4px}
+.kk-root .kk-plantrack button.kk-planbaritem{height:16px;border-radius:4px}
+.kk-root .kk-plantrack button.kk-milestone{height:12px;width:12px!important;top:2px}
+.kk-root .kk-plantrack button.kk-planbaritem:hover{background-color:var(--kk-ring);box-shadow:0 0 0 3px var(--kk-wash)}
+.kk-root .kk-planlayer{display:flex;align-items:stretch;justify-content:flex-end;padding:0;background:#18181518}
+.kk-root .kk-planform{width:min(440px,100%);border-radius:0;box-shadow:-1px 0 var(--kk-line),-6px 0 25px #1616160d;padding:32px 24px}
+.kk-root .kk-planform h2{font-size:23px;letter-spacing:-.02em;margin:8px 0 23px}
+.kk-root .kk-planform>small{font-size:11px;letter-spacing:.06em;color:var(--km)}
+.kk-root .kk-planfields{display:flex;flex-direction:column;gap:2px}
+.kk-root .kk-planform :is(.kk-planfields label,.kk-brieffield){display:grid;grid-template-columns:37% minmax(0,1fr);align-items:center;gap:9px;margin:2px 0;font-size:13px;overflow-wrap:anywhere}
+.kk-root .kk-planfields small{color:var(--km);font-size:12px;line-height:1.55;padding-block:2px 14px}
+.kk-root .kk-planform :is(input,select),.kk-root .kk-brief textarea{border:1px solid transparent;background-color:var(--kk-hover);padding:7px 9px;border-radius:5px;line-height:1.4;box-shadow:none}
+.kk-root .kk-planform .kk-briefold{border-top:1px solid var(--kk-line);margin-top:20px;padding-top:16px}
+.kk-root .kk-planform .kk-briefline{position:sticky;bottom:-32px;padding:12px 0;background:var(--kp);border-top:1px solid var(--kk-line)}
+.kk-root .kk-planform .kk-briefline button:last-child{margin-left:auto}
+.kk-root .kk-planform .kk-planresult{font-size:13px;margin-top:12px}
+@media (hover:hover) and (pointer:fine){
+ .kk-root .kk-planitem:not(:hover,:focus-within) select[data-value=""]{opacity:0}
+ .kk-root .kk-planitem:not(:hover,:focus-within) select[data-value=""]:only-child{opacity:.55}
+ .kk-root .kk-planitem:has(.kk-planprops select:focus-visible){border-color:var(--kk-ring)}
+}
+@media (prefers-reduced-motion:no-preference){
+ .kk-root:not(.kk-playing) :is(.kk-bar,.kk-panel,.kk-tools,.kk-flyout,.kk-mini,.kk-foot,.kk-schedule) :is(button,input:not([type=range]),select,textarea,summary,.kk-planitem,.kk-planlane),
+ .kk-browser :is(button,.kk-browser-row,input){
+  transition:background-color var(--kk-ease),border-color var(--kk-ease),box-shadow var(--kk-ease),color var(--kk-ease),opacity var(--kk-ease)
+ }
+ .kk-root .kk-world :is(.kk-node,.kk-edge,.kk-pin){transition:outline-color 90ms ease}
+ .kk-root .kk-world :is(.kk-shaft,.kk-hit){transition:stroke 90ms ease}
+ .kk-root .kk-planform{animation:kk-open-side 175ms cubic-bezier(.2,.8,.2,1)}
+ .kk-root .kk-flyout:not([hidden]){animation:kk-menu-in 110ms ease-out}
+}
+@keyframes kk-open-side{from{opacity:.45;translate:12px 0}}
+@keyframes kk-menu-in{from{opacity:.45;translate:0 2px}}
+@media(max-width:500px){
+ .kk-root .kk-planform{padding:20px 14px}
+ .kk-root .kk-planform .kk-briefline{bottom:-20px}
+ .kk-root .kk-planform :is(.kk-planfields label,.kk-brieffield){grid-template-columns:35% minmax(0,1fr)}
+}

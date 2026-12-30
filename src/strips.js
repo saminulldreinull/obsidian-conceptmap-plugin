@@ -2,7 +2,7 @@
 // The same button owns the action, tooltip, disabled state and shortcut in
 // both layouts. The native Obsidian menu only delegates to it.
 const importance=new Map([
- ['mouse-pointer-2',100],['hand',95],['layout-grid',94],['search',90],
+ ['book-open',89],['calendar-range',83],['mouse-pointer-2',100],['hand',95],['layout-grid',94],['search',90],
  ['focus',88],['move-up-right',86],['square-plus',84],['maximize',82],
  ['notebook-tabs',80],['notebook-pen',80],['paint-bucket',78],['pen-line',78],
  ['arrow-left-right',76],['undo-2',74],['redo-2',73],['group',72],['ungroup',72],
