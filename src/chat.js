@@ -1,5 +1,6 @@
 'use strict';
 const {uiText}=require('./locale');
+const {focusKey,fieldKey}=require('./interface');
 const documents=require('./documents');
 const actions=require('./actions');
 const contextOf=require('./context');
@@ -18,9 +19,14 @@ function refresh(v,s){
     const log=v.side.querySelector('.kk-chatlog');
     const keep=log&&log.scrollHeight-log.scrollTop-log.clientHeight>32?log.scrollTop:null;
     const focusedHere=v.side.contains(doc.activeElement);
+    const key=focusedHere&&doc.activeElement.dataset.kkField;
+    const scroll=v.side.querySelector('.kk-chatsettings')?.scrollTop;
     v.inspector();
     const next=v.side.querySelector('.kk-question');
     if(keep!==null&&s.messages.length)v.side.querySelector('.kk-chatlog').scrollTop=keep;
+    const options=v.side.querySelector('.kk-chatsettings');
+    if(options&&scroll)options.scrollTop=scroll;
+    if(focusKey(v.side,key))return;
     if(next&&focusedHere){
       next.focus({preventScroll:true});
       if(caret&&prior.value===next.value){next.setSelectionRange(...caret.slice(0,3));next.scrollTop=caret[3]}
@@ -97,20 +103,20 @@ function renderChat(v,body,api){
       if(s.mode===key)return;
       s.mode=key;s.pending=null;s.info='';refresh(v,s)
     },hint);
-    option.disabled=busy;option.setAttribute('aria-pressed',String(s.mode===key))
+    fieldKey(option,'mode:'+key);option.disabled=busy;option.setAttribute('aria-pressed',String(s.mode===key))
   }
   el(top,'div','spacer');
   const settings=iconButton(top,'settings-2',uiText('Chat-Einstellungen'),()=>{
     s.settings=!s.settings;refresh(v,s);
     if(s.settings)v.side.querySelector('.kk-chatsettings select')?.focus()
   },null,true);
-  settings.disabled=busy;settings.setAttribute('aria-expanded',String(!!s.settings));
+  fieldKey(settings,'settings');settings.disabled=busy;settings.setAttribute('aria-expanded',String(!!s.settings));
   const options=el(body,'div','chatsettings');options.hidden=!s.settings;
   const provider=el(options,'select','choice');provider.setAttribute('aria-label',uiText('Anbieter'));
   for(const [key,name] of [['codex',uiText('ChatGPT über Codex')],['api','OpenAI API']]){
     el(provider,'option',null,name).value=key
   }
-  provider.value=s.service;provider.disabled=busy;
+  fieldKey(provider,'provider');provider.value=s.service;provider.disabled=busy;
   provider.onchange=()=>{
     if(s.service===provider.value)return;
     s.messages=[];s.secret='';s.service=provider.value;s.pending=null;s.info='';refresh(v,s)
@@ -118,7 +124,7 @@ function renderChat(v,body,api){
   if(s.service==='api'){
     for(const [label,k] of [[uiText('Modell-ID'),'model'],[uiText('API-Key · nur diese Sitzung'),'secret']]){
       const input=el(options,'input','labfield');input.type=k==='secret'?'password':'text';
-      input.autocomplete='off';input.disabled=busy;input.placeholder=label;input.setAttribute('aria-label',label);
+      fieldKey(input,k);input.autocomplete='off';input.disabled=busy;input.placeholder=label;input.setAttribute('aria-label',label);
       input.value=s[k];input.oninput=()=>{s[k]=input.value}
     }
     el(options,'small','chathelp',uiText('Separate API-Abrechnung. Der Schlüssel bleibt im Arbeitsspeicher.'))
@@ -133,7 +139,7 @@ function renderChat(v,body,api){
     check.disabled=busy
   }
   contextOf.options(v,s,options,api,()=>{s.messages=[];s.pending=null;s.info='';refresh(v,s)});
-  const include=el(options,'label','chatcheck'),box=el(include,'input');box.type='checkbox';box.checked=s.include;box.disabled=busy;
+  const include=el(options,'label','chatcheck'),box=el(include,'input');fieldKey(box,'notes');box.type='checkbox';box.checked=s.include;box.disabled=busy;
   el(include,'span',null,uiText('Notes und Haftnotizen mitsenden'));
   box.onchange=()=>{s.include=box.checked;s.messages=[];s.pending=null;s.info='';refresh(v,s)};
   el(options,'small','chathelp',uiText('OpenAI erhält Titel, Positionen, Beziehungen und den letzten Verlauf im gewählten Umfang. Zusatzkarten und Canvas-Texte sind nur zum Lesen. Nur ausdrücklich angehängte Dokumenttexte werden mitgesendet.'));

@@ -1,5 +1,6 @@
 'use strict';
-const {dateLocale}=require('./locale');
+const {focusKey,fieldKey}=require('./interface');
+const {dateLocale,uiText}=require('./locale');
 const {chatState}=require('./chat');
 const providers=require('./providers');
 const {hash}=require('./merge');
@@ -69,14 +70,19 @@ function render(v,panel,kit){
  const {el,btn,iconButton,title,noteText,noteTitle,id,mobile}=kit,m=v.m,b=m.brief||{};
  if(v.briefUI?.map!==m){stop(v);v.briefUI={map:m,variant:b.current?.variant||variants[0],scope:{context:false,notes:false,comments:false}}}
  const s=v.briefUI;
- const head=el(panel,'div','noteshead');el(head,'strong',null,'Überblick');
- iconButton(head,'x','Überblick schließen',()=>v.openLab(null),null,true);
+ const head=el(panel,'div','noteshead');el(head,'strong',null,uiText('Überblick'));
+ iconButton(head,'x',uiText('Überblick schließen'),()=>v.openLab(null),null,true);
  const tabs=el(panel,'div','notetabs');
  const tab=btn(tabs,'Canvas',()=>body.scrollTop=0);tab.setAttribute('aria-pressed','true');
- btn(tabs,'Zur Auswahl',()=>v.showMapNotes()).disabled=!v.notesForTarget();
- btn(tabs,'Alle Notes',()=>v.allMapNotes());
+ btn(tabs,uiText('Zur Auswahl'),()=>v.showMapNotes()).disabled=!v.notesForTarget();
+ btn(tabs,uiText('Alle Notes'),()=>v.allMapNotes());
  const body=el(panel,'div','brief');body.tabIndex=-1;
- const redraw=()=>{const y=body.scrollTop;v.inspector();const next=panel.querySelector('.kk-brief');if(next){next.scrollTop=y;next.focus({preventScroll:true})}};
+ const redraw=()=>{
+  const y=body.scrollTop,active=panel.ownerDocument.activeElement;
+  const key=body.contains(active)&&active.dataset.kkField;
+  v.inspector();const next=panel.querySelector('.kk-brief');
+  if(next){next.scrollTop=y;if(!focusKey(next,key))next.focus({preventScroll:true})}
+ };
  const save=fn=>{
   if(v.m!==m||v.briefUI!==s)return;
   v.remember();fn(m.brief??={});v.p.save();v.draw()
@@ -103,7 +109,7 @@ function render(v,panel,kit){
   return a
  };
  const objects=new Map([...m.nodes,...m.edges].map(o=>[o.id,o]));
- const name=k=>{const t=objects.get(k);return t?.a?noteTitle(m,t):t?title(t):'Quelle entfernt'};
+ const name=k=>{const t=objects.get(k);return t?.a?noteTitle(m,t):t?title(t):uiText('Quelle entfernt')};
  function jump(key){
   if(!objects.has(key))return;
   s.returnTo??=v.captureView();s.scroll=body.scrollTop;
@@ -117,10 +123,10 @@ function render(v,panel,kit){
   const button=btn(p,name(key),()=>jump(key));button.classList.add('kk-briefref');button.disabled=!objects.has(key)
  };
  if(s.returnTo){
-  const back=btn(body,'← Zurück zur Ausgangsansicht',()=>{const old=s.returnTo;s.returnTo=null;s.highlight=null;v.applyView(old)});
+  const back=btn(body,uiText('← Zurück zur Ausgangsansicht'),()=>{const old=s.returnTo;s.returnTo=null;s.highlight=null;v.applyView(old)});
   back.classList.add('kk-briefback')
  }
- small(body,m.nodes.length+' Konzepte  ·  '+m.edges.length+' Verbindungen  ·  '+(m.notes?.length||0)+' Notes');
+ small(body,m.nodes.length+' '+uiText('Konzepte')+'  ·  '+m.edges.length+' '+uiText('Verbindungen')+'  ·  '+(m.notes?.length||0)+' Notes');
  const summary=block('Executive Summary',true);
  const checks=[];
  function freshness(){
@@ -130,67 +136,67 @@ function render(v,panel,kit){
    hash(mat.signature).then(d=>{
     if(hint.rev!==rev||!hint.isConnected)return;
     const stale=f.digest!==d;hint.classList.toggle('kk-stale',stale);
-    hint.textContent=stale?'Inhalt geändert · Belege prüfen':'Stand der Karte aktuell'
-   }).catch(()=>{hint.textContent='Aktualität unbekannt'})
+    hint.textContent=stale?uiText('Inhalt geändert · Belege prüfen'):uiText('Stand der Karte aktuell')
+   }).catch(()=>{hint.textContent=uiText('Aktualität unbekannt')})
   }
  }
  function show(p,f,edit=false){
   small(p,f.variant+' · '+when(f.at));
-  checks.push([f,small(p,'Stand prüfen …')]);
+  checks.push([f,small(p,uiText('Stand prüfen …'))]);
   for(const x of f.lines){
    const row=el(p,'article','briefstatement');
-   if(edit)input(row,x.section,x,'text');
-   else {el(row,'strong',null,x.section);el(row,'p',null,x.text)}
+   if(edit)input(row,uiText(x.section),x,'text');
+   else {el(row,'strong',null,uiText(x.section));el(row,'p',null,x.text)}
    for(const key of x.refs)source(row,key)
   }
  }
  if(b.draft){
-  el(summary,'strong',null,'Entwurf · vor Übernahme prüfen');
+  el(summary,'strong',null,uiText('Entwurf · vor Übernahme prüfen'));
   show(summary,b.draft,true);
-  if(b.current){const old=el(summary,'details','briefold');el(old,'summary',null,'Mit gespeicherter Fassung vergleichen');show(old,b.current)}
+  if(b.current){const old=el(summary,'details','briefold');el(old,'summary',null,uiText('Mit gespeicherter Fassung vergleichen'));show(old,b.current)}
   const actions=line(summary);
-  btn(actions,'Übernehmen',()=>{
-   if(b.draft.lines.some(x=>!x.text.trim()||x.refs.some(k=>!objects.has(k)))){s.info='Leere Aussage oder gelöschte Quelle. Bitte neu erzeugen.';return redraw()}
+  btn(actions,uiText('Übernehmen'),()=>{
+   if(b.draft.lines.some(x=>!x.text.trim()||x.refs.some(k=>!objects.has(k)))){s.info=uiText('Leere Aussage oder gelöschte Quelle. Bitte neu erzeugen.');return redraw()}
    s.info='';save(data=>{
     if(data.current)data.history=[data.current,...data.history||[]].slice(0,5);
     data.current={...data.draft,at:Date.now()};delete data.draft
    })
   }).classList.add('mod-cta');
-  btn(actions,'Verwerfen',()=>{s.info='';save(data=>delete data.draft)})
+  btn(actions,uiText('Verwerfen'),()=>{s.info='';save(data=>delete data.draft)})
  }else if(b.current){
   show(summary,b.current);
   const actions=line(summary);
-  btn(actions,'Bearbeiten',()=>save(data=>{data.draft=structuredClone(data.current)})).disabled=!!s.request;
-  btn(actions,'Präsentieren',()=>present(v,b.current,kit));
+  btn(actions,uiText('Bearbeiten'),()=>save(data=>{data.draft=structuredClone(data.current)})).disabled=!!s.request;
+  btn(actions,uiText('Präsentieren'),()=>present(v,b.current,kit));
   if(b.history?.length&&!s.request){
-   const old=el(summary,'details','briefold');el(old,'summary',null,'Frühere Fassungen');
-   for(const f of b.history)btn(old,when(f.at)+' · als Entwurf öffnen',()=>save(data=>{data.draft=structuredClone(f)}))
+   const old=el(summary,'details','briefold');el(old,'summary',null,uiText('Frühere Fassungen'));
+   for(const f of b.history)btn(old,when(f.at)+uiText(' · als Entwurf öffnen'),()=>save(data=>{data.draft=structuredClone(f)}))
   }
- }else small(summary,'Worum geht es, welche Beziehungen tragen die Aussage und was bleibt offen?');
+ }else small(summary,uiText('Worum geht es, welche Beziehungen tragen die Aussage und was bleibt offen?'));
  freshness();
  if(s.request){
-  small(summary,'KI erstellt den Entwurf …');
-  btn(summary,'Abbrechen',()=>{s.request.abort();s.request=null;s.info='Abgebrochen';redraw()})
+  small(summary,uiText('KI erstellt den Entwurf …'));
+  btn(summary,uiText('Abbrechen'),()=>{s.request.abort();s.request=null;s.info=uiText('Abgebrochen');redraw()})
  }else if(!b.draft&&!mobile){
   if(!s.setup){
-   btn(summary,b.current?'Aktualisieren …':'Mit KI erstellen …',()=>{s.setup=true;s.scope={context:false,notes:false,comments:false};s.info='';redraw()}).disabled=!m.nodes.length
+   btn(summary,b.current?uiText('Aktualisieren …'):uiText('Mit KI erstellen …'),()=>{s.setup=true;s.scope={context:false,notes:false,comments:false};s.info='';redraw()}).disabled=!m.nodes.length
   }else{
    const chat=chatState(v);
-   const choice=el(summary,'select','briefselect');choice.setAttribute('aria-label','Perspektive');
-   for(const x of variants)el(choice,'option',null,x).selected=x===s.variant;
+   const choice=el(summary,'select','briefselect');choice.setAttribute('aria-label',uiText('Perspektive'));
+   for(const x of variants){const opt=el(choice,'option',null,uiText(x));opt.value=x;opt.selected=x===s.variant}
    choice.onchange=()=>s.variant=choice.value;
-   small(summary,'An OpenAI über '+(chat.service==='api'?'API · '+chat.model:'ChatGPT / Codex')+' · Titel, Konzepte, Zeitangaben und Beziehungen');
-   for(const [key,label] of [['context','Ziel, Leitfragen und Abgrenzung'],['notes','Alle Notes dieser Karte'],['comments','Kommentare und Antworten']]){
-    const row=el(summary,'label','briefcheck'),c=el(row,'input');c.type='checkbox';c.checked=s.scope[key];
+   small(summary,uiText('An OpenAI über ')+(chat.service==='api'?'API · '+chat.model:'ChatGPT / Codex')+' · '+uiText('Titel, Konzepte, Zeitangaben und Beziehungen'));
+   for(const [key,label] of [['context',uiText('Ziel, Leitfragen und Abgrenzung')],['notes',uiText('Alle Notes dieser Karte')],['comments',uiText('Kommentare und Antworten')]]){
+    const row=el(summary,'label','briefcheck'),c=el(row,'input');fieldKey(c,'scope:'+key);c.type='checkbox';c.checked=s.scope[key];
     el(row,'span',null,label);c.onchange=()=>{s.scope[key]=c.checked;redraw()}
    }
    const mat=material(m,s.scope,kit);
-   const preview=el(summary,'details','briefold');el(preview,'summary',null,'Gesendete Kartendaten ansehen');
+   const preview=el(summary,'details','briefold');el(preview,'summary',null,uiText('Gesendete Kartendaten ansehen'));
    el(preview,'pre',null,JSON.stringify(mat.data,null,2));
    const actions=line(summary);
-   const send=btn(actions,'Senden & erstellen',async()=>{
+   const send=btn(actions,uiText('Senden & erstellen'),async()=>{
     if(s.request||v.m!==m||!send.isConnected)return;
-    if(mat.signature!==material(m,s.scope,kit).signature){s.info='Karte geändert. Vorschau erneut prüfen.';return redraw()}
+    if(mat.signature!==material(m,s.scope,kit).signature){s.info=uiText('Karte geändert. Vorschau erneut prüfen.');return redraw()}
     const c=s.request=new AbortController(),scope={...s.scope},variant=s.variant;
     s.setup=false;s.info='';redraw();
     try{
@@ -207,40 +213,40 @@ function render(v,panel,kit){
     }
    });
    send.classList.add('mod-cta');send.disabled=mat.body.length>95000;
-   if(send.disabled)small(summary,'Zu umfangreich. Freigaben reduzieren oder Karte aufteilen.');
-   btn(actions,'Abbrechen',()=>{s.setup=false;redraw()})
+   if(send.disabled)small(summary,uiText('Zu umfangreich. Freigaben reduzieren oder Karte aufteilen.'));
+   btn(actions,uiText('Abbrechen'),()=>{s.setup=false;redraw()})
   }
- }else if(mobile&&!b.draft)small(summary,'KI-Erstellung in der Desktop-App verfügbar.');
+ }else if(mobile&&!b.draft)small(summary,uiText('KI-Erstellung in der Desktop-App verfügbar.'));
  if(s.info)small(summary,s.info).setAttribute('role','status');
- const notes=block('Canvas-Notizen',true);
+ const notes=block(uiText('Canvas-Notizen'),true);
  const open=n=>{
   v.noteOverview=true;v.noteSearch='';v.noteVisibility.notes=true;v.panel='notes';
   v.freeNoteDraft=n?null:{id:id(),title:'',body:[]};v.freeNoteKey=(n||v.freeNoteDraft).id;
   v.draw();v.focusNoteEditor(!n)
  };
- btn(notes,'＋ Canvas-Notiz',()=>open());
- for(const n of m.notes||[])if(!n.anchor)btn(notes,n.title||noteText(n.body).slice(0,90)||'Freie Note',()=>open(n)).classList.add('kk-briefnote');
+ btn(notes,uiText('＋ Canvas-Notiz'),()=>open());
+ for(const n of m.notes||[])if(!n.anchor)btn(notes,n.title||noteText(n.body).slice(0,90)||uiText('Freie Note'),()=>open(n)).classList.add('kk-briefnote');
  const previous=v.p.data.versions?.find(x=>x.map===m.id&&x.state?.nodes&&x.state?.edges);
- const resume=block('Weiterarbeiten',!!b.bookmark);
+ const resume=block(uiText('Weiterarbeiten'),!!b.bookmark);
  const baseline=b.bookmark||(previous?{at:previous.time,items:marks(previous.state,kit)}:null);
- input(resume,'Nächster Schritt',b,'next');
+ input(resume,uiText('Nächster Schritt'),b,'next');
  if(baseline){
   const {updated,added,removed}=changes(m,baseline,kit);
-  small(resume,(b.bookmark?'Seit Markierung · ':'Seit Sicherung · ')+when(baseline.at)+' · '+added.length+' neu · '+updated.length+' geändert · '+removed+' entfernt');
+  small(resume,(b.bookmark?uiText('Seit Markierung · '):uiText('Seit Sicherung · '))+when(baseline.at)+' · '+added.length+uiText(' neu · ')+updated.length+uiText(' geändert · ')+removed+uiText(' entfernt'));
   for(const key of [...updated,...added].slice(0,8))source(resume,key);
-  if(b.bookmark)btn(resume,'Arbeitsstand öffnen',()=>{s.returnTo??=v.captureView();s.highlight=null;v.applyView(b.bookmark.view)})
+  if(b.bookmark)btn(resume,uiText('Arbeitsstand öffnen'),()=>{s.returnTo??=v.captureView();s.highlight=null;v.applyView(b.bookmark.view)})
  }
- btn(resume,'Aktuellen Ausschnitt merken',()=>save(data=>data.bookmark={at:Date.now(),view:v.captureView(),items:marks(m,kit)}));
- const context=block('Ziel & offene Fragen',false);
- input(context,'Ziel der Canvas',b,'goal');input(context,'Leitfragen und offene Punkte',b,'questions');input(context,'Bewusst ausgeklammert',b,'excluded');
+ btn(resume,uiText('Aktuellen Ausschnitt merken'),()=>save(data=>data.bookmark={at:Date.now(),view:v.captureView(),items:marks(m,kit)}));
+ const context=block(uiText('Ziel & offene Fragen'),false);
+ input(context,uiText('Ziel der Canvas'),b,'goal');input(context,uiText('Leitfragen und offene Punkte'),b,'questions');input(context,uiText('Bewusst ausgeklammert'),b,'excluded');
  body.scrollTop=s.scroll||0;body.onscroll=()=>s.scroll=body.scrollTop
 }
 function present(v,f,{el,btn}){
  const d=el(v.contentEl,'dialog','briefshow');
  const h=el(d,'div','briefline'),close=()=>{d.close?.();d.remove();v.focus()};
- el(h,'strong',null,v.m.name);btn(h,'Schließen',close);d.oncancel=e=>{e.preventDefault();close()};
+ el(h,'strong',null,v.m.name);btn(h,uiText('Schließen'),close);d.oncancel=e=>{e.preventDefault();close()};
  el(d,'h1',null,'Executive Summary');
- for(const item of f.lines){el(d,'strong',null,item.section);el(d,'p',null,item.text)}
+ for(const item of f.lines){el(d,'strong',null,uiText(item.section));el(d,'p',null,item.text)}
  if(d.showModal)d.showModal();else d.open=true
 }
 module.exports={material,parse,marks,changes,validate,render,stop};

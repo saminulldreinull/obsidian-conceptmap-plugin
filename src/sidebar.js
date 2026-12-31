@@ -35,12 +35,16 @@ function registerSidebar(plugin,{ItemView,setIcon,Platform,Notice,Modal},actions
    make(header,'strong','kk-browser-heading',uiText('Konzeptkarten'));
    button(header,'arrow-right-left',uiText('Import & Export'),run(actions.transfer));
    button(header,'plus',uiText('Neue Karte'),run(actions.create));
-   this.filter=make(root,'input','kk-browser-search');
+   const field=make(root,'div','kk-browser-field');
+   icon(field,'search');
+   this.filter=make(field,'input','kk-browser-search');
    this.filter.type='search';this.filter.value=query;
    this.filter.placeholder=uiText('Karten filtern …');
    this.filter.setAttribute('aria-label',this.filter.placeholder);
    this.filter.title=uiText('Karten oder #Tags filtern …');
    this.list=make(root,'div','kk-browser-list');
+   this.results=make(root,'span','kk-browser-result');
+   this.results.setAttribute('role','status');
    this.list.setAttribute('role','navigation');this.list.setAttribute('aria-label',this.getDisplayText());
    this.filter.oninput=()=>{this.list.scrollTop=0;this.render()};
    this.filter.onkeydown=e=>{
@@ -88,7 +92,15 @@ function registerSidebar(plugin,{ItemView,setIcon,Platform,Notice,Modal},actions
    };
    const maps=plugin.data.maps.filter(matches),hidden=[...plugin.storage.hidden.values()].map(e=>e.hidden).filter(matches);
    list.replaceChildren();
-   if(!maps.length&&!hidden.length)make(list,'p','kk-browser-none',uiText('Keine passende Karte'));
+   const total=maps.length+hidden.length;
+   this.results.textContent=words.length?total+' '+uiText('Treffer'):'';
+   if(!total){
+    make(list,'p','kk-browser-none',uiText('Keine passende Karte'));
+    if(words.length){
+     const reset=make(list,'button','kk-browser-reset',uiText('Filter löschen'));
+     reset.type='button';reset.onclick=()=>{this.filter.value='';this.filter.oninput();this.filter.focus()}
+    }
+   }
    let focus;
    const groups=[['Favoriten',maps.filter(m=>favorites.has(m.id))],['Karten',maps.filter(m=>!favorites.has(m.id))],
     ['Gesperrt',hidden.filter(m=>m.kind==='kk-lock-v1')],['Papierkorb',hidden.filter(m=>m.kind==='kk-trash-v1')]];
@@ -107,7 +119,15 @@ function registerSidebar(plugin,{ItemView,setIcon,Platform,Notice,Modal},actions
      icon(open,m.kind==='kk-trash-v1'?'trash-2':m.kind?'lock':plugin.storage.keys.has(m.id)?'lock-open':'workflow');
      const text=make(open,'span','kk-browser-text');
      make(text,'span','kk-browser-name',m.name);
-     if(!m.kind)make(text,'small','',m.nodes.length+' '+uiText(m.nodes.length===1?'Knoten':'Knoten (Plural)')+' · '+m.edges.length+' '+uiText(m.edges.length===1?'Verbindung':'Verbindungen'));
+     if(!m.kind){
+      const label=m.nodes.length+' '+uiText(m.nodes.length===1?'Knoten':'Knoten (Plural)')+' · '+m.edges.length+' '+uiText(m.edges.length===1?'Verbindung':'Verbindungen');
+      const stats=make(text,'small','kk-browser-stats');stats.title=label;
+      make(stats,'span','kk-browser-counts',label);
+      const short=make(stats,'span','kk-browser-short');short.setAttribute('aria-hidden','true');
+      for(const [glyph,count] of [['square',m.nodes.length],['move-up-right',m.edges.length]]){
+       icon(short,glyph);make(short,'span','',count)
+      }
+     }
      if(Array.isArray(m.tags)&&m.tags.length)make(text,'small','kk-rowtags',m.tags.map(t=>'#'+t.replace(/^#/,'')).join(' '));
      const options=e=>{
       e?.preventDefault();e?.stopPropagation();

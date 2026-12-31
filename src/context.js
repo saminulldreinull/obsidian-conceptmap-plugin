@@ -68,10 +68,10 @@ async function extras(v,s,modelSource){
 function options(v,s,box,{el,btn},reset){
   const select=el(box,'select','choice');select.setAttribute('aria-label',uiText('Umfang der aktiven Karte'));
   for(const [key,name] of [['all',uiText('Ganze Karte')],['selection',uiText('Nur Auswahl · ')+v.pickedKeys().size]])el(select,'option',null,name).value=key;
-  select.value=s.only?'selection':'all';select.disabled=!!s.abort;
+  select.dataset.kkField='scope';select.value=s.only?'selection':'all';select.disabled=!!s.abort;
   select.onchange=()=>{s.only=select.value==='selection';reset()};
   const comments=el(box,'label','chatcheck'),include=el(comments,'input');
-  include.type='checkbox';include.checked=!!s.comments;include.disabled=!!s.abort;
+  include.dataset.kkField='comments';include.type='checkbox';include.checked=!!s.comments;include.disabled=!!s.abort;
   el(comments,'span',null,uiText('Kommentare ohne Autorennamen mitsenden'));
   include.onchange=()=>{s.comments=include.checked;reset()};
   const sources=[
@@ -83,7 +83,7 @@ function options(v,s,box,{el,btn},reset){
   el(details,'summary',null,uiText('Weitere Karten und Canvas · ')+(s.extra?.length||0));
   for(const [key,label] of sources){
     const row=el(details,'label','chatcheck'),check=el(row,'input');
-    check.type='checkbox';check.checked=s.extra?.includes(key)||false;check.disabled=!!s.abort;
+    check.dataset.kkField='extra:'+key;check.type='checkbox';check.checked=s.extra?.includes(key)||false;check.disabled=!!s.abort;
     el(row,'span',null,label);
     check.onchange=()=>{s.more=true;s.extra=check.checked?[...s.extra||[],key]:s.extra.filter(x=>x!==key);reset()}
   }

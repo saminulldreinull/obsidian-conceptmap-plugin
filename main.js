@@ -4,6 +4,98 @@ const __modules=Object.create(null);
 __modules["english"]=(()=>{const module={exports:{}};
 'use strict';
 module.exports={
+  "Oberfläche": "Interface",
+  "Navigation": "Navigation",
+  "Filter löschen": "Clear filter",
+  "Treffer": "results",
+  "Canvas-Notizen und Executive Summary": "Canvas notes and executive summary",
+  "Canvas-Notizen und Überblick": "Canvas notes and overview",
+  "Canvas-Überblick": "Canvas overview",
+  "Executive Summary, Canvas-Notizen und Arbeitsstand": "Executive summary, canvas notes and progress",
+  "Überblick schließen": "Close overview",
+  "Canvas-Notizen": "Canvas notes",
+  "＋ Canvas-Notiz": "＋ Canvas note",
+  "Weiterarbeiten": "Resume work",
+  "Ziel & offene Fragen": "Goal & open questions",
+  "Nächster Schritt": "Next step",
+  "Ziel der Canvas": "Canvas goal",
+  "Leitfragen und offene Punkte": "Key questions and open points",
+  "Bewusst ausgeklammert": "Out of scope",
+  "Arbeitsstand öffnen": "Return to saved view",
+  "Aktuellen Ausschnitt merken": "Remember current view",
+  "Worum geht es, welche Beziehungen tragen die Aussage und was bleibt offen?": "What is the map about, which relationships support its main point and what remains open?",
+  "Mit KI erstellen …": "Generate with AI…",
+  "Aktualisieren …": "Update…",
+  "Ziel, Leitfragen und Abgrenzung": "Goal, key questions and scope",
+  "Gesendete Kartendaten ansehen": "Preview map data to send",
+  "Senden & erstellen": "Send and generate",
+  "Perspektive": "Perspective",
+  "Entwurf · vor Übernahme prüfen": "Draft · review before accepting",
+  "Frühere Fassungen": "Previous versions",
+  "Mit gespeicherter Fassung vergleichen": "Compare with saved version",
+  "Stand der Karte aktuell": "Map is up to date",
+  "Inhalt geändert · Belege prüfen": "Content changed · check references",
+  "Stand prüfen …": "Checking for changes…",
+  "Aktualität unbekannt": "Update status unknown",
+  "Quelle entfernt": "Source removed",
+  "← Zurück zur Ausgangsansicht": "← Back to previous view",
+  "KI erstellt den Entwurf …": "Generating draft…",
+  "Abgebrochen": "Cancelled",
+  "KI-Erstellung in der Desktop-App verfügbar.": "AI generation is available on desktop.",
+  "Titel, Konzepte, Zeitangaben und Beziehungen": "Title, concepts, dates and relationships",
+  "An OpenAI über ": "To OpenAI via ",
+  "Konzepte": "Concepts",
+  "Gegenstand": "Subject",
+  "Nicht ableitbar": "Not established",
+  "Offene Frage": "Open question",
+  "Ausgeklammert": "Out of scope",
+  "Fachlich": "Technical",
+  "Lernen": "Learning",
+  "Kritische Analyse": "Critical review",
+  "Konzepte suchen": "Search concepts",
+  "Karten in eine Phase ziehen oder zum Planen öffnen.": "Drag a card to a phase or open it to edit dates.",
+  "Zeitpunkte und Zeiträume in chronologischer Reihenfolge.": "Milestones and periods in chronological order.",
+  "Nur explizite Voraussetzungen wirken auf Termine.": "Only explicit dependencies affect dates.",
+  "Keine Treffer.": "No matches.",
+  "Erstelle zuerst ein Konzept auf der Canvas.": "Create a concept on the canvas first.",
+  "Ohne Phase": "No phase",
+  "Vorgang / Voraussetzung": "Task / prerequisite",
+  "Ohne Termin": "No date",
+  "Zeitraum": "Period",
+  "Meilenstein": "Milestone",
+  "Grobe Angabe": "Estimate",
+  "Beginn / Meilenstein": "Start / milestone",
+  "Ende (optional)": "End (optional)",
+  "Tag, Monat (2027-04), Quartal oder Jahr. Ein Tag ohne Ende ist ein Meilenstein.": "Enter a day, month (2027-04), quarter or year. A single day is a milestone.",
+  "Zeitliche Abhängigkeiten": "Dependencies",
+  "Verantwortlich": "Owner",
+  "Ohne Status": "No status",
+  "Nur fachlich": "No scheduling dependency",
+  "Endet vor diesem Vorgang": "Ends before this task",
+  "Beginnt nach diesem Vorgang": "Starts after this task",
+  "Auf Canvas zeigen": "Show on canvas",
+  "Plan bestätigen": "Confirm schedule",
+  "ZEITPLAN": "SCHEDULE",
+  "Gültigen Beginn eingeben, z. B. 15.04.2027.": "Enter a valid start date, e.g. 2027-04-15.",
+  "Gültiges Ende eingeben, z. B. Q3 2027.": "Enter a valid end, e.g. Q3 2027.",
+  "Das Ende liegt vor dem Beginn.": "The end precedes the start.",
+  "Jetzt": "Now",
+  "Später": "Later",
+  "Offen": "Open",
+  "In Arbeit": "In progress",
+  "Blockiert": "Blocked",
+  "Nach ": "After ",
+  "Konflikt": "Conflict",
+  "Zeitliche Beziehung zu ": "Scheduling relationship with ",
+  "Seit Markierung · ": "Since bookmark · ",
+  "Seit Sicherung · ": "Since backup · ",
+  " neu · ": " new · ",
+  " geändert · ": " changed · ",
+  " entfernt": " removed",
+  " · als Entwurf öffnen": " · open as draft",
+  "Karte geändert. Vorschau erneut prüfen.": "Map changed. Review the preview again.",
+  "Leere Aussage oder gelöschte Quelle. Bitte neu erzeugen.": "Empty statement or missing source. Generate a new draft.",
+  "Zu umfangreich. Freigaben reduzieren oder Karte aufteilen.": "Too much content. Reduce the selection or split the map.",
   "Karte erkunden": "Explore map",
   "Beende zuerst die laufende Aktion im anderen Tab.": "Finish the current action in the other tab first.",
   "Beziehung beschriften": "Label relationship",
@@ -1159,6 +1251,33 @@ const dateLocale=()=>current==='de'?'de-DE':'en-GB';
 module.exports={language,uiText,dateLocale};
 
 return module.exports;})();
+__modules["interface"]=(()=>{const module={exports:{}};
+'use strict';
+// Tag only modals created by this plugin. Host menus keep their own styles.
+function scopedModal(Base){
+ return class extends Base{
+  constructor(...args){
+   super(...args);
+   (this.modalEl||this.contentEl)?.classList.add('kk-surface')
+  }
+ }
+}
+function fieldKey(element,key){
+ if(element)element.dataset.kkField=key;
+ return element
+}
+// Keys identify controls, not row positions. Never jump to the neighbouring
+// control when a setting disappears or when the user has left the panel.
+function focusKey(root,key){
+ if(!root?.isConnected||!key)return false;
+ const target=[...root.querySelectorAll('[data-kk-field]')].find(x=>x.dataset.kkField===key);
+ if(!target||target.disabled||target.closest('[hidden]'))return false;
+ target.focus({preventScroll:true});
+ return root.ownerDocument.activeElement===target
+}
+module.exports={scopedModal,focusKey,fieldKey};
+
+return module.exports;})();
 __modules["merge"]=(()=>{const module={exports:{}};
 'use strict';
 // A whole object is the smallest unit. Never mix two edits of one connector,
@@ -2149,12 +2268,16 @@ function registerSidebar(plugin,{ItemView,setIcon,Platform,Notice,Modal},actions
    make(header,'strong','kk-browser-heading',uiText('Konzeptkarten'));
    button(header,'arrow-right-left',uiText('Import & Export'),run(actions.transfer));
    button(header,'plus',uiText('Neue Karte'),run(actions.create));
-   this.filter=make(root,'input','kk-browser-search');
+   const field=make(root,'div','kk-browser-field');
+   icon(field,'search');
+   this.filter=make(field,'input','kk-browser-search');
    this.filter.type='search';this.filter.value=query;
    this.filter.placeholder=uiText('Karten filtern …');
    this.filter.setAttribute('aria-label',this.filter.placeholder);
    this.filter.title=uiText('Karten oder #Tags filtern …');
    this.list=make(root,'div','kk-browser-list');
+   this.results=make(root,'span','kk-browser-result');
+   this.results.setAttribute('role','status');
    this.list.setAttribute('role','navigation');this.list.setAttribute('aria-label',this.getDisplayText());
    this.filter.oninput=()=>{this.list.scrollTop=0;this.render()};
    this.filter.onkeydown=e=>{
@@ -2202,7 +2325,15 @@ function registerSidebar(plugin,{ItemView,setIcon,Platform,Notice,Modal},actions
    };
    const maps=plugin.data.maps.filter(matches),hidden=[...plugin.storage.hidden.values()].map(e=>e.hidden).filter(matches);
    list.replaceChildren();
-   if(!maps.length&&!hidden.length)make(list,'p','kk-browser-none',uiText('Keine passende Karte'));
+   const total=maps.length+hidden.length;
+   this.results.textContent=words.length?total+' '+uiText('Treffer'):'';
+   if(!total){
+    make(list,'p','kk-browser-none',uiText('Keine passende Karte'));
+    if(words.length){
+     const reset=make(list,'button','kk-browser-reset',uiText('Filter löschen'));
+     reset.type='button';reset.onclick=()=>{this.filter.value='';this.filter.oninput();this.filter.focus()}
+    }
+   }
    let focus;
    const groups=[['Favoriten',maps.filter(m=>favorites.has(m.id))],['Karten',maps.filter(m=>!favorites.has(m.id))],
     ['Gesperrt',hidden.filter(m=>m.kind==='kk-lock-v1')],['Papierkorb',hidden.filter(m=>m.kind==='kk-trash-v1')]];
@@ -2221,7 +2352,15 @@ function registerSidebar(plugin,{ItemView,setIcon,Platform,Notice,Modal},actions
      icon(open,m.kind==='kk-trash-v1'?'trash-2':m.kind?'lock':plugin.storage.keys.has(m.id)?'lock-open':'workflow');
      const text=make(open,'span','kk-browser-text');
      make(text,'span','kk-browser-name',m.name);
-     if(!m.kind)make(text,'small','',m.nodes.length+' '+uiText(m.nodes.length===1?'Knoten':'Knoten (Plural)')+' · '+m.edges.length+' '+uiText(m.edges.length===1?'Verbindung':'Verbindungen'));
+     if(!m.kind){
+      const label=m.nodes.length+' '+uiText(m.nodes.length===1?'Knoten':'Knoten (Plural)')+' · '+m.edges.length+' '+uiText(m.edges.length===1?'Verbindung':'Verbindungen');
+      const stats=make(text,'small','kk-browser-stats');stats.title=label;
+      make(stats,'span','kk-browser-counts',label);
+      const short=make(stats,'span','kk-browser-short');short.setAttribute('aria-hidden','true');
+      for(const [glyph,count] of [['square',m.nodes.length],['move-up-right',m.edges.length]]){
+       icon(short,glyph);make(short,'span','',count)
+      }
+     }
      if(Array.isArray(m.tags)&&m.tags.length)make(text,'small','kk-rowtags',m.tags.map(t=>'#'+t.replace(/^#/,'')).join(' '));
      const options=e=>{
       e?.preventDefault();e?.stopPropagation();
@@ -2555,6 +2694,7 @@ __modules["preferences"]=(()=>{const module={exports:{}};
 'use strict';
 // Interface choices stay with this device and never participate in map merges.
 const {uiText,language}=__modules["locale"];
+const {focusKey,fieldKey}=__modules["interface"];
 const key='konzeptkarten:interface-v1';
 function preferences(plugin,api){
  const {app}=plugin;
@@ -2577,14 +2717,28 @@ function preferences(plugin,api){
   class MapSettings extends PluginSettingTab{
    display(){
     const root=this.containerEl;
-    root.replaceChildren();
+    const doc=root.ownerDocument;
+    const previous=root.contains(doc.activeElement)?doc.activeElement.dataset.kkField:null;
+    root.replaceChildren();root.classList.add('kk-preferences');
+    const group=label=>{
+     const title=doc.createElement('h3');
+     title.className='kk-pref-heading';title.textContent=uiText(label);root.appendChild(title)
+    };
+    group('Oberfläche');
     new Setting(root).setName(uiText('Sprache')).setDesc(uiText('Die Sprache der Kartenwerkzeuge. Karteninhalte bleiben unverändert.'))
-     .addDropdown(d=>d.addOption('auto',uiText('Wie Obsidian')).addOption('de','Deutsch').addOption('en','English')
-      .setValue(prefs.language).onChange(next=>{change('language',next);this.display()}));
+     .addDropdown(d=>{
+      fieldKey(d.selectEl,'language')?.setAttribute('aria-label',uiText('Sprache'));
+      d.addOption('auto',uiText('Wie Obsidian')).addOption('de','Deutsch').addOption('en','English')
+      .setValue(prefs.language).onChange(next=>{change('language',next);this.display()})});
+    group('Navigation');
     const toggle=(name,label,description)=>new Setting(root).setName(uiText(label)).setDesc(uiText(description))
-     .addToggle(t=>t.setValue(prefs[name]).onChange(v=>change(name,v)));
+     .addToggle(t=>{
+      fieldKey(t.toggleEl,name)?.setAttribute('aria-label',uiText(label));
+      t.setValue(prefs[name]).onChange(v=>change(name,v))
+     });
     toggle('ribbon','Symbol in der Werkzeugleiste','Konzeptkarten über die linke Symbolleiste öffnen.');
-    toggle('sidebar','Kartenübersicht mit öffnen','Beim Klick auf das Symbol zusätzlich die Karten im linken Bereich anzeigen.')
+    toggle('sidebar','Kartenübersicht mit öffnen','Beim Klick auf das Symbol zusätzlich die Karten im linken Bereich anzeigen.');
+    focusKey(root,previous)
    }
   }
   plugin.addSettingTab(new MapSettings(app,plugin))
@@ -3030,10 +3184,10 @@ async function extras(v,s,modelSource){
 function options(v,s,box,{el,btn},reset){
   const select=el(box,'select','choice');select.setAttribute('aria-label',uiText('Umfang der aktiven Karte'));
   for(const [key,name] of [['all',uiText('Ganze Karte')],['selection',uiText('Nur Auswahl · ')+v.pickedKeys().size]])el(select,'option',null,name).value=key;
-  select.value=s.only?'selection':'all';select.disabled=!!s.abort;
+  select.dataset.kkField='scope';select.value=s.only?'selection':'all';select.disabled=!!s.abort;
   select.onchange=()=>{s.only=select.value==='selection';reset()};
   const comments=el(box,'label','chatcheck'),include=el(comments,'input');
-  include.type='checkbox';include.checked=!!s.comments;include.disabled=!!s.abort;
+  include.dataset.kkField='comments';include.type='checkbox';include.checked=!!s.comments;include.disabled=!!s.abort;
   el(comments,'span',null,uiText('Kommentare ohne Autorennamen mitsenden'));
   include.onchange=()=>{s.comments=include.checked;reset()};
   const sources=[
@@ -3045,7 +3199,7 @@ function options(v,s,box,{el,btn},reset){
   el(details,'summary',null,uiText('Weitere Karten und Canvas · ')+(s.extra?.length||0));
   for(const [key,label] of sources){
     const row=el(details,'label','chatcheck'),check=el(row,'input');
-    check.type='checkbox';check.checked=s.extra?.includes(key)||false;check.disabled=!!s.abort;
+    check.dataset.kkField='extra:'+key;check.type='checkbox';check.checked=s.extra?.includes(key)||false;check.disabled=!!s.abort;
     el(row,'span',null,label);
     check.onchange=()=>{s.more=true;s.extra=check.checked?[...s.extra||[],key]:s.extra.filter(x=>x!==key);reset()}
   }
@@ -3137,6 +3291,7 @@ return module.exports;})();
 __modules["chat"]=(()=>{const module={exports:{}};
 'use strict';
 const {uiText}=__modules["locale"];
+const {focusKey,fieldKey}=__modules["interface"];
 const documents=__modules["documents"];
 const actions=__modules["actions"];
 const contextOf=__modules["context"];
@@ -3155,9 +3310,14 @@ function refresh(v,s){
     const log=v.side.querySelector('.kk-chatlog');
     const keep=log&&log.scrollHeight-log.scrollTop-log.clientHeight>32?log.scrollTop:null;
     const focusedHere=v.side.contains(doc.activeElement);
+    const key=focusedHere&&doc.activeElement.dataset.kkField;
+    const scroll=v.side.querySelector('.kk-chatsettings')?.scrollTop;
     v.inspector();
     const next=v.side.querySelector('.kk-question');
     if(keep!==null&&s.messages.length)v.side.querySelector('.kk-chatlog').scrollTop=keep;
+    const options=v.side.querySelector('.kk-chatsettings');
+    if(options&&scroll)options.scrollTop=scroll;
+    if(focusKey(v.side,key))return;
     if(next&&focusedHere){
       next.focus({preventScroll:true});
       if(caret&&prior.value===next.value){next.setSelectionRange(...caret.slice(0,3));next.scrollTop=caret[3]}
@@ -3234,20 +3394,20 @@ function renderChat(v,body,api){
       if(s.mode===key)return;
       s.mode=key;s.pending=null;s.info='';refresh(v,s)
     },hint);
-    option.disabled=busy;option.setAttribute('aria-pressed',String(s.mode===key))
+    fieldKey(option,'mode:'+key);option.disabled=busy;option.setAttribute('aria-pressed',String(s.mode===key))
   }
   el(top,'div','spacer');
   const settings=iconButton(top,'settings-2',uiText('Chat-Einstellungen'),()=>{
     s.settings=!s.settings;refresh(v,s);
     if(s.settings)v.side.querySelector('.kk-chatsettings select')?.focus()
   },null,true);
-  settings.disabled=busy;settings.setAttribute('aria-expanded',String(!!s.settings));
+  fieldKey(settings,'settings');settings.disabled=busy;settings.setAttribute('aria-expanded',String(!!s.settings));
   const options=el(body,'div','chatsettings');options.hidden=!s.settings;
   const provider=el(options,'select','choice');provider.setAttribute('aria-label',uiText('Anbieter'));
   for(const [key,name] of [['codex',uiText('ChatGPT über Codex')],['api','OpenAI API']]){
     el(provider,'option',null,name).value=key
   }
-  provider.value=s.service;provider.disabled=busy;
+  fieldKey(provider,'provider');provider.value=s.service;provider.disabled=busy;
   provider.onchange=()=>{
     if(s.service===provider.value)return;
     s.messages=[];s.secret='';s.service=provider.value;s.pending=null;s.info='';refresh(v,s)
@@ -3255,7 +3415,7 @@ function renderChat(v,body,api){
   if(s.service==='api'){
     for(const [label,k] of [[uiText('Modell-ID'),'model'],[uiText('API-Key · nur diese Sitzung'),'secret']]){
       const input=el(options,'input','labfield');input.type=k==='secret'?'password':'text';
-      input.autocomplete='off';input.disabled=busy;input.placeholder=label;input.setAttribute('aria-label',label);
+      fieldKey(input,k);input.autocomplete='off';input.disabled=busy;input.placeholder=label;input.setAttribute('aria-label',label);
       input.value=s[k];input.oninput=()=>{s[k]=input.value}
     }
     el(options,'small','chathelp',uiText('Separate API-Abrechnung. Der Schlüssel bleibt im Arbeitsspeicher.'))
@@ -3270,7 +3430,7 @@ function renderChat(v,body,api){
     check.disabled=busy
   }
   contextOf.options(v,s,options,api,()=>{s.messages=[];s.pending=null;s.info='';refresh(v,s)});
-  const include=el(options,'label','chatcheck'),box=el(include,'input');box.type='checkbox';box.checked=s.include;box.disabled=busy;
+  const include=el(options,'label','chatcheck'),box=el(include,'input');fieldKey(box,'notes');box.type='checkbox';box.checked=s.include;box.disabled=busy;
   el(include,'span',null,uiText('Notes und Haftnotizen mitsenden'));
   box.onchange=()=>{s.include=box.checked;s.messages=[];s.pending=null;s.info='';refresh(v,s)};
   el(options,'small','chathelp',uiText('OpenAI erhält Titel, Positionen, Beziehungen und den letzten Verlauf im gewählten Umfang. Zusatzkarten und Canvas-Texte sind nur zum Lesen. Nur ausdrücklich angehängte Dokumenttexte werden mitgesendet.'));
@@ -3366,7 +3526,8 @@ module.exports={renderChat,ask,apply,chatState};
 return module.exports;})();
 __modules["brief"]=(()=>{const module={exports:{}};
 'use strict';
-const {dateLocale}=__modules["locale"];
+const {focusKey,fieldKey}=__modules["interface"];
+const {dateLocale,uiText}=__modules["locale"];
 const {chatState}=__modules["chat"];
 const providers=__modules["providers"];
 const {hash}=__modules["merge"];
@@ -3436,14 +3597,19 @@ function render(v,panel,kit){
  const {el,btn,iconButton,title,noteText,noteTitle,id,mobile}=kit,m=v.m,b=m.brief||{};
  if(v.briefUI?.map!==m){stop(v);v.briefUI={map:m,variant:b.current?.variant||variants[0],scope:{context:false,notes:false,comments:false}}}
  const s=v.briefUI;
- const head=el(panel,'div','noteshead');el(head,'strong',null,'Überblick');
- iconButton(head,'x','Überblick schließen',()=>v.openLab(null),null,true);
+ const head=el(panel,'div','noteshead');el(head,'strong',null,uiText('Überblick'));
+ iconButton(head,'x',uiText('Überblick schließen'),()=>v.openLab(null),null,true);
  const tabs=el(panel,'div','notetabs');
  const tab=btn(tabs,'Canvas',()=>body.scrollTop=0);tab.setAttribute('aria-pressed','true');
- btn(tabs,'Zur Auswahl',()=>v.showMapNotes()).disabled=!v.notesForTarget();
- btn(tabs,'Alle Notes',()=>v.allMapNotes());
+ btn(tabs,uiText('Zur Auswahl'),()=>v.showMapNotes()).disabled=!v.notesForTarget();
+ btn(tabs,uiText('Alle Notes'),()=>v.allMapNotes());
  const body=el(panel,'div','brief');body.tabIndex=-1;
- const redraw=()=>{const y=body.scrollTop;v.inspector();const next=panel.querySelector('.kk-brief');if(next){next.scrollTop=y;next.focus({preventScroll:true})}};
+ const redraw=()=>{
+  const y=body.scrollTop,active=panel.ownerDocument.activeElement;
+  const key=body.contains(active)&&active.dataset.kkField;
+  v.inspector();const next=panel.querySelector('.kk-brief');
+  if(next){next.scrollTop=y;if(!focusKey(next,key))next.focus({preventScroll:true})}
+ };
  const save=fn=>{
   if(v.m!==m||v.briefUI!==s)return;
   v.remember();fn(m.brief??={});v.p.save();v.draw()
@@ -3470,7 +3636,7 @@ function render(v,panel,kit){
   return a
  };
  const objects=new Map([...m.nodes,...m.edges].map(o=>[o.id,o]));
- const name=k=>{const t=objects.get(k);return t?.a?noteTitle(m,t):t?title(t):'Quelle entfernt'};
+ const name=k=>{const t=objects.get(k);return t?.a?noteTitle(m,t):t?title(t):uiText('Quelle entfernt')};
  function jump(key){
   if(!objects.has(key))return;
   s.returnTo??=v.captureView();s.scroll=body.scrollTop;
@@ -3484,10 +3650,10 @@ function render(v,panel,kit){
   const button=btn(p,name(key),()=>jump(key));button.classList.add('kk-briefref');button.disabled=!objects.has(key)
  };
  if(s.returnTo){
-  const back=btn(body,'← Zurück zur Ausgangsansicht',()=>{const old=s.returnTo;s.returnTo=null;s.highlight=null;v.applyView(old)});
+  const back=btn(body,uiText('← Zurück zur Ausgangsansicht'),()=>{const old=s.returnTo;s.returnTo=null;s.highlight=null;v.applyView(old)});
   back.classList.add('kk-briefback')
  }
- small(body,m.nodes.length+' Konzepte  ·  '+m.edges.length+' Verbindungen  ·  '+(m.notes?.length||0)+' Notes');
+ small(body,m.nodes.length+' '+uiText('Konzepte')+'  ·  '+m.edges.length+' '+uiText('Verbindungen')+'  ·  '+(m.notes?.length||0)+' Notes');
  const summary=block('Executive Summary',true);
  const checks=[];
  function freshness(){
@@ -3497,67 +3663,67 @@ function render(v,panel,kit){
    hash(mat.signature).then(d=>{
     if(hint.rev!==rev||!hint.isConnected)return;
     const stale=f.digest!==d;hint.classList.toggle('kk-stale',stale);
-    hint.textContent=stale?'Inhalt geändert · Belege prüfen':'Stand der Karte aktuell'
-   }).catch(()=>{hint.textContent='Aktualität unbekannt'})
+    hint.textContent=stale?uiText('Inhalt geändert · Belege prüfen'):uiText('Stand der Karte aktuell')
+   }).catch(()=>{hint.textContent=uiText('Aktualität unbekannt')})
   }
  }
  function show(p,f,edit=false){
   small(p,f.variant+' · '+when(f.at));
-  checks.push([f,small(p,'Stand prüfen …')]);
+  checks.push([f,small(p,uiText('Stand prüfen …'))]);
   for(const x of f.lines){
    const row=el(p,'article','briefstatement');
-   if(edit)input(row,x.section,x,'text');
-   else {el(row,'strong',null,x.section);el(row,'p',null,x.text)}
+   if(edit)input(row,uiText(x.section),x,'text');
+   else {el(row,'strong',null,uiText(x.section));el(row,'p',null,x.text)}
    for(const key of x.refs)source(row,key)
   }
  }
  if(b.draft){
-  el(summary,'strong',null,'Entwurf · vor Übernahme prüfen');
+  el(summary,'strong',null,uiText('Entwurf · vor Übernahme prüfen'));
   show(summary,b.draft,true);
-  if(b.current){const old=el(summary,'details','briefold');el(old,'summary',null,'Mit gespeicherter Fassung vergleichen');show(old,b.current)}
+  if(b.current){const old=el(summary,'details','briefold');el(old,'summary',null,uiText('Mit gespeicherter Fassung vergleichen'));show(old,b.current)}
   const actions=line(summary);
-  btn(actions,'Übernehmen',()=>{
-   if(b.draft.lines.some(x=>!x.text.trim()||x.refs.some(k=>!objects.has(k)))){s.info='Leere Aussage oder gelöschte Quelle. Bitte neu erzeugen.';return redraw()}
+  btn(actions,uiText('Übernehmen'),()=>{
+   if(b.draft.lines.some(x=>!x.text.trim()||x.refs.some(k=>!objects.has(k)))){s.info=uiText('Leere Aussage oder gelöschte Quelle. Bitte neu erzeugen.');return redraw()}
    s.info='';save(data=>{
     if(data.current)data.history=[data.current,...data.history||[]].slice(0,5);
     data.current={...data.draft,at:Date.now()};delete data.draft
    })
   }).classList.add('mod-cta');
-  btn(actions,'Verwerfen',()=>{s.info='';save(data=>delete data.draft)})
+  btn(actions,uiText('Verwerfen'),()=>{s.info='';save(data=>delete data.draft)})
  }else if(b.current){
   show(summary,b.current);
   const actions=line(summary);
-  btn(actions,'Bearbeiten',()=>save(data=>{data.draft=structuredClone(data.current)})).disabled=!!s.request;
-  btn(actions,'Präsentieren',()=>present(v,b.current,kit));
+  btn(actions,uiText('Bearbeiten'),()=>save(data=>{data.draft=structuredClone(data.current)})).disabled=!!s.request;
+  btn(actions,uiText('Präsentieren'),()=>present(v,b.current,kit));
   if(b.history?.length&&!s.request){
-   const old=el(summary,'details','briefold');el(old,'summary',null,'Frühere Fassungen');
-   for(const f of b.history)btn(old,when(f.at)+' · als Entwurf öffnen',()=>save(data=>{data.draft=structuredClone(f)}))
+   const old=el(summary,'details','briefold');el(old,'summary',null,uiText('Frühere Fassungen'));
+   for(const f of b.history)btn(old,when(f.at)+uiText(' · als Entwurf öffnen'),()=>save(data=>{data.draft=structuredClone(f)}))
   }
- }else small(summary,'Worum geht es, welche Beziehungen tragen die Aussage und was bleibt offen?');
+ }else small(summary,uiText('Worum geht es, welche Beziehungen tragen die Aussage und was bleibt offen?'));
  freshness();
  if(s.request){
-  small(summary,'KI erstellt den Entwurf …');
-  btn(summary,'Abbrechen',()=>{s.request.abort();s.request=null;s.info='Abgebrochen';redraw()})
+  small(summary,uiText('KI erstellt den Entwurf …'));
+  btn(summary,uiText('Abbrechen'),()=>{s.request.abort();s.request=null;s.info=uiText('Abgebrochen');redraw()})
  }else if(!b.draft&&!mobile){
   if(!s.setup){
-   btn(summary,b.current?'Aktualisieren …':'Mit KI erstellen …',()=>{s.setup=true;s.scope={context:false,notes:false,comments:false};s.info='';redraw()}).disabled=!m.nodes.length
+   btn(summary,b.current?uiText('Aktualisieren …'):uiText('Mit KI erstellen …'),()=>{s.setup=true;s.scope={context:false,notes:false,comments:false};s.info='';redraw()}).disabled=!m.nodes.length
   }else{
    const chat=chatState(v);
-   const choice=el(summary,'select','briefselect');choice.setAttribute('aria-label','Perspektive');
-   for(const x of variants)el(choice,'option',null,x).selected=x===s.variant;
+   const choice=el(summary,'select','briefselect');choice.setAttribute('aria-label',uiText('Perspektive'));
+   for(const x of variants){const opt=el(choice,'option',null,uiText(x));opt.value=x;opt.selected=x===s.variant}
    choice.onchange=()=>s.variant=choice.value;
-   small(summary,'An OpenAI über '+(chat.service==='api'?'API · '+chat.model:'ChatGPT / Codex')+' · Titel, Konzepte, Zeitangaben und Beziehungen');
-   for(const [key,label] of [['context','Ziel, Leitfragen und Abgrenzung'],['notes','Alle Notes dieser Karte'],['comments','Kommentare und Antworten']]){
-    const row=el(summary,'label','briefcheck'),c=el(row,'input');c.type='checkbox';c.checked=s.scope[key];
+   small(summary,uiText('An OpenAI über ')+(chat.service==='api'?'API · '+chat.model:'ChatGPT / Codex')+' · '+uiText('Titel, Konzepte, Zeitangaben und Beziehungen'));
+   for(const [key,label] of [['context',uiText('Ziel, Leitfragen und Abgrenzung')],['notes',uiText('Alle Notes dieser Karte')],['comments',uiText('Kommentare und Antworten')]]){
+    const row=el(summary,'label','briefcheck'),c=el(row,'input');fieldKey(c,'scope:'+key);c.type='checkbox';c.checked=s.scope[key];
     el(row,'span',null,label);c.onchange=()=>{s.scope[key]=c.checked;redraw()}
    }
    const mat=material(m,s.scope,kit);
-   const preview=el(summary,'details','briefold');el(preview,'summary',null,'Gesendete Kartendaten ansehen');
+   const preview=el(summary,'details','briefold');el(preview,'summary',null,uiText('Gesendete Kartendaten ansehen'));
    el(preview,'pre',null,JSON.stringify(mat.data,null,2));
    const actions=line(summary);
-   const send=btn(actions,'Senden & erstellen',async()=>{
+   const send=btn(actions,uiText('Senden & erstellen'),async()=>{
     if(s.request||v.m!==m||!send.isConnected)return;
-    if(mat.signature!==material(m,s.scope,kit).signature){s.info='Karte geändert. Vorschau erneut prüfen.';return redraw()}
+    if(mat.signature!==material(m,s.scope,kit).signature){s.info=uiText('Karte geändert. Vorschau erneut prüfen.');return redraw()}
     const c=s.request=new AbortController(),scope={...s.scope},variant=s.variant;
     s.setup=false;s.info='';redraw();
     try{
@@ -3574,40 +3740,40 @@ function render(v,panel,kit){
     }
    });
    send.classList.add('mod-cta');send.disabled=mat.body.length>95000;
-   if(send.disabled)small(summary,'Zu umfangreich. Freigaben reduzieren oder Karte aufteilen.');
-   btn(actions,'Abbrechen',()=>{s.setup=false;redraw()})
+   if(send.disabled)small(summary,uiText('Zu umfangreich. Freigaben reduzieren oder Karte aufteilen.'));
+   btn(actions,uiText('Abbrechen'),()=>{s.setup=false;redraw()})
   }
- }else if(mobile&&!b.draft)small(summary,'KI-Erstellung in der Desktop-App verfügbar.');
+ }else if(mobile&&!b.draft)small(summary,uiText('KI-Erstellung in der Desktop-App verfügbar.'));
  if(s.info)small(summary,s.info).setAttribute('role','status');
- const notes=block('Canvas-Notizen',true);
+ const notes=block(uiText('Canvas-Notizen'),true);
  const open=n=>{
   v.noteOverview=true;v.noteSearch='';v.noteVisibility.notes=true;v.panel='notes';
   v.freeNoteDraft=n?null:{id:id(),title:'',body:[]};v.freeNoteKey=(n||v.freeNoteDraft).id;
   v.draw();v.focusNoteEditor(!n)
  };
- btn(notes,'＋ Canvas-Notiz',()=>open());
- for(const n of m.notes||[])if(!n.anchor)btn(notes,n.title||noteText(n.body).slice(0,90)||'Freie Note',()=>open(n)).classList.add('kk-briefnote');
+ btn(notes,uiText('＋ Canvas-Notiz'),()=>open());
+ for(const n of m.notes||[])if(!n.anchor)btn(notes,n.title||noteText(n.body).slice(0,90)||uiText('Freie Note'),()=>open(n)).classList.add('kk-briefnote');
  const previous=v.p.data.versions?.find(x=>x.map===m.id&&x.state?.nodes&&x.state?.edges);
- const resume=block('Weiterarbeiten',!!b.bookmark);
+ const resume=block(uiText('Weiterarbeiten'),!!b.bookmark);
  const baseline=b.bookmark||(previous?{at:previous.time,items:marks(previous.state,kit)}:null);
- input(resume,'Nächster Schritt',b,'next');
+ input(resume,uiText('Nächster Schritt'),b,'next');
  if(baseline){
   const {updated,added,removed}=changes(m,baseline,kit);
-  small(resume,(b.bookmark?'Seit Markierung · ':'Seit Sicherung · ')+when(baseline.at)+' · '+added.length+' neu · '+updated.length+' geändert · '+removed+' entfernt');
+  small(resume,(b.bookmark?uiText('Seit Markierung · '):uiText('Seit Sicherung · '))+when(baseline.at)+' · '+added.length+uiText(' neu · ')+updated.length+uiText(' geändert · ')+removed+uiText(' entfernt'));
   for(const key of [...updated,...added].slice(0,8))source(resume,key);
-  if(b.bookmark)btn(resume,'Arbeitsstand öffnen',()=>{s.returnTo??=v.captureView();s.highlight=null;v.applyView(b.bookmark.view)})
+  if(b.bookmark)btn(resume,uiText('Arbeitsstand öffnen'),()=>{s.returnTo??=v.captureView();s.highlight=null;v.applyView(b.bookmark.view)})
  }
- btn(resume,'Aktuellen Ausschnitt merken',()=>save(data=>data.bookmark={at:Date.now(),view:v.captureView(),items:marks(m,kit)}));
- const context=block('Ziel & offene Fragen',false);
- input(context,'Ziel der Canvas',b,'goal');input(context,'Leitfragen und offene Punkte',b,'questions');input(context,'Bewusst ausgeklammert',b,'excluded');
+ btn(resume,uiText('Aktuellen Ausschnitt merken'),()=>save(data=>data.bookmark={at:Date.now(),view:v.captureView(),items:marks(m,kit)}));
+ const context=block(uiText('Ziel & offene Fragen'),false);
+ input(context,uiText('Ziel der Canvas'),b,'goal');input(context,uiText('Leitfragen und offene Punkte'),b,'questions');input(context,uiText('Bewusst ausgeklammert'),b,'excluded');
  body.scrollTop=s.scroll||0;body.onscroll=()=>s.scroll=body.scrollTop
 }
 function present(v,f,{el,btn}){
  const d=el(v.contentEl,'dialog','briefshow');
  const h=el(d,'div','briefline'),close=()=>{d.close?.();d.remove();v.focus()};
- el(h,'strong',null,v.m.name);btn(h,'Schließen',close);d.oncancel=e=>{e.preventDefault();close()};
+ el(h,'strong',null,v.m.name);btn(h,uiText('Schließen'),close);d.oncancel=e=>{e.preventDefault();close()};
  el(d,'h1',null,'Executive Summary');
- for(const item of f.lines){el(d,'strong',null,item.section);el(d,'p',null,item.text)}
+ for(const item of f.lines){el(d,'strong',null,uiText(item.section));el(d,'p',null,item.text)}
  if(d.showModal)d.showModal();else d.open=true
 }
 module.exports={material,parse,marks,changes,validate,render,stop};
@@ -3725,6 +3891,7 @@ module.exports={bind,preview,cancel,drafts,number,hex};
 return module.exports;})();
 __modules["schedule"]=(()=>{const module={exports:{}};
 'use strict';
+const {uiText,dateLocale}=__modules["locale"];
 // Calendar arithmetic uses UTC day numbers. Never turn estimates into deadlines.
 const DAY=86400000,iso=d=>new Date(d*DAY).toISOString().slice(0,10);
 function period(value){
@@ -3746,9 +3913,10 @@ function display(s){
  const [year,month,day]=s.split('-');
  if(!month)return year;
  if(month.startsWith('Q'))return month+' '+year;
+ if(dateLocale()==='en-GB')return (day?Number(day)+' ':'')+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(month)-1]+' '+year;
  return (day?Number(day)+'. ':'')+months[Number(month)-1]+' '+year
 }
-const stamp=p=>p?.start?[p.start,p.end].filter(Boolean).map(display).join(' – '):'Ohne Termin';
+const stamp=p=>p?.start?[p.start,p.end].filter(Boolean).map(display).join(' – '):uiText('Ohne Termin');
 const defaults=['Jetzt','Als Nächstes','Später'],statuses=['Offen','In Arbeit','Blockiert','Erledigt'];
 function validate(m){
  for(const n of m.nodes){
@@ -3841,6 +4009,7 @@ function open(v,mode,kit,selected){
  function draw(){
   if(!v.schedule||v.m.id!==mapId){close(false);return}
   const m=v.m,byId=new Map(m.nodes.map(n=>[n.id,n])),name=k=>byId.has(k)?title(byId.get(k)):'—';
+  const phaseName=x=>defaults.includes(x)?uiText(x):x;
   const phases=[...new Set([...defaults,...m.nodes.map(n=>n.plan?.phase).filter(Boolean)])];
   const scroll=d.querySelector('.kk-planbody');
   const top=scroll?.scrollTop||0,left=scroll?.scrollLeft||0;
@@ -3852,13 +4021,13 @@ function open(v,mode,kit,selected){
   for(const label of ['Roadmap','Timeline','Gantt']){
    const b=btn(tabs,label,()=>{mode=label;draw()});b.setAttribute('aria-pressed',String(mode===label))
   }
-  const q=el(bar,'input','plansearch');q.type='search';q.placeholder='Konzepte suchen';q.value=filter;
+  const q=el(bar,'input','plansearch');q.type='search';q.placeholder=uiText('Konzepte suchen');q.value=filter;
   q.setAttribute('aria-label',q.placeholder);
   q.oninput=()=>{filter=q.value;populate()};
-  iconButton(bar,'undo-2','Rückgängig',()=>undo(false),null,true).disabled=!v.undo.length;
-  iconButton(bar,'redo-2','Wiederholen',()=>undo(true),null,true).disabled=!v.redo.length;
+  iconButton(bar,'undo-2',uiText('Rückgängig'),()=>undo(false),null,true).disabled=!v.undo.length;
+  iconButton(bar,'redo-2',uiText('Wiederholen'),()=>undo(true),null,true).disabled=!v.redo.length;
   const caption=el(d,'div','plancaption');el(caption,'strong',null,m.name);
-  el(caption,'span',null,mode==='Roadmap'?'Karten in eine Phase ziehen oder zum Planen öffnen.':mode==='Timeline'?'Zeitpunkte und Zeiträume in chronologischer Reihenfolge.':'Nur explizite Voraussetzungen wirken auf Termine.');
+  el(caption,'span',null,mode==='Roadmap'?uiText('Karten in eine Phase ziehen oder zum Planen öffnen.'):mode==='Timeline'?uiText('Zeitpunkte und Zeiträume in chronologischer Reihenfolge.'):uiText('Nur explizite Voraussetzungen wirken auf Termine.'));
   const body=el(d,'div','planbody');body.tabIndex=0;
   const openNode=n=>{editing=returnKey=n.id;draw()};
   const commit=fn=>{
@@ -3879,8 +4048,9 @@ function open(v,mode,kit,selected){
     const select=el(actions,'select','planprop');
     select.dataset.prop=key;select.dataset.value=p[key]||'';
     select.setAttribute('aria-label',label+' · '+title(n));
-    select.title=label+' · '+(p[key]||empty);
-    for(const value of ['',...values])el(select,'option',null,value||empty).value=value;
+    const caption=x=>x?(key==='phase'?phaseName(x):uiText(x)):empty;
+    select.title=label+' · '+caption(p[key]);
+    for(const value of ['',...values])el(select,'option',null,caption(value)).value=value;
     select.value=p[key]||'';
     select.onchange=()=>{
      if(select.value===(p[key]||''))return;
@@ -3898,13 +4068,13 @@ function open(v,mode,kit,selected){
   function populate(){
    body.replaceChildren();
    const query=filter.trim().toLowerCase();
-   const nodes=m.nodes.filter(n=>!query||[title(n),n.plan?.owner,n.plan?.phase,n.plan?.status].join(' ').toLowerCase().includes(query));
-   if(!nodes.length){el(body,'p','planempty',m.nodes.length?'Keine Treffer.':'Erstelle zuerst ein Konzept auf der Canvas.');return}
+   const nodes=m.nodes.filter(n=>!query||[title(n),n.plan?.owner,phaseName(n.plan?.phase),uiText(n.plan?.status)].join(' ').toLowerCase().includes(query));
+   if(!nodes.length){el(body,'p','planempty',m.nodes.length?uiText('Keine Treffer.'):uiText('Erstelle zuerst ein Konzept auf der Canvas.'));return}
    if(mode==='Roadmap'){
     const board=el(body,'div','planboard');
     for(const phase of ['',...phases]){
      const col=el(board,'section','planlane'),group=nodes.filter(n=>(n.plan?.phase||'')===phase);
-     const heading=el(col,'div','planheading');el(heading,'strong',null,phase||'Ohne Phase');el(heading,'span',null,group.length);
+     const heading=el(col,'div','planheading');el(heading,'strong',null,phaseName(phase)||uiText('Ohne Phase'));el(heading,'span',null,group.length);
      for(const n of group){
       const b=card(col,n);b.draggable=true;
       b.ondragstart=e=>{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('application/x-kk-plan',n.id)}
@@ -3928,10 +4098,10 @@ function open(v,mode,kit,selected){
      }
     }else if(dated.length){
      const guide=el(body,'div','planguide');
-     for(const label of ['Zeitraum','Meilenstein','Grobe Angabe'])el(guide,'span',null,label);
+     for(const label of [uiText('Zeitraum'),uiText('Meilenstein'),uiText('Grobe Angabe')])el(guide,'span',null,label);
      const grid=el(body,'div','plangrid');
      const start=range(dated[0].plan)[0],end=Math.max(...dated.map(n=>range(n.plan)[1])),span=end-start+1;
-     const dates=el(grid,'div','planrow');el(dates,'strong',null,'Vorgang / Voraussetzung');
+     const dates=el(grid,'div','planrow');el(dates,'strong',null,uiText('Vorgang / Voraussetzung'));
      const axis=el(dates,'div','planaxis');
      const ticks=Math.min(5,span);
      for(let i=0;i<ticks;i++)el(axis,'span',null,display(iso(start+Math.round(i*(span-1)/Math.max(ticks-1,1)))));
@@ -3952,7 +4122,7 @@ function open(v,mode,kit,selected){
       row.onpointerleave=row.onfocusout=()=>mark(false);
       for(const k of deps.get(n.id)||[]){
        const prev=byId.get(k)?.plan,conflict=exact(prev)&&exact(n.plan)&&range(prev)[1]>=a;
-       el(label,'small',conflict?'stale':null,(conflict?'Konflikt · ':'Nach ')+name(k))
+       el(label,'small',conflict?'stale':null,(conflict?uiText('Konflikt')+' · ':uiText('Nach '))+name(k))
       }
       const track=el(row,'div','plantrack'),bar=btn(track,'',()=>openNode(n),name(n.id)+' · '+stamp(n.plan));
       bar.classList.add('kk-planbaritem');bar.setAttribute('aria-label',bar.title);
@@ -3962,7 +4132,7 @@ function open(v,mode,kit,selected){
      }
     }
     if(loose.length){
-     const group=el(body,'section','planloose');el(group,'strong',null,'Ohne Termin · '+loose.length);
+     const group=el(body,'section','planloose');el(group,'strong',null,uiText('Ohne Termin')+' · '+loose.length);
      for(const n of loose)card(group,n)
     }
    }
@@ -3981,50 +4151,50 @@ function open(v,mode,kit,selected){
   const n=byId.get(editing);if(!n){editing=null;draw();return}
   body.inert=bar.inert=true;
   const layer=el(d,'div','planlayer'),form=el(layer,'form','planform');
-  el(form,'small',null,'ZEITPLAN');el(form,'h2',null,title(n));
+  el(form,'small',null,uiText('ZEITPLAN'));el(form,'h2',null,title(n));
   const fields=el(form,'div','planfields'),p=n.plan||{};
   function field(label,val,options){
    const l=el(fields,'label',null,label),a=el(l,options?'select':'input');
    if(options)for(const [key,text] of options){const opt=el(a,'option',null,text);opt.value=key}
    a.value=val||'';a.maxLength=120;a.setAttribute('aria-label',label);return a
   }
-  const start=field('Beginn / Meilenstein',p.start),end=field('Ende (optional)',p.end);
+  const start=field(uiText('Beginn / Meilenstein'),p.start),end=field(uiText('Ende (optional)'),p.end);
   start.placeholder='15.04.2027';end.placeholder='Q3 2027';
   start.autocomplete=end.autocomplete='off';
-  el(fields,'small',null,'Tag, Monat (2027-04), Quartal oder Jahr. Ein Tag ohne Ende ist ein Meilenstein.');
-  const ph=field('Phase',p.phase);ph.placeholder='Ohne Phase';
+  el(fields,'small',null,uiText('Tag, Monat (2027-04), Quartal oder Jahr. Ein Tag ohne Ende ist ein Meilenstein.'));
+  const ph=field('Phase',phaseName(p.phase));ph.placeholder=uiText('Ohne Phase');
   const list=el(form,'datalist');list.id='phases-'+kit.id();ph.setAttribute('list',list.id);
-  for(const x of phases)el(list,'option').value=x;
-  const status=field('Status',p.status,[['','Ohne Status'],...statuses.map(x=>[x,x])]);
-  const owner=field('Verantwortlich',p.owner);
+  for(const x of phases)el(list,'option').value=phaseName(x);
+  const status=field('Status',p.status,[['',uiText('Ohne Status')],...statuses.map(x=>[x,uiText(x)])]);
+  const owner=field(uiText('Verantwortlich'),p.owner);
   const related=m.edges.filter(e=>e.a===n.id||e.b===n.id),selectors=[];
   if(related.length){
-   const details=el(form,'details','briefold');el(details,'summary',null,'Zeitliche Abhängigkeiten · '+related.length);
+   const details=el(form,'details','briefold');el(details,'summary',null,uiText('Zeitliche Abhängigkeiten')+' · '+related.length);
    for(const e of related){
     const other=e.a===n.id?e.b:e.a;
     const label=el(details,'label','brieffield',name(other)+(e.label?' · '+e.label:''));
-    const a=el(label,'select');a.setAttribute('aria-label','Zeitliche Beziehung zu '+name(other));
-    for(const [value,text] of [['','Nur fachlich'],[other,'Endet vor diesem Vorgang'],[n.id,'Beginnt nach diesem Vorgang']])el(a,'option',null,text).value=value;
+    const a=el(label,'select');a.setAttribute('aria-label',uiText('Zeitliche Beziehung zu ')+name(other));
+    for(const [value,text] of [['',uiText('Nur fachlich')],[other,uiText('Endet vor diesem Vorgang')],[n.id,uiText('Beginnt nach diesem Vorgang')]])el(a,'option',null,text).value=value;
     a.value=e.before||'';selectors.push([e,a])
    }
   }
   const result=el(form,'div','planresult');result.setAttribute('role','status');
   const actions=el(form,'div','briefline');
-  btn(actions,'Abbrechen',()=>{editing=null;draw()});
-  const apply=el(actions,'button','btn','Speichern');apply.type='submit';apply.classList.add('mod-cta');
-  const visit=btn(actions,'Auf Canvas zeigen',()=>{close();v.goToMap(m,n.id)});
-  const values=()=>Object.fromEntries(Object.entries({start:normalize(start.value),end:normalize(end.value),status:status.value,phase:ph.value.trim(),owner:owner.value.trim()}).filter(([,x])=>x));
+  btn(actions,uiText('Abbrechen'),()=>{editing=null;draw()});
+  const apply=el(actions,'button','btn',uiText('Speichern'));apply.type='submit';apply.classList.add('mod-cta');
+  const visit=btn(actions,uiText('Auf Canvas zeigen'),()=>{close();v.goToMap(m,n.id)});
+  const values=()=>Object.fromEntries(Object.entries({start:normalize(start.value),end:normalize(end.value),status:status.value,phase:ph.value===phaseName(p.phase)?p.phase:(defaults.find(x=>uiText(x)===ph.value.trim())||ph.value.trim()),owner:owner.value.trim()}).filter(([,x])=>x));
   let preview;
   const showError=(input,text)=>{
    result.textContent=text;input.setAttribute('aria-invalid','true');input.focus();input.select()
   };
-  form.oninput=()=>{start.removeAttribute('aria-invalid');end.removeAttribute('aria-invalid');preview=null;apply.textContent='Speichern';result.replaceChildren();visit.disabled=true};
+  form.oninput=()=>{start.removeAttribute('aria-invalid');end.removeAttribute('aria-invalid');preview=null;apply.textContent=uiText('Speichern');result.replaceChildren();visit.disabled=true};
   form.onsubmit=e=>{
    e.preventDefault();result.replaceChildren();
    const plan=values(),overrides=new Map(selectors.map(([e,a])=>[e.id,a.value]));
-   if((plan.start||plan.end)&&!period(plan.start))return showError(start,'Gültigen Beginn eingeben, z. B. 15.04.2027.');
-   if(plan.end&&!period(plan.end))return showError(end,'Gültiges Ende eingeben, z. B. Q3 2027.');
-   if(plan.end&&!range(plan))return showError(end,'Das Ende liegt vor dem Beginn.');
+   if((plan.start||plan.end)&&!period(plan.start))return showError(start,uiText('Gültigen Beginn eingeben, z. B. 15.04.2027.'));
+   if(plan.end&&!period(plan.end))return showError(end,uiText('Gültiges Ende eingeben, z. B. Q3 2027.'));
+   if(plan.end&&!range(plan))return showError(end,uiText('Das Ende liegt vor dem Beginn.'));
    const change=proposal(m,n.id,plan,overrides);
    if(change.error){result.textContent=change.error;return}
    const signature=JSON.stringify([plan,[...overrides],[...change.moves]]);
@@ -4032,7 +4202,7 @@ function open(v,mode,kit,selected){
     preview=signature;
     for(const [key,next] of change.moves)el(result,'p',null,name(key)+' · '+stamp(key===n.id?plan:byId.get(key).plan)+' → '+stamp(next));
     if(change.uncertain.size)el(result,'p',null,change.uncertain.size+' Abhängigkeit(en) ohne genaue Termine. Manuell prüfen.');
-    apply.textContent='Plan bestätigen';result.scrollIntoView?.({block:'nearest'});return
+    apply.textContent=uiText('Plan bestätigen');result.scrollIntoView?.({block:'nearest'});return
    }
    if(!change.moves.size&&selectors.every(([e,a])=>(e.before||'')===a.value)&&
       [...new Set([...Object.keys(p),...Object.keys(plan)])].every(k=>p[k]===plan[k])){
@@ -8206,7 +8376,9 @@ module.exports=(Base,{Notice,id,title,items,defaults,clamp,pinPos,validateMap})=
 return module.exports;})();
 'use strict';
 const {uiText}=__modules["locale"];
-const {Plugin, ItemView, FuzzySuggestModal, Modal, Notice, TFile, setIcon, Scope} = require('obsidian');
+const {Plugin, ItemView, Notice, TFile, setIcon, Scope} = require('obsidian');
+const {scopedModal,focusKey,fieldKey}=__modules["interface"];
+const Modal=scopedModal(require('obsidian').Modal),FuzzySuggestModal=scopedModal(require('obsidian').FuzzySuggestModal);
 const {PageMirror}=__modules["pages"];
 const locker=__modules["locker"];
 const documents=__modules["documents"];
@@ -9455,6 +9627,7 @@ class MapView extends ClipboardView {
     }
     const change=(key,value)=>{
       if(key==='mode'&&value===show.mode&&value!=='story')return;
+      const control=a.contains(a.ownerDocument.activeElement)&&a.ownerDocument.activeElement.dataset.kkField;
       const old=show.slides[show.index],mode=key==='mode'?value:show.mode;
       const slides=['mode','order','folded','bundle','reverse'].includes(key)?this.slideList(mode,{...opts,[key]:value}):show.slides;
       if(!slides.length){new Notice(uiText('Keine sichtbaren Themen. Blende eingeklappte Äste ein.'));return}
@@ -9473,29 +9646,29 @@ class MapView extends ClipboardView {
       }
       opts[key]=value;show.mode=mode;show.slides=slides;show.index=target;
       this.rebuildDeck(target);
-      const oldTop=a.scrollTop;this.deckDrawer('settings');a.scrollTop=oldTop
+      const oldTop=a.scrollTop;this.deckDrawer('settings');a.scrollTop=oldTop;focusKey(a,control)
     };
     const heading=t=>el(a,'div','decklabel',t);
     const group=(key,values)=>{
       const row=el(a,'div','decksegments');
       for(const [v,title] of values){
-        const b=btn(row,title,()=>change(key,v));b.setAttribute('aria-pressed',String(opts[key]===v))
+        const b=fieldKey(btn(row,title,()=>change(key,v)),key+':'+v);b.setAttribute('aria-pressed',String(opts[key]===v))
       }
     };
     const toggle=(key,name)=>{
-      const b=btn(a,name,()=>change(key,!opts[key]));b.classList.add('kk-deckswitch');b.setAttribute('role','switch');b.setAttribute('aria-checked',String(opts[key]));
+      const b=fieldKey(btn(a,name,()=>change(key,!opts[key])),key);b.classList.add('kk-deckswitch');b.setAttribute('role','switch');b.setAttribute('aria-checked',String(opts[key]));
       el(b,'span','switchtrack')
     };
     heading(uiText('Modus · ')+show.slides.length+uiText(' Schritte'));
     for(const [mode,icon,label,description] of deckModes){
       const name=uiText(label),info=uiText(description);
-      const b=iconButton(a,icon,name,()=>change('mode',mode),name,true);b.classList.add('kk-deckmode');
+      const b=iconButton(a,icon,name,()=>change('mode',mode),name,true);fieldKey(b,'mode:'+mode);b.classList.add('kk-deckmode');
       const wrap=el(b,'span');el(wrap,'strong',null,name);el(wrap,'small',null,info);
       b.setAttribute('aria-pressed',String(mode===show.mode))
     }
     for(const path of this.m.stories||[]){
       const option=btn(a,path.name,()=>{if(show.mode==='story'&&opts.storyId===path.id)return;opts.storyId=path.id;change('mode','story')});
-      option.classList.add('kk-deckmode');
+      fieldKey(option,'story:'+path.id);option.classList.add('kk-deckmode');
       option.setAttribute('aria-pressed',String(show.mode==='story'&&opts.storyId===path.id));
       option.disabled=!story.slides(this.m,path.id,title).length
     }
@@ -10335,7 +10508,7 @@ class MapView extends ClipboardView {
     }
     if(section==='lab'){
       const go=(key,detail)=>row(labSections[key][1],uiText(labSections[key][0]),()=>this.openLab(key),detail);
-      row('book-open','Canvas-Überblick',()=>this.openLab('brief'),'Executive Summary, Canvas-Notizen und Arbeitsstand');
+      row('book-open',uiText('Canvas-Überblick'),()=>this.openLab('brief'),uiText('Executive Summary, Canvas-Notizen und Arbeitsstand'));
       row('calendar-range','Zeitansicht',()=>this.plan(),'Roadmap, Timeline und Gantt');
       go('outline',uiText('Objekte suchen, bearbeiten und verschachteln'));
       go('paths',uiText('Zwei Konzepte über Pfeile verbinden'));
@@ -11692,7 +11865,7 @@ class MapView extends ClipboardView {
     icon(header,'plus',draft?.anchor?uiText('Note zur Auswahl schreiben'):uiText('Freie Note erstellen'),()=>draft?.anchor?this.showMapNotes(target):this.showMapNotes(null,true));
     icon(header,'x',uiText('Notes schließen'),()=>this.togglePanel('notes'));
     const tabs=el(panel,'div','notetabs');
-    btn(tabs,'Canvas',()=>this.openLab('brief'),'Canvas-Notizen und Überblick');
+    btn(tabs,'Canvas',()=>this.openLab('brief'),uiText('Canvas-Notizen und Überblick'));
     const all=btn(tabs,uiText('Alle Notes'),()=>this.allMapNotes(),uiText('Alle Notes dieser Karte'));
     all.setAttribute('aria-label',uiText('Alle Notes dieser Karte'));
     all.setAttribute('aria-pressed',String(!active));
@@ -13006,8 +13179,8 @@ class MapView extends ClipboardView {
     }
     if(this.lastHeader!==m.name){this.lastHeader=m.name;this.leaf?.updateHeader?.()}
     const top=(...args)=>iconButton(b,...args);
-    top('book-open','Überblick',()=>this.overview(),'Canvas-Notizen und Executive Summary').classList.toggle('kk-active',this.panel==='brief');
-    const view=top('calendar-range','Ansicht',()=>{
+    top('book-open',uiText('Überblick'),()=>this.overview(),uiText('Canvas-Notizen und Executive Summary')).classList.toggle('kk-active',this.panel==='brief');
+    const view=top('calendar-range',uiText('Ansicht'),()=>{
       const Menu=require('obsidian').Menu;
       if(!Menu)return this.plan();
       const menu=new Menu(),r=view.getBoundingClientRect();
@@ -13018,7 +13191,7 @@ class MapView extends ClipboardView {
         option(icon,mode,()=>this.plan(mode));
       option('presentation',uiText('Präsentation'),()=>this.startTour());
       menu.showAtPosition({x:r.left,y:r.bottom+2})
-    },'Canvas · Outline · Roadmap · Timeline · Gantt · Präsentation');
+    },uiText('Canvas · Outline · Roadmap · Timeline · Gantt · Präsentation'));
     view.setAttribute('aria-haspopup','menu');
     if(this.resumeDeck?.map===m.id&&!this.playback){
       const resume=top('play',uiText('Fortsetzen')+' · '+(this.resumeDeck.index+1),()=>this.continueTour(),uiText('Präsentation fortsetzen')+' · F5');
@@ -13106,19 +13279,26 @@ class MapView extends ClipboardView {
     };
     if(all){
       const {mode,paper}=canvasColors(this);
-      const scheme=options(row(uiText('Darstellung')),surfaceChoices(),mode,v=>this.changeSurface(v));
+      const keep=(key,fn)=>{fn();focusKey(panel,key)};
+      const scheme=fieldKey(options(row(uiText('Darstellung')),surfaceChoices(),mode,v=>keep('surface',()=>this.changeSurface(v))),'surface');
       scheme.setAttribute('aria-label',uiText('Darstellung der Karte'));
       el(panel,'div','hint',uiText('Dieser Hintergrund gilt auch für die Präsentation. System folgt dem Gerät, Obsidian dem App-Design.'));
       const lock=btn(row(uiText('Geräteabgleich')),mode==='custom'?uiText('Farben fixiert'):uiText('Hintergrund fixieren'),()=>{
         this.remember();
         m.theme.lockPalette=true;
-        m.theme.surface='custom';m.theme.paper=paper;this.save()
+        m.theme.surface='custom';m.theme.paper=paper;keep('surface',()=>this.save())
       },uiText('Aktuellen Hintergrund dieser Karte auf allen Geräten beibehalten'));
       lock.disabled=mode==='custom';
       color('paper',uiText('Hintergrund'),paper,v=>{m.theme.surface='custom';m.theme.paper=v;scheme.value='custom';lock.disabled=true;lock.textContent=uiText('Farben fixiert')});
-      btn(row(uiText('Punktraster')),m.theme.plain?uiText('Aus'):uiText('Ein'),()=>{this.remember();m.theme.plain=!m.theme.plain;this.save()});
+      const dots=btn(row(uiText('Punktraster')),m.theme.plain?uiText('Aus'):uiText('Ein'),()=>{
+        this.remember();m.theme.plain=!m.theme.plain;refresh();
+        dots.textContent=dots.title=m.theme.plain?uiText('Aus'):uiText('Ein');
+        dots.setAttribute('aria-checked',String(!m.theme.plain))
+      });
+      dots.setAttribute('role','switch');dots.setAttribute('aria-label',uiText('Punktraster'));dots.setAttribute('aria-checked',String(!m.theme.plain));
       section(uiText('Standardwerte'));
-      options(panel,[['node',uiText('Knoten')],['root',uiText('Hauptthemen')],['edge',uiText('Verbindungen')],['pin',uiText('Haftnotizen')]],k,v=>{this.category=v;this.inspector()});
+      const category=options(panel,[['node',uiText('Knoten')],['root',uiText('Hauptthemen')],['edge',uiText('Verbindungen')],['pin',uiText('Haftnotizen')]],k,v=>keep('category',()=>{this.category=v;this.inspector()}));
+      fieldKey(category,'category');category.setAttribute('aria-label',uiText('Standardwerte'));
       el(panel,'div','hint',uiText('Individuelle Einstellungen haben Vorrang.'))
     }
     const dummy=k==='edge'?{a:'a',tree:true}:k==='pin'?{}:{path:'x',parent:k==='root'?null:'p'};

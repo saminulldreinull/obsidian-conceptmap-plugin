@@ -1301,7 +1301,13 @@ body:not(.is-mobile):has(.status-bar) .workspace-leaf-content .view-content.kk-r
 @container(min-width:1040px){.kk-root .kk-bar button.kk-btn:is([data-icon="book-open"],[data-icon="calendar-range"]) .kk-caption{display:inline!important}}
 
 /* Common surface and input states. Map content keeps its authored colours. */
-.kk-root,.kk-browser{
+.kk-browser,.kk-preferences,.kk-surface,.kk-speaker{
+ --kt:var(--text-normal,#363632);--km:var(--text-muted,#696964);--kp:var(--background-primary,#fff);
+ --ks:var(--background-secondary,#f7f7f5);--ka:var(--interactive-accent,#7157cc);
+ --kk-wash:color-mix(in srgb,var(--ka) 11%,transparent);
+ font-family:var(--font-interface,system-ui);color:var(--kt)
+}
+.kk-root,.kk-browser,.kk-preferences,.kk-surface,.kk-speaker{
  --kk-hover:color-mix(in srgb,var(--text-normal,#363632) 6%,transparent);
  --kk-down:color-mix(in srgb,var(--text-normal,#363632) 11%,transparent);
  --kk-line:color-mix(in srgb,var(--text-normal,#363632) 12%,transparent);
@@ -1466,4 +1472,150 @@ body:not(.is-mobile):has(.status-bar) .workspace-leaf-content .view-content.kk-r
  .kk-root .kk-planform{padding:20px 14px}
  .kk-root .kk-planform .kk-briefline{bottom:-20px}
  .kk-root .kk-planform :is(.kk-planfields label,.kk-brieffield){grid-template-columns:35% minmax(0,1fr)}
+}
+
+/* Common controls outside the canvas. Keep native menus and other plugins untouched. */
+.kk-browser,.kk-preferences{container-type:inline-size}
+.kk-browser .kk-browser-head{min-height:32px;gap:3px}
+.kk-browser .kk-browser-heading{font-size:14px;font-weight:600;white-space:nowrap;min-width:0}
+.kk-browser .kk-browser-field{position:relative;display:flex;align-items:center;margin-inline:3px;flex:none}
+.kk-browser .kk-browser-field>.kk-browser-icon{position:absolute;inset-inline-start:9px;pointer-events:none;color:var(--km);--icon-size:14px;z-index:1}
+.kk-browser .kk-browser-field input.kk-browser-search{
+ height:32px;font-size:13px;border-radius:6px;padding-inline:30px 7px;background:var(--kk-hover);
+ border:1px solid transparent;box-shadow:none;background-image:none
+}
+.kk-browser .kk-browser-result{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.kk-browser .kk-browser-list{overscroll-behavior:contain;scroll-padding-block:6px}
+.kk-browser .kk-browser-group,.kk-preferences .kk-pref-heading,.kk-root .kk-panel .kk-labsub{
+ font:550 12px/1.45 var(--font-interface,system-ui);letter-spacing:0;color:var(--kk-quiet)
+}
+.kk-browser .kk-browser-group{padding:10px 8px 4px}
+.kk-browser .kk-browser-none{font-size:13px;padding:14px 8px 6px}
+.kk-browser .kk-browser-row{border-radius:6px;padding-inline-end:3px}
+.kk-browser .kk-browser-row.is-active{
+ box-shadow:none;background:color-mix(in srgb,var(--ka) 9%,var(--kk-hover))
+}
+.kk-browser .kk-browser-row.is-active:hover{background:color-mix(in srgb,var(--ka) 12%,var(--kk-down))}
+.kk-browser .kk-browser-row.is-active .kk-browser-name{font-weight:600}
+.kk-browser .kk-browser-row button.kk-browser-map{
+ padding-block:7px;gap:8px;font-size:13px;line-height:1.35;border-radius:5px;min-height:40px;
+ background:transparent;color:var(--kt);cursor:pointer
+}
+.kk-browser .kk-browser-text{gap:1px;grid-template-columns:minmax(0,1fr);flex:1}
+.kk-browser .kk-browser-text small{font-size:11.5px;line-height:1.4;white-space:nowrap;color:var(--km);font-variant-numeric:tabular-nums}
+.kk-browser .kk-browser-short{display:none;align-items:center;gap:4px}
+.kk-browser .kk-browser-short .kk-browser-icon{--icon-size:11px;color:inherit}
+.kk-browser .kk-browser-short .kk-browser-icon:not(:first-child){margin-inline-start:6px}
+@container(max-width:258px){
+ .kk-browser .kk-browser-short{display:flex}
+ .kk-browser .kk-browser-counts{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+}
+.kk-browser .kk-browser-footer{border-color:var(--kk-line)}
+.kk-browser .kk-browser-footer button{font-size:13px;color:var(--kk-quiet);justify-content:flex-start}
+.kk-browser .kk-browser-row button.kk-browser-star,.kk-browser .kk-browser-row button.kk-browser-more{width:28px;height:28px;min-width:28px;flex:none}
+.kk-browser .kk-browser-star .kk-browser-icon,.kk-browser .kk-browser-more .kk-browser-icon{--icon-size:15px}
+@media(hover:hover) and (pointer:fine){
+ .kk-browser .kk-browser-row:not(:hover,:focus-within) .kk-browser-more{opacity:.52}
+}
+@media(pointer:coarse){
+ .kk-browser .kk-browser-row button:is(.kk-browser-star,.kk-browser-more){min-width:38px;min-height:40px}
+}
+.kk-preferences .kk-pref-heading{margin:22px 0 4px;line-height:1.6}
+.kk-preferences .kk-pref-heading:first-child{margin-top:4px}
+.kk-preferences .setting-item{
+ display:flex;align-items:center;gap:16px;min-height:56px;padding:13px 10px;
+ border:0;border-radius:7px;box-shadow:none
+}
+.kk-preferences .setting-item-info{min-width:0;flex:1;margin:0}
+.kk-preferences .setting-item-name{font-size:14px;font-weight:530;line-height:1.4}
+.kk-preferences .setting-item-description{font-size:12.5px;line-height:1.45;color:var(--km);margin-top:3px}
+.kk-preferences .setting-item-control{flex:0 0 auto;min-width:0}
+.kk-preferences .setting-item:hover,.kk-preferences .setting-item:focus-within{background-color:var(--kk-hover)}
+.kk-preferences select.dropdown{max-width:100%;font-size:13px;padding-inline:10px 28px}
+@container(max-width:390px){
+ .kk-preferences .setting-item:has(select){align-items:stretch;flex-direction:column;gap:8px}
+ .kk-preferences .setting-item:has(select) select{width:100%}
+}
+.kk-surface.modal{border-radius:12px;border:1px solid var(--kk-line);box-shadow:0 12px 48px #10100f22,0 2px 6px #10100f12}
+.kk-surface .modal-title{font-size:17px;font-weight:620;letter-spacing:-.015em}
+.kk-surface .modal-content{font-size:13px;line-height:1.5}
+.kk-surface .modal-content p:not([role=alert],.kk-storageproblem){color:var(--kk-quiet)}
+.kk-surface .suggestion-item{border-radius:6px;font-size:13px;padding:8px 10px}
+.kk-surface .suggestion-item.is-selected{background-color:var(--kk-hover)}
+.kk-surface .suggestion-item:active{background-color:var(--kk-down)}
+:is(.kk-surface,.kk-speaker,.kk-preferences) :is(input:not([type=checkbox],[type=radio],[type=color],[type=range],[type=file]),select,textarea){
+ color:var(--kt);background-color:var(--kk-hover);border:1px solid transparent;
+ border-radius:6px;min-height:32px;box-shadow:none;max-width:100%;font-size:13px
+}
+:is(.kk-surface,.kk-speaker) :is(input[type=text],input[type=password],textarea){padding:6px 9px}
+:is(.kk-surface,.kk-speaker,.kk-browser) button:not(.mod-cta,.mod-warning,.kk-browser-map,.kk-post,[aria-pressed=true]){
+ background-color:transparent;box-shadow:none;color:var(--kk-quiet);border-radius:5px;cursor:pointer
+}
+.kk-browser .kk-browser-reset,.kk-surface button.kk-btn,.kk-speaker .kk-btn{
+ border-radius:5px;min-height:31px;height:auto;font:500 13px/1.35 var(--font-interface,system-ui);
+ padding:6px 10px;overflow-wrap:anywhere;white-space:normal
+}
+:is(.kk-surface,.kk-speaker,.kk-browser) button:not(:disabled,.kk-browser-map,.mod-cta,.mod-warning,.kk-post):hover{
+ background-color:var(--kk-hover);color:var(--kt)
+}
+:is(.kk-surface,.kk-speaker,.kk-browser) button:not(:disabled,.kk-browser-map,.mod-cta,.mod-warning,.kk-post):active{
+ background-color:var(--kk-down);transition-duration:35ms
+}
+:is(.kk-surface,.kk-speaker,.kk-browser) button:disabled{opacity:.48;cursor:default}
+:is(.kk-surface,.kk-speaker,.kk-browser,.kk-preferences) :is(button,summary,.checkbox-container):focus-visible{
+ outline:2px solid var(--kk-ring);outline-offset:-2px
+}
+:is(.kk-surface,.kk-speaker,.kk-browser,.kk-preferences) :is(input:not([type=checkbox],[type=radio],[type=color],[type=range],[type=file]),select,textarea):not(:disabled):hover{border-color:var(--kk-line)}
+:is(.kk-surface,.kk-speaker,.kk-browser,.kk-preferences) :is(input:not([type=checkbox],[type=radio],[type=color],[type=range],[type=file]),select,textarea):enabled:focus{
+ outline:0;border-color:var(--kk-ring);background-color:var(--kp);box-shadow:0 0 0 3px var(--kk-wash)
+}
+.kk-root .kk-panel :is(.kk-labhead,.kk-noteshead,.kk-panelhead),.kk-root .kk-panel.kk-lab:has(.kk-chat) .kk-labhead{
+ min-height:48px;color:var(--kt);background:var(--kp);border-bottom:1px solid var(--kk-line);padding-block:8px;align-items:center
+}
+.kk-root .kk-panel :is(.kk-labhead,.kk-noteshead,.kk-panelhead) strong,.kk-root .kk-screen .kk-deckhead strong{
+ font:600 14px/1.4 var(--font-interface,system-ui);letter-spacing:0
+}
+.kk-root .kk-panel :is(.kk-labfield,.kk-freetitle,.kk-briefselect,.kk-choice,.kk-commenttext,.kk-question),.kk-root .kk-panel .kk-brieffield textarea{
+ border-radius:6px;font-family:var(--font-interface,system-ui)
+}
+.kk-root .kk-panel :is(.kk-labfield,.kk-choice,.kk-briefselect,.kk-brieffield textarea):not(:focus,[aria-invalid=true]){
+ border:1px solid transparent;background-color:var(--kk-hover);box-shadow:none
+}
+.kk-root .kk-panel :is(.kk-chatcheck,.kk-briefcheck){
+ padding:5px 6px;min-height:32px;display:flex;align-items:center;flex-wrap:nowrap;gap:9px;
+ font-size:13px;line-height:1.4;border-radius:5px;cursor:pointer
+}
+.kk-root .kk-panel :is(.kk-chatcheck,.kk-briefcheck) input{flex:none}
+.kk-root .kk-panel :is(.kk-chatcheck,.kk-briefcheck) span{min-width:0;overflow-wrap:anywhere}
+.kk-root .kk-panel :is(.kk-chatcheck,.kk-briefcheck):is(:hover,:focus-within){background-color:var(--kk-hover)}
+.kk-root .kk-panel :is(.kk-chatcheck,.kk-briefcheck):active{background-color:var(--kk-down)}
+.kk-root .kk-panel .kk-chatsettings:not([hidden]){overscroll-behavior:contain;gap:5px;scroll-padding:5px}
+.kk-root .kk-panel .kk-objectrow.kk-current:is(:hover,:focus-within){background:var(--kk-wash)}
+.kk-root .kk-panel :is(.kk-objectrow,.kk-versionitem,.kk-labrow,.kk-lintitem){border-radius:6px}
+.kk-root .kk-panel .kk-objectrow .kk-objectname:hover{background-color:transparent}
+.kk-root .kk-panel .kk-setting [role=switch]{background-color:var(--kk-hover);min-width:50px}
+.kk-root .kk-panel .kk-setting [role=switch][aria-checked=true]{background:var(--kk-wash);color:var(--kk-ring)}
+.kk-root .kk-screen .kk-deckaside{padding:0 14px 24px;scroll-padding-top:52px}
+.kk-root .kk-screen .kk-deckhead{position:sticky;inset-block-start:0;background:var(--deck-surface);z-index:2;min-height:48px;margin:0;border-bottom:1px solid var(--deck-hair)}
+.kk-root .kk-screen .kk-decklabel{margin:12px 0 6px;padding:12px 4px 0}
+.kk-root .kk-screen .kk-deckhead+.kk-decklabel{border-top:0;padding-top:0}
+.kk-root .kk-screen .kk-deckaside .kk-btn{border-radius:5px}
+.kk-root .kk-screen .kk-deckaside .kk-deckmode{padding:9px 8px;gap:10px}
+.kk-root .kk-screen .kk-deckaside .kk-deckswitch{height:auto;min-height:34px;gap:10px;text-align:start;white-space:normal;margin-top:1px}
+.kk-root .kk-screen .kk-switchtrack{flex:none}
+.kk-root .kk-screen [aria-checked=true] .kk-switchtrack{background:var(--ka)}
+.kk-root .kk-screen .kk-switchtrack::before{margin-left:0}
+.kk-root .kk-screen [aria-checked=true] .kk-switchtrack::before{transform:translateX(14px)}
+.kk-root .kk-screen .kk-deckaside .kk-btn:not(:disabled,[aria-pressed=true]):hover{background-color:color-mix(in srgb,var(--deck-fg) 6%,transparent)}
+.kk-root .kk-screen .kk-deckaside .kk-btn:not(:disabled):active{background-color:var(--deck-hair)}
+.kk-root .kk-screen .kk-deckaside .kk-btn:focus-visible{outline:2px solid var(--deck-fg);outline-offset:-2px}
+@media(prefers-reduced-motion:no-preference){
+ :is(.kk-preferences,.kk-surface,.kk-speaker,.kk-deckaside) :is(.setting-item,button,select,input,textarea,.suggestion-item),
+ .kk-root .kk-panel :is(.kk-chatcheck,.kk-briefcheck,.kk-objectrow){
+  transition:background-color var(--kk-ease),border-color var(--kk-ease),box-shadow var(--kk-ease),color var(--kk-ease)
+ }
+ .kk-root .kk-screen .kk-switchtrack::before{transition:transform 150ms cubic-bezier(.2,0,.2,1)}
+}
+@media(pointer:coarse){
+ :is(.kk-surface,.kk-preferences,.kk-speaker,.kk-browser,.kk-root .kk-panel) :is(input[type=text],input[type=search],input[type=password],textarea,select){font-size:16px}
 }

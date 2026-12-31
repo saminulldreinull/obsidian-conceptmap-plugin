@@ -1,4 +1,5 @@
 'use strict';
+const {uiText,dateLocale}=require('./locale');
 // Calendar arithmetic uses UTC day numbers. Never turn estimates into deadlines.
 const DAY=86400000,iso=d=>new Date(d*DAY).toISOString().slice(0,10);
 function period(value){
@@ -20,9 +21,10 @@ function display(s){
  const [year,month,day]=s.split('-');
  if(!month)return year;
  if(month.startsWith('Q'))return month+' '+year;
+ if(dateLocale()==='en-GB')return (day?Number(day)+' ':'')+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(month)-1]+' '+year;
  return (day?Number(day)+'. ':'')+months[Number(month)-1]+' '+year
 }
-const stamp=p=>p?.start?[p.start,p.end].filter(Boolean).map(display).join(' – '):'Ohne Termin';
+const stamp=p=>p?.start?[p.start,p.end].filter(Boolean).map(display).join(' – '):uiText('Ohne Termin');
 const defaults=['Jetzt','Als Nächstes','Später'],statuses=['Offen','In Arbeit','Blockiert','Erledigt'];
 function validate(m){
  for(const n of m.nodes){
@@ -115,6 +117,7 @@ function open(v,mode,kit,selected){
  function draw(){
   if(!v.schedule||v.m.id!==mapId){close(false);return}
   const m=v.m,byId=new Map(m.nodes.map(n=>[n.id,n])),name=k=>byId.has(k)?title(byId.get(k)):'—';
+  const phaseName=x=>defaults.includes(x)?uiText(x):x;
   const phases=[...new Set([...defaults,...m.nodes.map(n=>n.plan?.phase).filter(Boolean)])];
   const scroll=d.querySelector('.kk-planbody');
   const top=scroll?.scrollTop||0,left=scroll?.scrollLeft||0;
@@ -126,13 +129,13 @@ function open(v,mode,kit,selected){
   for(const label of ['Roadmap','Timeline','Gantt']){
    const b=btn(tabs,label,()=>{mode=label;draw()});b.setAttribute('aria-pressed',String(mode===label))
   }
-  const q=el(bar,'input','plansearch');q.type='search';q.placeholder='Konzepte suchen';q.value=filter;
+  const q=el(bar,'input','plansearch');q.type='search';q.placeholder=uiText('Konzepte suchen');q.value=filter;
   q.setAttribute('aria-label',q.placeholder);
   q.oninput=()=>{filter=q.value;populate()};
-  iconButton(bar,'undo-2','Rückgängig',()=>undo(false),null,true).disabled=!v.undo.length;
-  iconButton(bar,'redo-2','Wiederholen',()=>undo(true),null,true).disabled=!v.redo.length;
+  iconButton(bar,'undo-2',uiText('Rückgängig'),()=>undo(false),null,true).disabled=!v.undo.length;
+  iconButton(bar,'redo-2',uiText('Wiederholen'),()=>undo(true),null,true).disabled=!v.redo.length;
   const caption=el(d,'div','plancaption');el(caption,'strong',null,m.name);
-  el(caption,'span',null,mode==='Roadmap'?'Karten in eine Phase ziehen oder zum Planen öffnen.':mode==='Timeline'?'Zeitpunkte und Zeiträume in chronologischer Reihenfolge.':'Nur explizite Voraussetzungen wirken auf Termine.');
+  el(caption,'span',null,mode==='Roadmap'?uiText('Karten in eine Phase ziehen oder zum Planen öffnen.'):mode==='Timeline'?uiText('Zeitpunkte und Zeiträume in chronologischer Reihenfolge.'):uiText('Nur explizite Voraussetzungen wirken auf Termine.'));
   const body=el(d,'div','planbody');body.tabIndex=0;
   const openNode=n=>{editing=returnKey=n.id;draw()};
   const commit=fn=>{
@@ -153,8 +156,9 @@ function open(v,mode,kit,selected){
     const select=el(actions,'select','planprop');
     select.dataset.prop=key;select.dataset.value=p[key]||'';
     select.setAttribute('aria-label',label+' · '+title(n));
-    select.title=label+' · '+(p[key]||empty);
-    for(const value of ['',...values])el(select,'option',null,value||empty).value=value;
+    const caption=x=>x?(key==='phase'?phaseName(x):uiText(x)):empty;
+    select.title=label+' · '+caption(p[key]);
+    for(const value of ['',...values])el(select,'option',null,caption(value)).value=value;
     select.value=p[key]||'';
     select.onchange=()=>{
      if(select.value===(p[key]||''))return;
@@ -172,13 +176,13 @@ function open(v,mode,kit,selected){
   function populate(){
    body.replaceChildren();
    const query=filter.trim().toLowerCase();
-   const nodes=m.nodes.filter(n=>!query||[title(n),n.plan?.owner,n.plan?.phase,n.plan?.status].join(' ').toLowerCase().includes(query));
-   if(!nodes.length){el(body,'p','planempty',m.nodes.length?'Keine Treffer.':'Erstelle zuerst ein Konzept auf der Canvas.');return}
+   const nodes=m.nodes.filter(n=>!query||[title(n),n.plan?.owner,phaseName(n.plan?.phase),uiText(n.plan?.status)].join(' ').toLowerCase().includes(query));
+   if(!nodes.length){el(body,'p','planempty',m.nodes.length?uiText('Keine Treffer.'):uiText('Erstelle zuerst ein Konzept auf der Canvas.'));return}
    if(mode==='Roadmap'){
     const board=el(body,'div','planboard');
     for(const phase of ['',...phases]){
      const col=el(board,'section','planlane'),group=nodes.filter(n=>(n.plan?.phase||'')===phase);
-     const heading=el(col,'div','planheading');el(heading,'strong',null,phase||'Ohne Phase');el(heading,'span',null,group.length);
+     const heading=el(col,'div','planheading');el(heading,'strong',null,phaseName(phase)||uiText('Ohne Phase'));el(heading,'span',null,group.length);
      for(const n of group){
       const b=card(col,n);b.draggable=true;
       b.ondragstart=e=>{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('application/x-kk-plan',n.id)}
@@ -202,10 +206,10 @@ function open(v,mode,kit,selected){
      }
     }else if(dated.length){
      const guide=el(body,'div','planguide');
-     for(const label of ['Zeitraum','Meilenstein','Grobe Angabe'])el(guide,'span',null,label);
+     for(const label of [uiText('Zeitraum'),uiText('Meilenstein'),uiText('Grobe Angabe')])el(guide,'span',null,label);
      const grid=el(body,'div','plangrid');
      const start=range(dated[0].plan)[0],end=Math.max(...dated.map(n=>range(n.plan)[1])),span=end-start+1;
-     const dates=el(grid,'div','planrow');el(dates,'strong',null,'Vorgang / Voraussetzung');
+     const dates=el(grid,'div','planrow');el(dates,'strong',null,uiText('Vorgang / Voraussetzung'));
      const axis=el(dates,'div','planaxis');
      const ticks=Math.min(5,span);
      for(let i=0;i<ticks;i++)el(axis,'span',null,display(iso(start+Math.round(i*(span-1)/Math.max(ticks-1,1)))));
@@ -226,7 +230,7 @@ function open(v,mode,kit,selected){
       row.onpointerleave=row.onfocusout=()=>mark(false);
       for(const k of deps.get(n.id)||[]){
        const prev=byId.get(k)?.plan,conflict=exact(prev)&&exact(n.plan)&&range(prev)[1]>=a;
-       el(label,'small',conflict?'stale':null,(conflict?'Konflikt · ':'Nach ')+name(k))
+       el(label,'small',conflict?'stale':null,(conflict?uiText('Konflikt')+' · ':uiText('Nach '))+name(k))
       }
       const track=el(row,'div','plantrack'),bar=btn(track,'',()=>openNode(n),name(n.id)+' · '+stamp(n.plan));
       bar.classList.add('kk-planbaritem');bar.setAttribute('aria-label',bar.title);
@@ -236,7 +240,7 @@ function open(v,mode,kit,selected){
      }
     }
     if(loose.length){
-     const group=el(body,'section','planloose');el(group,'strong',null,'Ohne Termin · '+loose.length);
+     const group=el(body,'section','planloose');el(group,'strong',null,uiText('Ohne Termin')+' · '+loose.length);
      for(const n of loose)card(group,n)
     }
    }
@@ -255,50 +259,50 @@ function open(v,mode,kit,selected){
   const n=byId.get(editing);if(!n){editing=null;draw();return}
   body.inert=bar.inert=true;
   const layer=el(d,'div','planlayer'),form=el(layer,'form','planform');
-  el(form,'small',null,'ZEITPLAN');el(form,'h2',null,title(n));
+  el(form,'small',null,uiText('ZEITPLAN'));el(form,'h2',null,title(n));
   const fields=el(form,'div','planfields'),p=n.plan||{};
   function field(label,val,options){
    const l=el(fields,'label',null,label),a=el(l,options?'select':'input');
    if(options)for(const [key,text] of options){const opt=el(a,'option',null,text);opt.value=key}
    a.value=val||'';a.maxLength=120;a.setAttribute('aria-label',label);return a
   }
-  const start=field('Beginn / Meilenstein',p.start),end=field('Ende (optional)',p.end);
+  const start=field(uiText('Beginn / Meilenstein'),p.start),end=field(uiText('Ende (optional)'),p.end);
   start.placeholder='15.04.2027';end.placeholder='Q3 2027';
   start.autocomplete=end.autocomplete='off';
-  el(fields,'small',null,'Tag, Monat (2027-04), Quartal oder Jahr. Ein Tag ohne Ende ist ein Meilenstein.');
-  const ph=field('Phase',p.phase);ph.placeholder='Ohne Phase';
+  el(fields,'small',null,uiText('Tag, Monat (2027-04), Quartal oder Jahr. Ein Tag ohne Ende ist ein Meilenstein.'));
+  const ph=field('Phase',phaseName(p.phase));ph.placeholder=uiText('Ohne Phase');
   const list=el(form,'datalist');list.id='phases-'+kit.id();ph.setAttribute('list',list.id);
-  for(const x of phases)el(list,'option').value=x;
-  const status=field('Status',p.status,[['','Ohne Status'],...statuses.map(x=>[x,x])]);
-  const owner=field('Verantwortlich',p.owner);
+  for(const x of phases)el(list,'option').value=phaseName(x);
+  const status=field('Status',p.status,[['',uiText('Ohne Status')],...statuses.map(x=>[x,uiText(x)])]);
+  const owner=field(uiText('Verantwortlich'),p.owner);
   const related=m.edges.filter(e=>e.a===n.id||e.b===n.id),selectors=[];
   if(related.length){
-   const details=el(form,'details','briefold');el(details,'summary',null,'Zeitliche Abhängigkeiten · '+related.length);
+   const details=el(form,'details','briefold');el(details,'summary',null,uiText('Zeitliche Abhängigkeiten')+' · '+related.length);
    for(const e of related){
     const other=e.a===n.id?e.b:e.a;
     const label=el(details,'label','brieffield',name(other)+(e.label?' · '+e.label:''));
-    const a=el(label,'select');a.setAttribute('aria-label','Zeitliche Beziehung zu '+name(other));
-    for(const [value,text] of [['','Nur fachlich'],[other,'Endet vor diesem Vorgang'],[n.id,'Beginnt nach diesem Vorgang']])el(a,'option',null,text).value=value;
+    const a=el(label,'select');a.setAttribute('aria-label',uiText('Zeitliche Beziehung zu ')+name(other));
+    for(const [value,text] of [['',uiText('Nur fachlich')],[other,uiText('Endet vor diesem Vorgang')],[n.id,uiText('Beginnt nach diesem Vorgang')]])el(a,'option',null,text).value=value;
     a.value=e.before||'';selectors.push([e,a])
    }
   }
   const result=el(form,'div','planresult');result.setAttribute('role','status');
   const actions=el(form,'div','briefline');
-  btn(actions,'Abbrechen',()=>{editing=null;draw()});
-  const apply=el(actions,'button','btn','Speichern');apply.type='submit';apply.classList.add('mod-cta');
-  const visit=btn(actions,'Auf Canvas zeigen',()=>{close();v.goToMap(m,n.id)});
-  const values=()=>Object.fromEntries(Object.entries({start:normalize(start.value),end:normalize(end.value),status:status.value,phase:ph.value.trim(),owner:owner.value.trim()}).filter(([,x])=>x));
+  btn(actions,uiText('Abbrechen'),()=>{editing=null;draw()});
+  const apply=el(actions,'button','btn',uiText('Speichern'));apply.type='submit';apply.classList.add('mod-cta');
+  const visit=btn(actions,uiText('Auf Canvas zeigen'),()=>{close();v.goToMap(m,n.id)});
+  const values=()=>Object.fromEntries(Object.entries({start:normalize(start.value),end:normalize(end.value),status:status.value,phase:ph.value===phaseName(p.phase)?p.phase:(defaults.find(x=>uiText(x)===ph.value.trim())||ph.value.trim()),owner:owner.value.trim()}).filter(([,x])=>x));
   let preview;
   const showError=(input,text)=>{
    result.textContent=text;input.setAttribute('aria-invalid','true');input.focus();input.select()
   };
-  form.oninput=()=>{start.removeAttribute('aria-invalid');end.removeAttribute('aria-invalid');preview=null;apply.textContent='Speichern';result.replaceChildren();visit.disabled=true};
+  form.oninput=()=>{start.removeAttribute('aria-invalid');end.removeAttribute('aria-invalid');preview=null;apply.textContent=uiText('Speichern');result.replaceChildren();visit.disabled=true};
   form.onsubmit=e=>{
    e.preventDefault();result.replaceChildren();
    const plan=values(),overrides=new Map(selectors.map(([e,a])=>[e.id,a.value]));
-   if((plan.start||plan.end)&&!period(plan.start))return showError(start,'Gültigen Beginn eingeben, z. B. 15.04.2027.');
-   if(plan.end&&!period(plan.end))return showError(end,'Gültiges Ende eingeben, z. B. Q3 2027.');
-   if(plan.end&&!range(plan))return showError(end,'Das Ende liegt vor dem Beginn.');
+   if((plan.start||plan.end)&&!period(plan.start))return showError(start,uiText('Gültigen Beginn eingeben, z. B. 15.04.2027.'));
+   if(plan.end&&!period(plan.end))return showError(end,uiText('Gültiges Ende eingeben, z. B. Q3 2027.'));
+   if(plan.end&&!range(plan))return showError(end,uiText('Das Ende liegt vor dem Beginn.'));
    const change=proposal(m,n.id,plan,overrides);
    if(change.error){result.textContent=change.error;return}
    const signature=JSON.stringify([plan,[...overrides],[...change.moves]]);
@@ -306,7 +310,7 @@ function open(v,mode,kit,selected){
     preview=signature;
     for(const [key,next] of change.moves)el(result,'p',null,name(key)+' · '+stamp(key===n.id?plan:byId.get(key).plan)+' → '+stamp(next));
     if(change.uncertain.size)el(result,'p',null,change.uncertain.size+' Abhängigkeit(en) ohne genaue Termine. Manuell prüfen.');
-    apply.textContent='Plan bestätigen';result.scrollIntoView?.({block:'nearest'});return
+    apply.textContent=uiText('Plan bestätigen');result.scrollIntoView?.({block:'nearest'});return
    }
    if(!change.moves.size&&selectors.every(([e,a])=>(e.before||'')===a.value)&&
       [...new Set([...Object.keys(p),...Object.keys(plan)])].every(k=>p[k]===plan[k])){
