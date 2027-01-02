@@ -1,5 +1,8 @@
 'use strict';
 module.exports={
+  "KI-Chat": "AI chat",
+  "Mehr": "More",
+  "Notizen": "Notes",
   "Oberfläche": "Interface",
   "Navigation": "Navigation",
   "Filter löschen": "Clear filter",

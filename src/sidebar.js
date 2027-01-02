@@ -15,7 +15,7 @@ function registerSidebar(plugin,{ItemView,setIcon,Platform,Notice,Modal},actions
  };
  const icon=(parent,name)=>{
   const el=make(parent,'span','kk-browser-icon');
-  el.setAttribute('aria-hidden','true');setIcon?.(el,name);return el
+  el.setAttribute('aria-hidden','true');require('./glyphs').put(el,name,setIcon);return el
  };
  const button=(parent,name,label,action)=>{
   const b=make(parent,'button','clickable-icon');

@@ -331,7 +331,7 @@ function actionRow(b,text){
   const data=actionIcons[text];if(!data)return;
   const [icon,key]=data;
   b.classList.add('kk-actionrow');b.replaceChildren();
-  const i=el(b,'span','icon');i.setAttribute('aria-hidden','true');if(setIcon)setIcon(i,icon);
+  const i=el(b,'span','icon');i.setAttribute('aria-hidden','true');require('./glyphs').put(i,icon,setIcon);
   const caption=uiText(text.split(' · ')[0]);el(b,'span','actionname',caption);
   b.setAttribute('aria-label',caption);
   if(key){const k=el(b,'kbd',null,key);k.setAttribute('aria-hidden','true')}
@@ -362,7 +362,7 @@ function rich(box,text,s,k){
 }
 function iconButton(parent,icon,label,action,hint,small=false){
   const b=btn(parent,'',action,hint||label);b.dataset.icon=icon;b.setAttribute('aria-label',label);
-  const i=el(b,'span','icon');if(setIcon)setIcon(i,icon);else i.textContent=icon.slice(0,1);
+  const i=el(b,'span','icon');require('./glyphs').put(i,icon,setIcon);
   if(!small)el(b,'span','caption',label);else b.classList.add('kk-compact');return b;
 }
 function missing(body,lines) {
@@ -553,7 +553,7 @@ const labSections={
   ...Object.fromEntries(Object.entries(graphPanel.sections).map(([k,[icon,label]])=>[k,[label,icon]])),
   analysis:['Kartenanalyse','scan-search'],media:['Bilder im Vault','images'],
   discussion:['Kommentare','messages-square'],transfer:['Import & Export','arrow-right-left'],check:['Präsentationsprüfung','list-checks'],
-  ai:['Kartenchat','sparkles'],shortcuts:["Tastenkürzel","keyboard"],
+  ai:['KI-Chat','sparkles'],shortcuts:["Tastenkürzel","keyboard"],
   lab:['Werkzeuge','layout-grid'],findAll:['Suche','search'],groups:['Gruppen & Frames','group'],
   links:['Referenzen','waypoints'],presets:['Formatvorlagen','swatch-book'],versions:['Versionshistorie','history'],tour:['Präsentation','presentation']
 };
@@ -2138,7 +2138,7 @@ class MapView extends ClipboardView {
       go('paths',uiText('Zwei Konzepte über Pfeile verbinden'));
       go('lint',uiText('Struktur und Begriffe prüfen'));
       go('findAll',uiText('Karten, Knoten, Pfeile, Zettel und Notes · /'));
-      row('sparkles',uiText('Kartenchat'),()=>this.openLab('ai'),uiText('Fragen, Vorschläge und Änderungen · ⇧ K'));
+      row('sparkles',uiText('KI-Chat'),()=>this.openLab('ai'),uiText('Fragen, Vorschläge und Änderungen · ⇧ K'));
       row('code-xml',uiText('Texteditor'),()=>this.openModel(true),uiText('Text und Karte gleichzeitig bearbeiten · ⇧ E'));
       go('discussion',uiText('Kommentare, Gastfeedback und Erinnerungen'));
       row('command',uiText('Befehlsmenü'),()=>this.palette(),uiText('Kartenaktionen suchen · ⌘ K'));
@@ -2309,10 +2309,16 @@ class MapView extends ClipboardView {
       if(s.dim)btn(b,uiText('Nur Umfeld'),()=>this.focusAround(n),uiText('Rest ausblenden · Z'));
       else btn(b,s.depth===1?uiText('1 Ebene'):uiText('2 Ebenen'),()=>this.focusAround(n,s.depth===1?2:1),uiText('Nachbarschaft wechseln'))
     }
-    button('search',uiText('Suche'),()=>this.openLab('findAll'));
-    button('list-tree',uiText('Canvas-Gliederung'),()=>this.openLab(this.panel==='outline'?null:'outline')).classList.toggle('kk-active',this.panel==='outline');
-    button('layout-grid',uiText('Werkzeuge'),()=>this.openLab(this.panel==='lab'?null:'lab'),false).classList.toggle('kk-active',!!labSections[this.panel]);
-    button('presentation',uiText('Präsentation'),()=>this.openLab('tour'))
+    const panel=(name,label,key,tip)=>{
+      const active=this.panel===key;
+      const control=iconButton(b,name,uiText(label),()=>this.openLab(active?null:key),tip||uiText(label));
+      control.classList.toggle('kk-active',active);control.setAttribute('aria-pressed',String(active))
+    };
+    panel('search','Suche','findAll');
+    panel('list-tree','Gliederung','outline');
+    panel('layout-grid','Werkzeuge','lab');
+    if(!kit().mobile)panel('sparkles','KI-Chat','ai',uiText('KI-Chat')+' · ⇧ K');
+    panel('presentation','Präsentieren','tour')
   }
   getViewType(){return TYPE}
   getDisplayText(){return this.p?.data?.maps.find(m=>m.id===this.mapId)?.name||uiText('Konzeptkarten')}
@@ -3047,7 +3053,7 @@ class MapView extends ClipboardView {
     this.area.classList.add('kk-placing');
     const cursor=this.cursorPreview=el(this.area,'div','cursorpreview');
     cursor.hidden=true;cursor.setAttribute('aria-hidden','true');
-    setIcon?.(cursor,kind==='pin'?'sticky-note':'message-circle')
+    require('./glyphs').put(cursor,kind==='pin'?'sticky-note':'message-circle',setIcon)
   }
   placeAt(here){
     const kind=this.placing;this.stopPlacement();
@@ -3283,6 +3289,9 @@ class MapView extends ClipboardView {
     add('mouse-pointer-2',uiText('Auswählen'),()=>this.setMapHand(!this.hand&&!this.connect&&!this.pickSource&&!this.binding&&!this.placing),uiText('Auswählen · V · Rahmen ziehen oder erneut klicken zum Verschieben'),!this.hand&&!this.connect&&!this.pickSource&&!this.binding&&!this.placing);
     add('hand',uiText('Verschieben'),()=>this.setMapHand(!this.hand),uiText('Hand · H · Ansicht verschieben'),this.hand);
     sep();
+    this.undoButton=iconButton(f,'undo-2',uiText('Rückgängig'),()=>this.restore(this.undo,this.redo),uiText('Rückgängig · ⌘ Z'),true);this.undoButton.disabled=!this.undo.length;
+    this.redoButton=iconButton(f,'redo-2',uiText('Wiederholen'),()=>this.restore(this.redo,this.undo),uiText('Wiederholen · ⇧ ⌘ Z'),true);this.redoButton.disabled=!this.redo.length;
+    sep();
     add('square-plus',uiText('Knoten erstellen'),()=>create(()=>this.create('root')),uiText('Freier Knoten · ⇧ Tab'));
     add('image-plus',uiText('Bild einfügen'),()=>create(()=>this.chooseImage()),uiText('Bild einfügen · Datei oder Vault'));
     add('sticky-note',uiText('Freie Haftnotiz'),()=>this.beginPlacement('pin'),uiText('Haftnotiz platzieren'),this.placing==='pin').dataset.place='pin';
@@ -3498,7 +3507,7 @@ class MapView extends ClipboardView {
     const deleteActive=option(uiText('Aktuelle Note löschen'),()=>this.removeMapNote(active));
     deleteActive.classList.add('kk-note-delete');deleteActive.hidden=!current;
     const search=el(panel,'div','notessearch');
-    const glass=el(search,'span','icon');if(setIcon)setIcon(glass,'search');
+    const glass=el(search,'span','icon');require('./glyphs').put(glass,'search',setIcon);
     const input=el(search,'input');input.type='search';input.placeholder=uiText('Notes und Beziehungen durchsuchen');input.setAttribute('aria-label',input.placeholder);
     input.value=this.noteSearch||'';
     const visibility=this.noteVisibility,bar=el(panel,'div','notefilters');
@@ -3515,7 +3524,7 @@ class MapView extends ClipboardView {
       });
       b.dataset.kind=key;b.setAttribute('aria-label',name);
       const symbol=el(b,'span','icon');symbol.setAttribute('aria-hidden','true');
-      if(setIcon)setIcon(symbol,glyph);
+      require('./glyphs').put(symbol,glyph,setIcon);
       el(b,'span','filterlabel',name);
       const badge=el(b,'span','filtercount');
       const arrow=el(b,'span','filterarrow');arrow.setAttribute('aria-hidden','true');
@@ -3584,7 +3593,7 @@ class MapView extends ClipboardView {
       };
       refreshDelete(n!==draft);
 
-      const trash=el(del,'span','icon');trash.setAttribute('aria-hidden','true');if(setIcon)setIcon(trash,'trash-2');del.prepend(trash);
+      const trash=el(del,'span','icon');trash.setAttribute('aria-hidden','true');require('./glyphs').put(trash,'trash-2',setIcon);del.prepend(trash);
       if(!hot&&n===ordered[0]&&!active)card.classList.add('kk-firstnote');
       if(!hot&&n.anchor===chosen?.id&&chosen)card.classList.add('kk-notereference');
 
@@ -3662,7 +3671,7 @@ class MapView extends ClipboardView {
         },uiText('Note hinzufügen · ')+caption);
         b.classList.add('kk-writenote');b.setAttribute('aria-label',uiText('Note hinzufügen · ')+caption);
         el(b,'span',null,caption);
-        const plus=el(b,'span','icon');if(setIcon)setIcon(plus,'plus')
+        const plus=el(b,'span','icon');require('./glyphs').put(plus,'plus',setIcon)
       }
       if(rendered<filtered.length)btn(results,uiText('Weitere Beziehungen anzeigen'),showEdges).classList.add('kk-loadmore')
     };
@@ -3672,7 +3681,7 @@ class MapView extends ClipboardView {
     for(const pin of m.pins){
       const anchor=byId.get(pin.anchor),label=anchor?noteTitle(m,anchor):uiText('Freie Haftnotiz');
       const card=el(pinned,'article','stickcard'),head=el(card,'div','pinhead');
-      const i=el(head,'span','icon');if(setIcon)setIcon(i,'sticky-note');
+      const i=el(head,'span','icon');require('./glyphs').put(i,'sticky-note',setIcon);
       el(head,'strong',null,label);
       const extras=el(card,'div','noteextras');extras.hidden=true;
       const showPin=()=>{
@@ -4365,7 +4374,7 @@ class MapView extends ClipboardView {
     const sample=t||items(m).find(o=>this.batch.has(o.id));
     const s=styleFor(m,sample);s.fill=sample.a?s.border:s.bg;
     const set=(key,v)=>{
-      if(!this.batch&&s[key]===v&&t.style?.[key]===v){this.closeMenu();this.focus();return}
+      if(!this.batch&&s[key]===v&&t.style?.[key==='fill'?(t.a?'border':'bg'):key]===v){this.closeMenu();this.focus();return}
       this.remember();
       for(const obj of this.batch?items(m).filter(o=>this.batch.has(o.id)):[t]){
         const prop=key==='fill'?(obj.a?'border':'bg'):key;
@@ -4405,10 +4414,11 @@ class MapView extends ClipboardView {
       const b=menu(icon,label,()=>{
         el(p,'strong',null,label);
         const pal=el(p,'div','chips');
-        for(const v of ['#ffffff','#dfe7ef','#536677','#193447','#101a28','#e9f4f3','#b2e3d6','#59b8ab','#167266','#0d413e','#e5efff','#b5d3ff','#548cd6','#2754a5','#53378c','#fff0b5','#ffd58a','#f6a26a','#e8603c','#b72f46']){
-          const ch=btn(pal,'',()=>set(key,v),v);ch.style.backgroundColor=v;ch.setAttribute('aria-label',v);
-          if(v===s[key])ch.classList.add('kk-current')
-        }
+        const selected=this.batch?items(m).filter(o=>this.batch.has(o.id)):[t];
+        const same=selected.every(o=>{
+          const style=styleFor(m,o);return style[key==='fill'?(o.a?'border':'bg'):key]===s[key]
+        });
+        require('./swatches').render(pal,label,same?s[key]:null,value=>set(key,value),{btn,luminance});
         const custom=el(p,'label','custom',uiText('Eigene Farbe'));
         const col=el(custom,'input');col.type='color';col.value=s[key];col.onchange=()=>set(key,col.value)
       });
@@ -4656,6 +4666,7 @@ class MapView extends ClipboardView {
       if(n.id===this.sel&&!this.pickSource&&!this.connect&&!this.binding&&!this.editing)for(const side of [-1,1]){
         const b=btn(box,'+',()=>this.create('child',side),side===-1?uiText('Kind links anlegen'):uiText('Kind rechts anlegen'));
         b.setAttribute('aria-label',b.title);b.classList.add('kk-plus',side===-1?'kk-left':'kk-right');
+        require('./glyphs').put(b,'plus',setIcon);
         b.onpointerdown=e=>e.stopPropagation()
       }
     }
@@ -4789,7 +4800,7 @@ class MapView extends ClipboardView {
       s=btn(b,'',nav.choose,m.name);s.classList.add('kk-maps');
       s.setAttribute('aria-haspopup','dialog');
       el(s,'span','mapcaption',m.name);
-      const arrow=el(s,'span','icon');setIcon?.(arrow,'chevron-down')
+      const arrow=el(s,'span','icon');require('./glyphs').put(arrow,'chevron-down',setIcon)
     }else{
       s=el(b,'select','maps');
       for(const a of this.p.data.maps){const opt=el(s,'option',null,a.name);opt.value=a.id;opt.selected=a===m}
@@ -4797,7 +4808,7 @@ class MapView extends ClipboardView {
     }
     s.setAttribute('aria-label',uiText('Karte wechseln')+' · '+m.name);
     if(nav?.menu&&require('obsidian').Menu){
-      const more=iconButton(b,'ellipsis',uiText('Kartenoptionen'),()=>nav.menu(m,null,more),uiText('Kartenoptionen')+' · '+m.name,true);
+      const more=iconButton(b,'ellipsis',uiText('Kartenoptionen'),()=>nav.menu(m,null,strips.anchor(more)),uiText('Kartenoptionen')+' · '+m.name,true);
       more.classList.add('kk-current-options');more.setAttribute('aria-haspopup','menu');
       s.oncontextmenu=more.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();nav.menu(m,e,s)}
     }
@@ -4807,7 +4818,7 @@ class MapView extends ClipboardView {
     const view=top('calendar-range',uiText('Ansicht'),()=>{
       const Menu=require('obsidian').Menu;
       if(!Menu)return this.plan();
-      const menu=new Menu(),r=view.getBoundingClientRect();
+      const menu=new Menu(),r=strips.anchor(view).getBoundingClientRect();
       const option=(icon,label,fn)=>menu.addItem(i=>i.setIcon(icon).setTitle(label).onClick(fn));
       option('layout-dashboard','Canvas',()=>this.openLab(null));
       option('list-tree','Outline',()=>this.openLab('outline'));
@@ -4826,16 +4837,13 @@ class MapView extends ClipboardView {
     top('pencil',uiText('Karte umbenennen'),()=>this.nameMap(false),uiText('Karte umbenennen'),true);
     top('plus',uiText('Neue Karte'),()=>this.nameMap(true),uiText('Neue Karte erstellen'),true);
     el(b,'span','divider');
-    this.undoButton=top('undo-2',uiText('Rückgängig'),()=>this.restore(this.undo,this.redo),uiText('Rückgängig · ⌘ Z'),true);this.undoButton.disabled=!this.undo.length;
-    this.redoButton=top('redo-2',uiText('Wiederholen'),()=>this.restore(this.redo,this.undo),uiText('Wiederholen · ⇧ ⌘ Z'),true);this.redoButton.disabled=!this.redo.length;
-    el(b,'span','divider');
     top('square-plus',uiText('Knoten'),()=>this.create('root'),uiText('Freier Knoten · ⇧ Tab'));
     top('file-plus-2',uiText('Seite einfügen'),()=>this.pick(),uiText('Vorhandene Obsidian-Seite einfügen · I'),true);
     top('paperclip',uiText('Dokument einfügen'),()=>documents.picker(b.ownerDocument,files=>{
       if(this.m===m&&!this.p.stopped&&this.area.isConnected)this.importImages(files)
     }),uiText('Dokument einfügen'),true);
     top('image-plus',uiText('Bild einfügen'),()=>this.chooseImage(),uiText('Bild einfügen · Datei oder Vault'),true);
-    top('notebook-tabs','Notes',()=>this.panel==='notes'&&this.noteOverview&&!this.noteSearch?this.togglePanel('notes'):this.allMapNotes(),'Notes · T').classList.toggle('kk-active',this.panel==='notes'&&!!this.noteOverview);
+    top('notebook-tabs',uiText('Notizen'),()=>this.panel==='notes'&&this.noteOverview&&!this.noteSearch?this.togglePanel('notes'):this.allMapNotes(),uiText('Notizen')+' · T').classList.toggle('kk-active',this.panel==='notes'&&!!this.noteOverview);
     top('sticky-note',uiText('Haftnotiz'),()=>this.beginPlacement('pin'),uiText('Frei platzierbare Haftnotiz')).dataset.place='pin';
     this.commentToggle=top('messages-square',uiText('Kommentarvorschauen'),()=>this.toggleComments(),uiText('Kommentarvorschauen ein- oder ausblenden'),true);
     this.commentToggle.setAttribute('aria-pressed',String(!!this.showComments));
@@ -4854,6 +4862,7 @@ class MapView extends ClipboardView {
     if(this.panel!=='ai'&&this.chat?.abort)this.chat.abort.abort();
     this.inspector();
     strips.install(b,uiText('Weitere Kartenaktionen'),iconButton,require('obsidian').Menu);
+    strips.organize(b,uiText('Mehr'));
     strips.install(f,uiText('Weitere Kartenwerkzeuge'),iconButton,require('obsidian').Menu);
     strips.arrange(b,this.contentEl.clientWidth);
     strips.arrange(f,this.area.clientWidth-18);
@@ -4890,16 +4899,10 @@ class MapView extends ClipboardView {
       row,key,label,initial,...limits,category:all?k:null,target:all?null:t,
       commit:value=>{this.remember();write(value);refresh()}
     });
-    const palette=['#ffffff','#193447','#155a55','#ddf3e8','#e5efff','#fce0d4','#fff0b5','#ebe2fe','#be434a','#3777cc'];
     const color=(key,label,value,onwrite)=>{
       const r=row(label),pal=el(panel,'div','swatches');
-      const mark=selected=>{for(const b of pal.children)b.setAttribute('aria-pressed',String(b.dataset.hex===selected))};
       const apply=bind(r,key,label,value,v=>{onwrite(v);mark(v)});
-      for(const v of palette){
-        const b=btn(pal,'',()=>apply(v),label+' '+v);
-        b.style.backgroundColor=v;b.dataset.hex=v;b.setAttribute('aria-label',b.title)
-      }
-      mark(value)
+      const mark=require('./swatches').render(pal,label,value,apply,{btn,luminance})
     };
     if(all){
       const {mode,paper}=canvasColors(this);

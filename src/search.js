@@ -44,7 +44,10 @@ function render(v,body,{el,btn,row,field,heading,mapMatches,normQuery}){
       const start=Math.max(0,(at||0)-28);
       const excerpt=(start?'…':'')+text.slice(start,start+155)+(text.length>start+155?'…':'');
       if(heading)el(list,'div','labsub',heading);
-      const detail=[uiText(x.type),v.localSearch?'':x.m.name,excerpt].filter(Boolean).join(' · ');
+      const detail=x.type==='Karte'
+       ? [x.m.nodes.length+' '+uiText(x.m.nodes.length===1?'Knoten':'Knoten (Plural)'),
+          x.m.edges.length+' '+uiText(x.m.edges.length===1?'Verbindung':'Verbindungen')].join(' · ')
+       : [uiText(x.type),v.localSearch?'':x.m.name,excerpt].filter(Boolean).join(' · ');
       const hit=row(icon,x.caption,()=>v.goToMap(x.m,x.key,x),detail,list);
       hit.setAttribute('aria-label',[x.caption,detail].join(' · '));
       rows.push(hit)

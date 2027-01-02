@@ -4,6 +4,9 @@ const __modules=Object.create(null);
 __modules["english"]=(()=>{const module={exports:{}};
 'use strict';
 module.exports={
+  "KI-Chat": "AI chat",
+  "Mehr": "More",
+  "Notizen": "Notes",
   "Oberfläche": "Interface",
   "Navigation": "Navigation",
   "Filter löschen": "Clear filter",
@@ -2145,18 +2148,60 @@ __modules["strips"]=(()=>{const module={exports:{}};
 // The same button owns the action, tooltip, disabled state and shortcut in
 // both layouts. The native Obsidian menu only delegates to it.
 const importance=new Map([
- ['book-open',89],['calendar-range',83],['mouse-pointer-2',100],['hand',95],['layout-grid',94],['search',90],
+ ['book-open',89],['calendar-range',83],['mouse-pointer-2',100],['hand',95],['layout-grid',93],['search',97],
  ['focus',88],['move-up-right',86],['square-plus',84],['maximize',82],
  ['notebook-tabs',80],['notebook-pen',80],['paint-bucket',78],['pen-line',78],
  ['arrow-left-right',76],['undo-2',74],['redo-2',73],['group',72],['ungroup',72],
  ['sticky-note',70],['message-circle',68],['message-circle-plus',68],['presentation',66],
  ['sliders-horizontal',64],['arrow-left',62],['trash-2',60],['plus',58],['minus',56]
 ]);
+// The toolbar and overflow use a shared DOM order. The map switcher and
+// chat survive first on narrow screens. No caption is hidden to save space.
+const groups=[
+ ['book-open','list-tree','search'],
+ ['square-plus','notebook-tabs','palette'],
+ ['calendar-range','layout-grid'],
+ ['sparkles','presentation']
+];
+function organize(bar,moreLabel){
+ const more=bar.moreButton;
+ if(!more)return;
+ bar.classList.add('kk-ribbon');
+ const buttons=[...bar.querySelectorAll(':scope > button[data-icon]')];
+ const spacer=bar.querySelector('.kk-spacer');
+ for(const line of bar.querySelectorAll('.kk-divider'))line.remove();
+ for(const button of buttons){
+  if(button===more)continue;
+  if(!groups.some(group=>group.includes(button.dataset.icon))&&!['arrow-left','focus','play'].includes(button.dataset.icon)){
+   button.dataset.secondary=['file-plus-2','paperclip','image-plus','sticky-note'].includes(button.dataset.icon)?'insert':
+    ['messages-square','workflow','git-fork','arrow-right-left'].includes(button.dataset.icon)?'manage':'map';
+   continue
+  }
+  if(!button.querySelector('.kk-caption'))caption(button,button.getAttribute('aria-label'))
+ }
+ groups.forEach((icons,i)=>{
+  if(i===3&&spacer)bar.append(spacer);
+  for(const name of icons){
+   const b=buttons.find(btn=>btn.dataset.icon===name);
+   if(b){b.dataset.group=String(i);bar.append(b)}
+  }
+ });
+ caption(more,moreLabel);bar.append(more)
+}
+function caption(b,label){
+ const span=b.ownerDocument.createElement('span');span.className='kk-caption';span.textContent=label;
+ b.classList.remove('kk-compact');b.append(span)
+}
+function anchor(b){return b.classList.contains('kk-away')?b.parentElement.moreButton:b}
 function priority(b){
+ if(b.dataset.icon==='sparkles')return 135;
  if(b.classList.contains('kk-maps'))return 120;
  if(b.classList.contains('kk-current-options'))return 105;
  if(b.classList.contains('kk-zoom'))return 81;
  if(b.matches('.kk-on,.kk-active,[aria-expanded=true]')&&b.dataset.icon!=='ellipsis')return 110;
+ if(b.dataset.icon==='presentation'&&b.dataset.group)return 96;
+ if(b.dataset.icon==='list-tree')return 94;
+ if(b.dataset.icon==='palette')return 82;
  return importance.get(b.dataset.icon)||30
 }
 function overflow(rows,width,more){
@@ -2176,6 +2221,7 @@ function install(strip,label,iconButton,Menu){
   const menu=new Menu();
   for(const b of strip.querySelectorAll(':scope > button.kk-away')){
    menu.addItem(i=>{
+    if(strip.classList.contains('kk-ribbon'))i.setSection?.('kk-'+(b.dataset.group||b.dataset.secondary||'map'));
     i.setTitle(b.getAttribute('aria-label')||b.title||b.textContent);
     if(b.dataset.icon)i.setIcon(b.dataset.icon);
     i.setDisabled(b.disabled);
@@ -2198,10 +2244,11 @@ function arrange(strip,width){
  strip.classList.add('kk-measure');
  const css=win.getComputedStyle(strip),gap=parseFloat(css.columnGap)||0;
  const space=width-['paddingLeft','paddingRight','borderLeftWidth','borderRightWidth'].reduce((n,k)=>n+(parseFloat(css[k])||0),0);
- const rows=[];
+ const rows=[],secondary=[];
  let fixed=0;
  for(const b of children){
   if(b===more||b.hidden||b.classList.contains('kk-spacer'))continue;
+  if(b.dataset.secondary){secondary.push(b);continue}
   const w=Math.ceil(b.getBoundingClientRect().width)||b.offsetWidth;
   if(!w)continue;
   const style=win.getComputedStyle(b);
@@ -2210,7 +2257,9 @@ function arrange(strip,width){
    rows.push({element:b,width:size,priority:b.tagName==='BUTTON'?priority(b):0,order:rows.length})
   }else fixed+=size
  }
- const hidden=overflow(rows,space-fixed-3,more.offsetWidth+gap);
+ const extra=more.offsetWidth+gap;
+ const hidden=secondary.length?overflow(rows,space-fixed-3-extra,0):overflow(rows,space-fixed-3,extra);
+ for(const b of secondary)hidden.add(b);
  if(![...hidden].some(b=>b.tagName==='BUTTON'))hidden.add(more);
  strip.classList.remove('kk-measure');
  for(const b of hidden)b.classList.add('kk-away');
@@ -2227,7 +2276,44 @@ function keyboard(e){
  const j=e.key==='Home'?0:e.key==='End'?buttons.length-1:(i+(e.key==='ArrowRight'?1:-1)+buttons.length)%buttons.length;
  buttons[j].focus()
 }
-module.exports={install,arrange,overflow,keyboard};
+module.exports={organize,anchor,install,arrange,overflow,keyboard};
+
+return module.exports;})();
+__modules["glyphs"]=(()=>{const module={exports:{}};
+'use strict';
+// A single optical grid for the primary controls. Secondary actions retain
+// Obsidian's native icon catalogue and inherit the same stroke settings.
+const paths={
+ plus:'M5 12h14M12 5v14',
+ 'book-open':'M12 6Q8 3 2 4.5v15Q8 18 12 21q4-3 10-1.5v-15Q16 3 12 6v15',
+ 'list-tree':'M4 4v13q0 2 2 2h3M4 10h5M9 4h11m-7 6h7m-7 9h7',
+ search:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0ZM16 16l5 5',
+ 'square-plus':'M7 3h10q4 0 4 4v10q0 4-4 4H7q-4 0-4-4V7q0-4 4-4Zm5 5v8m-4-4h8',
+ 'notebook-tabs':'M6 3h12q2 0 2 2v14q0 2-2 2H6q-2 0-2-2V5q0-2 2-2ZM8 3v18m4-13h4m-4 4h3',
+ palette:'M12 3a9 9 0 1 0 0 18q3 0 2-3.1T17 14h1q3 0 3-3c0-4-4-8-9-8ZM7 12v.6m2-5v.6m5-1.2v.6m3.3 2.2v.6',
+ 'calendar-range':'M3 6q0-2 2-2h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2Zm0 3h18M10 9v11',
+ 'layout-grid':'M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4Zm13 0v6m-3-3h6',
+ sparkles:'M10 4C11 10 12 11 18 12C12 13 11 14 10 20C9 14 8 13 2 12C8 11 9 10 10 4ZM19 2v5m-2.5-2.5h5M19 17v4m-2-2h4',
+ presentation:'M3 4h18M4 4v12h16V4m-8 12v2m-5 3 5-3 5 3M10 8l4 2-4 2Z',
+ 'chevron-right':'m9 6 6 6-6 6','chevron-down':'m6 9 6 6 6-6',
+ 'undo-2':'M8 5 3 10l5 5m-5-5h12q6 0 6 6v2',
+ 'redo-2':'m16 5 5 5-5 5m5-5H9q-6 0-6 6v2',
+ 'move-up-right':'M4 20 20 4M9 4h11v11',
+ 'sticky-note':'M4 6q0-2 2-2h12q2 0 2 2v8l-6 6H6q-2 0-2-2ZM14 20v-6h6',
+ 'message-circle-plus':'M4 16a9 9 0 1 1 4 4l-5 1Zm8-8v8m-4-4h8',
+ 'mouse-pointer-2':'M4 3l16 8-7 2-3 8Z',
+ 'paint-bucket':'m3 13 9-9 9 9H3l8 8q1 1 2 0l8-8M5 2l7 7'
+};
+function put(host,name,native){
+ if(host.tagName!=='BUTTON')host.setAttribute('aria-hidden','true');
+ if(!Object.hasOwn(paths,name)){native?.(host,name);return}
+ const make=tag=>host.ownerDocument.createElementNS('http://www.w3.org/2000/svg',tag);
+ const svg=make('svg'),path=make('path');
+ for(const [key,value] of Object.entries({viewBox:'0 0 24 24',width:18,height:18,'aria-hidden':'true',fill:'none',stroke:'currentColor',
+  'stroke-width':1.75,'stroke-linecap':'round','stroke-linejoin':'round',focusable:'false',class:'svg-icon'}))svg.setAttribute(key,value);
+ path.setAttribute('d',paths[name]);svg.append(path);host.replaceChildren(svg)
+}
+module.exports={put};
 
 return module.exports;})();
 __modules["sidebar"]=(()=>{const module={exports:{}};
@@ -2248,7 +2334,7 @@ function registerSidebar(plugin,{ItemView,setIcon,Platform,Notice,Modal},actions
  };
  const icon=(parent,name)=>{
   const el=make(parent,'span','kk-browser-icon');
-  el.setAttribute('aria-hidden','true');setIcon?.(el,name);return el
+  el.setAttribute('aria-hidden','true');__modules["glyphs"].put(el,name,setIcon);return el
  };
  const button=(parent,name,label,action)=>{
   const b=make(parent,'button','clickable-icon');
@@ -7208,7 +7294,10 @@ function render(v,body,{el,btn,row,field,heading,mapMatches,normQuery}){
       const start=Math.max(0,(at||0)-28);
       const excerpt=(start?'…':'')+text.slice(start,start+155)+(text.length>start+155?'…':'');
       if(heading)el(list,'div','labsub',heading);
-      const detail=[uiText(x.type),v.localSearch?'':x.m.name,excerpt].filter(Boolean).join(' · ');
+      const detail=x.type==='Karte'
+       ? [x.m.nodes.length+' '+uiText(x.m.nodes.length===1?'Knoten':'Knoten (Plural)'),
+          x.m.edges.length+' '+uiText(x.m.edges.length===1?'Verbindung':'Verbindungen')].join(' · ')
+       : [uiText(x.type),v.localSearch?'':x.m.name,excerpt].filter(Boolean).join(' · ');
       const hit=row(icon,x.caption,()=>v.goToMap(x.m,x.key,x),detail,list);
       hit.setAttribute('aria-label',[x.caption,detail].join(' · '));
       rows.push(hit)
@@ -8374,6 +8463,45 @@ module.exports=(Base,{Notice,id,title,items,defaults,clamp,pinPos,validateMap})=
 };
 
 return module.exports;})();
+__modules["swatches"]=(()=>{const module={exports:{}};
+'use strict';
+// Columns follow one hue from tint to ink in both colour pickers.
+const tones=[
+ ['#ffffff','#eff1f3','#ddf3e8','#d6f1f0','#e5efff','#ebe2fe','#f9dfe7','#fce0d4','#fff0b5'],
+ ['#acb3bc','#677685','#5baf84','#3baaa6','#548cd6','#9a7bdd','#db7398','#e8603c','#e9b33f'],
+ ['#191a1c','#193447','#336147','#155a55','#2754a5','#53378c','#963852','#983c22','#795114']
+];
+function render(host,label,initial,choose,{btn,luminance}){
+ host.setAttribute('role','group');host.setAttribute('aria-label',label);
+ const buttons=[];
+ for(const [index,value] of tones.flat().entries()){
+  const b=btn(host,'',()=>choose(value),label+' · '+value.toUpperCase());
+  b.style.backgroundColor=value;b.dataset.hex=value;
+  b.style.setProperty('--swatch-ink',luminance(value)>.179?'#000':'#fff');
+  b.setAttribute('aria-label',b.title);buttons.push(b);
+  b.onkeydown=e=>{
+   if(e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return;
+   const cols=tones[0].length;
+   const pos={ArrowLeft:index-1,ArrowRight:index+1,ArrowDown:index+cols,ArrowUp:index-cols,Home:0,End:buttons.length-1}[e.key];
+   if(typeof pos!=='number')return;
+   e.preventDefault();e.stopPropagation();
+   if(buttons[pos]){for(const swatch of buttons)swatch.tabIndex=-1;buttons[pos].tabIndex=0;buttons[pos].focus()}
+  }
+ }
+ const mark=current=>{
+  let active;
+  for(const b of buttons){
+   const on=b.dataset.hex===current?.toLowerCase();
+   b.setAttribute('aria-pressed',String(on));b.tabIndex=-1;
+   if(on)active=b
+  }
+  (active||buttons[0]).tabIndex=0
+ };
+ mark(initial);return mark
+}
+module.exports={render};
+
+return module.exports;})();
 'use strict';
 const {uiText}=__modules["locale"];
 const {Plugin, ItemView, Notice, TFile, setIcon, Scope} = require('obsidian');
@@ -8707,7 +8835,7 @@ function actionRow(b,text){
   const data=actionIcons[text];if(!data)return;
   const [icon,key]=data;
   b.classList.add('kk-actionrow');b.replaceChildren();
-  const i=el(b,'span','icon');i.setAttribute('aria-hidden','true');if(setIcon)setIcon(i,icon);
+  const i=el(b,'span','icon');i.setAttribute('aria-hidden','true');__modules["glyphs"].put(i,icon,setIcon);
   const caption=uiText(text.split(' · ')[0]);el(b,'span','actionname',caption);
   b.setAttribute('aria-label',caption);
   if(key){const k=el(b,'kbd',null,key);k.setAttribute('aria-hidden','true')}
@@ -8738,7 +8866,7 @@ function rich(box,text,s,k){
 }
 function iconButton(parent,icon,label,action,hint,small=false){
   const b=btn(parent,'',action,hint||label);b.dataset.icon=icon;b.setAttribute('aria-label',label);
-  const i=el(b,'span','icon');if(setIcon)setIcon(i,icon);else i.textContent=icon.slice(0,1);
+  const i=el(b,'span','icon');__modules["glyphs"].put(i,icon,setIcon);
   if(!small)el(b,'span','caption',label);else b.classList.add('kk-compact');return b;
 }
 function missing(body,lines) {
@@ -8929,7 +9057,7 @@ const labSections={
   ...Object.fromEntries(Object.entries(graphPanel.sections).map(([k,[icon,label]])=>[k,[label,icon]])),
   analysis:['Kartenanalyse','scan-search'],media:['Bilder im Vault','images'],
   discussion:['Kommentare','messages-square'],transfer:['Import & Export','arrow-right-left'],check:['Präsentationsprüfung','list-checks'],
-  ai:['Kartenchat','sparkles'],shortcuts:["Tastenkürzel","keyboard"],
+  ai:['KI-Chat','sparkles'],shortcuts:["Tastenkürzel","keyboard"],
   lab:['Werkzeuge','layout-grid'],findAll:['Suche','search'],groups:['Gruppen & Frames','group'],
   links:['Referenzen','waypoints'],presets:['Formatvorlagen','swatch-book'],versions:['Versionshistorie','history'],tour:['Präsentation','presentation']
 };
@@ -10514,7 +10642,7 @@ class MapView extends ClipboardView {
       go('paths',uiText('Zwei Konzepte über Pfeile verbinden'));
       go('lint',uiText('Struktur und Begriffe prüfen'));
       go('findAll',uiText('Karten, Knoten, Pfeile, Zettel und Notes · /'));
-      row('sparkles',uiText('Kartenchat'),()=>this.openLab('ai'),uiText('Fragen, Vorschläge und Änderungen · ⇧ K'));
+      row('sparkles',uiText('KI-Chat'),()=>this.openLab('ai'),uiText('Fragen, Vorschläge und Änderungen · ⇧ K'));
       row('code-xml',uiText('Texteditor'),()=>this.openModel(true),uiText('Text und Karte gleichzeitig bearbeiten · ⇧ E'));
       go('discussion',uiText('Kommentare, Gastfeedback und Erinnerungen'));
       row('command',uiText('Befehlsmenü'),()=>this.palette(),uiText('Kartenaktionen suchen · ⌘ K'));
@@ -10685,10 +10813,16 @@ class MapView extends ClipboardView {
       if(s.dim)btn(b,uiText('Nur Umfeld'),()=>this.focusAround(n),uiText('Rest ausblenden · Z'));
       else btn(b,s.depth===1?uiText('1 Ebene'):uiText('2 Ebenen'),()=>this.focusAround(n,s.depth===1?2:1),uiText('Nachbarschaft wechseln'))
     }
-    button('search',uiText('Suche'),()=>this.openLab('findAll'));
-    button('list-tree',uiText('Canvas-Gliederung'),()=>this.openLab(this.panel==='outline'?null:'outline')).classList.toggle('kk-active',this.panel==='outline');
-    button('layout-grid',uiText('Werkzeuge'),()=>this.openLab(this.panel==='lab'?null:'lab'),false).classList.toggle('kk-active',!!labSections[this.panel]);
-    button('presentation',uiText('Präsentation'),()=>this.openLab('tour'))
+    const panel=(name,label,key,tip)=>{
+      const active=this.panel===key;
+      const control=iconButton(b,name,uiText(label),()=>this.openLab(active?null:key),tip||uiText(label));
+      control.classList.toggle('kk-active',active);control.setAttribute('aria-pressed',String(active))
+    };
+    panel('search','Suche','findAll');
+    panel('list-tree','Gliederung','outline');
+    panel('layout-grid','Werkzeuge','lab');
+    if(!kit().mobile)panel('sparkles','KI-Chat','ai',uiText('KI-Chat')+' · ⇧ K');
+    panel('presentation','Präsentieren','tour')
   }
   getViewType(){return TYPE}
   getDisplayText(){return this.p?.data?.maps.find(m=>m.id===this.mapId)?.name||uiText('Konzeptkarten')}
@@ -11423,7 +11557,7 @@ class MapView extends ClipboardView {
     this.area.classList.add('kk-placing');
     const cursor=this.cursorPreview=el(this.area,'div','cursorpreview');
     cursor.hidden=true;cursor.setAttribute('aria-hidden','true');
-    setIcon?.(cursor,kind==='pin'?'sticky-note':'message-circle')
+    __modules["glyphs"].put(cursor,kind==='pin'?'sticky-note':'message-circle',setIcon)
   }
   placeAt(here){
     const kind=this.placing;this.stopPlacement();
@@ -11659,6 +11793,9 @@ class MapView extends ClipboardView {
     add('mouse-pointer-2',uiText('Auswählen'),()=>this.setMapHand(!this.hand&&!this.connect&&!this.pickSource&&!this.binding&&!this.placing),uiText('Auswählen · V · Rahmen ziehen oder erneut klicken zum Verschieben'),!this.hand&&!this.connect&&!this.pickSource&&!this.binding&&!this.placing);
     add('hand',uiText('Verschieben'),()=>this.setMapHand(!this.hand),uiText('Hand · H · Ansicht verschieben'),this.hand);
     sep();
+    this.undoButton=iconButton(f,'undo-2',uiText('Rückgängig'),()=>this.restore(this.undo,this.redo),uiText('Rückgängig · ⌘ Z'),true);this.undoButton.disabled=!this.undo.length;
+    this.redoButton=iconButton(f,'redo-2',uiText('Wiederholen'),()=>this.restore(this.redo,this.undo),uiText('Wiederholen · ⇧ ⌘ Z'),true);this.redoButton.disabled=!this.redo.length;
+    sep();
     add('square-plus',uiText('Knoten erstellen'),()=>create(()=>this.create('root')),uiText('Freier Knoten · ⇧ Tab'));
     add('image-plus',uiText('Bild einfügen'),()=>create(()=>this.chooseImage()),uiText('Bild einfügen · Datei oder Vault'));
     add('sticky-note',uiText('Freie Haftnotiz'),()=>this.beginPlacement('pin'),uiText('Haftnotiz platzieren'),this.placing==='pin').dataset.place='pin';
@@ -11874,7 +12011,7 @@ class MapView extends ClipboardView {
     const deleteActive=option(uiText('Aktuelle Note löschen'),()=>this.removeMapNote(active));
     deleteActive.classList.add('kk-note-delete');deleteActive.hidden=!current;
     const search=el(panel,'div','notessearch');
-    const glass=el(search,'span','icon');if(setIcon)setIcon(glass,'search');
+    const glass=el(search,'span','icon');__modules["glyphs"].put(glass,'search',setIcon);
     const input=el(search,'input');input.type='search';input.placeholder=uiText('Notes und Beziehungen durchsuchen');input.setAttribute('aria-label',input.placeholder);
     input.value=this.noteSearch||'';
     const visibility=this.noteVisibility,bar=el(panel,'div','notefilters');
@@ -11891,7 +12028,7 @@ class MapView extends ClipboardView {
       });
       b.dataset.kind=key;b.setAttribute('aria-label',name);
       const symbol=el(b,'span','icon');symbol.setAttribute('aria-hidden','true');
-      if(setIcon)setIcon(symbol,glyph);
+      __modules["glyphs"].put(symbol,glyph,setIcon);
       el(b,'span','filterlabel',name);
       const badge=el(b,'span','filtercount');
       const arrow=el(b,'span','filterarrow');arrow.setAttribute('aria-hidden','true');
@@ -11960,7 +12097,7 @@ class MapView extends ClipboardView {
       };
       refreshDelete(n!==draft);
 
-      const trash=el(del,'span','icon');trash.setAttribute('aria-hidden','true');if(setIcon)setIcon(trash,'trash-2');del.prepend(trash);
+      const trash=el(del,'span','icon');trash.setAttribute('aria-hidden','true');__modules["glyphs"].put(trash,'trash-2',setIcon);del.prepend(trash);
       if(!hot&&n===ordered[0]&&!active)card.classList.add('kk-firstnote');
       if(!hot&&n.anchor===chosen?.id&&chosen)card.classList.add('kk-notereference');
 
@@ -12038,7 +12175,7 @@ class MapView extends ClipboardView {
         },uiText('Note hinzufügen · ')+caption);
         b.classList.add('kk-writenote');b.setAttribute('aria-label',uiText('Note hinzufügen · ')+caption);
         el(b,'span',null,caption);
-        const plus=el(b,'span','icon');if(setIcon)setIcon(plus,'plus')
+        const plus=el(b,'span','icon');__modules["glyphs"].put(plus,'plus',setIcon)
       }
       if(rendered<filtered.length)btn(results,uiText('Weitere Beziehungen anzeigen'),showEdges).classList.add('kk-loadmore')
     };
@@ -12048,7 +12185,7 @@ class MapView extends ClipboardView {
     for(const pin of m.pins){
       const anchor=byId.get(pin.anchor),label=anchor?noteTitle(m,anchor):uiText('Freie Haftnotiz');
       const card=el(pinned,'article','stickcard'),head=el(card,'div','pinhead');
-      const i=el(head,'span','icon');if(setIcon)setIcon(i,'sticky-note');
+      const i=el(head,'span','icon');__modules["glyphs"].put(i,'sticky-note',setIcon);
       el(head,'strong',null,label);
       const extras=el(card,'div','noteextras');extras.hidden=true;
       const showPin=()=>{
@@ -12741,7 +12878,7 @@ class MapView extends ClipboardView {
     const sample=t||items(m).find(o=>this.batch.has(o.id));
     const s=styleFor(m,sample);s.fill=sample.a?s.border:s.bg;
     const set=(key,v)=>{
-      if(!this.batch&&s[key]===v&&t.style?.[key]===v){this.closeMenu();this.focus();return}
+      if(!this.batch&&s[key]===v&&t.style?.[key==='fill'?(t.a?'border':'bg'):key]===v){this.closeMenu();this.focus();return}
       this.remember();
       for(const obj of this.batch?items(m).filter(o=>this.batch.has(o.id)):[t]){
         const prop=key==='fill'?(obj.a?'border':'bg'):key;
@@ -12781,10 +12918,11 @@ class MapView extends ClipboardView {
       const b=menu(icon,label,()=>{
         el(p,'strong',null,label);
         const pal=el(p,'div','chips');
-        for(const v of ['#ffffff','#dfe7ef','#536677','#193447','#101a28','#e9f4f3','#b2e3d6','#59b8ab','#167266','#0d413e','#e5efff','#b5d3ff','#548cd6','#2754a5','#53378c','#fff0b5','#ffd58a','#f6a26a','#e8603c','#b72f46']){
-          const ch=btn(pal,'',()=>set(key,v),v);ch.style.backgroundColor=v;ch.setAttribute('aria-label',v);
-          if(v===s[key])ch.classList.add('kk-current')
-        }
+        const selected=this.batch?items(m).filter(o=>this.batch.has(o.id)):[t];
+        const same=selected.every(o=>{
+          const style=styleFor(m,o);return style[key==='fill'?(o.a?'border':'bg'):key]===s[key]
+        });
+        __modules["swatches"].render(pal,label,same?s[key]:null,value=>set(key,value),{btn,luminance});
         const custom=el(p,'label','custom',uiText('Eigene Farbe'));
         const col=el(custom,'input');col.type='color';col.value=s[key];col.onchange=()=>set(key,col.value)
       });
@@ -13032,6 +13170,7 @@ class MapView extends ClipboardView {
       if(n.id===this.sel&&!this.pickSource&&!this.connect&&!this.binding&&!this.editing)for(const side of [-1,1]){
         const b=btn(box,'+',()=>this.create('child',side),side===-1?uiText('Kind links anlegen'):uiText('Kind rechts anlegen'));
         b.setAttribute('aria-label',b.title);b.classList.add('kk-plus',side===-1?'kk-left':'kk-right');
+        __modules["glyphs"].put(b,'plus',setIcon);
         b.onpointerdown=e=>e.stopPropagation()
       }
     }
@@ -13165,7 +13304,7 @@ class MapView extends ClipboardView {
       s=btn(b,'',nav.choose,m.name);s.classList.add('kk-maps');
       s.setAttribute('aria-haspopup','dialog');
       el(s,'span','mapcaption',m.name);
-      const arrow=el(s,'span','icon');setIcon?.(arrow,'chevron-down')
+      const arrow=el(s,'span','icon');__modules["glyphs"].put(arrow,'chevron-down',setIcon)
     }else{
       s=el(b,'select','maps');
       for(const a of this.p.data.maps){const opt=el(s,'option',null,a.name);opt.value=a.id;opt.selected=a===m}
@@ -13173,7 +13312,7 @@ class MapView extends ClipboardView {
     }
     s.setAttribute('aria-label',uiText('Karte wechseln')+' · '+m.name);
     if(nav?.menu&&require('obsidian').Menu){
-      const more=iconButton(b,'ellipsis',uiText('Kartenoptionen'),()=>nav.menu(m,null,more),uiText('Kartenoptionen')+' · '+m.name,true);
+      const more=iconButton(b,'ellipsis',uiText('Kartenoptionen'),()=>nav.menu(m,null,strips.anchor(more)),uiText('Kartenoptionen')+' · '+m.name,true);
       more.classList.add('kk-current-options');more.setAttribute('aria-haspopup','menu');
       s.oncontextmenu=more.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();nav.menu(m,e,s)}
     }
@@ -13183,7 +13322,7 @@ class MapView extends ClipboardView {
     const view=top('calendar-range',uiText('Ansicht'),()=>{
       const Menu=require('obsidian').Menu;
       if(!Menu)return this.plan();
-      const menu=new Menu(),r=view.getBoundingClientRect();
+      const menu=new Menu(),r=strips.anchor(view).getBoundingClientRect();
       const option=(icon,label,fn)=>menu.addItem(i=>i.setIcon(icon).setTitle(label).onClick(fn));
       option('layout-dashboard','Canvas',()=>this.openLab(null));
       option('list-tree','Outline',()=>this.openLab('outline'));
@@ -13202,16 +13341,13 @@ class MapView extends ClipboardView {
     top('pencil',uiText('Karte umbenennen'),()=>this.nameMap(false),uiText('Karte umbenennen'),true);
     top('plus',uiText('Neue Karte'),()=>this.nameMap(true),uiText('Neue Karte erstellen'),true);
     el(b,'span','divider');
-    this.undoButton=top('undo-2',uiText('Rückgängig'),()=>this.restore(this.undo,this.redo),uiText('Rückgängig · ⌘ Z'),true);this.undoButton.disabled=!this.undo.length;
-    this.redoButton=top('redo-2',uiText('Wiederholen'),()=>this.restore(this.redo,this.undo),uiText('Wiederholen · ⇧ ⌘ Z'),true);this.redoButton.disabled=!this.redo.length;
-    el(b,'span','divider');
     top('square-plus',uiText('Knoten'),()=>this.create('root'),uiText('Freier Knoten · ⇧ Tab'));
     top('file-plus-2',uiText('Seite einfügen'),()=>this.pick(),uiText('Vorhandene Obsidian-Seite einfügen · I'),true);
     top('paperclip',uiText('Dokument einfügen'),()=>documents.picker(b.ownerDocument,files=>{
       if(this.m===m&&!this.p.stopped&&this.area.isConnected)this.importImages(files)
     }),uiText('Dokument einfügen'),true);
     top('image-plus',uiText('Bild einfügen'),()=>this.chooseImage(),uiText('Bild einfügen · Datei oder Vault'),true);
-    top('notebook-tabs','Notes',()=>this.panel==='notes'&&this.noteOverview&&!this.noteSearch?this.togglePanel('notes'):this.allMapNotes(),'Notes · T').classList.toggle('kk-active',this.panel==='notes'&&!!this.noteOverview);
+    top('notebook-tabs',uiText('Notizen'),()=>this.panel==='notes'&&this.noteOverview&&!this.noteSearch?this.togglePanel('notes'):this.allMapNotes(),uiText('Notizen')+' · T').classList.toggle('kk-active',this.panel==='notes'&&!!this.noteOverview);
     top('sticky-note',uiText('Haftnotiz'),()=>this.beginPlacement('pin'),uiText('Frei platzierbare Haftnotiz')).dataset.place='pin';
     this.commentToggle=top('messages-square',uiText('Kommentarvorschauen'),()=>this.toggleComments(),uiText('Kommentarvorschauen ein- oder ausblenden'),true);
     this.commentToggle.setAttribute('aria-pressed',String(!!this.showComments));
@@ -13230,6 +13366,7 @@ class MapView extends ClipboardView {
     if(this.panel!=='ai'&&this.chat?.abort)this.chat.abort.abort();
     this.inspector();
     strips.install(b,uiText('Weitere Kartenaktionen'),iconButton,require('obsidian').Menu);
+    strips.organize(b,uiText('Mehr'));
     strips.install(f,uiText('Weitere Kartenwerkzeuge'),iconButton,require('obsidian').Menu);
     strips.arrange(b,this.contentEl.clientWidth);
     strips.arrange(f,this.area.clientWidth-18);
@@ -13266,16 +13403,10 @@ class MapView extends ClipboardView {
       row,key,label,initial,...limits,category:all?k:null,target:all?null:t,
       commit:value=>{this.remember();write(value);refresh()}
     });
-    const palette=['#ffffff','#193447','#155a55','#ddf3e8','#e5efff','#fce0d4','#fff0b5','#ebe2fe','#be434a','#3777cc'];
     const color=(key,label,value,onwrite)=>{
       const r=row(label),pal=el(panel,'div','swatches');
-      const mark=selected=>{for(const b of pal.children)b.setAttribute('aria-pressed',String(b.dataset.hex===selected))};
       const apply=bind(r,key,label,value,v=>{onwrite(v);mark(v)});
-      for(const v of palette){
-        const b=btn(pal,'',()=>apply(v),label+' '+v);
-        b.style.backgroundColor=v;b.dataset.hex=v;b.setAttribute('aria-label',b.title)
-      }
-      mark(value)
+      const mark=__modules["swatches"].render(pal,label,value,apply,{btn,luminance})
     };
     if(all){
       const {mode,paper}=canvasColors(this);
